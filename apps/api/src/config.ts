@@ -6,6 +6,14 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().url(),
   JWT_SECRET: z.string().min(32),
+  RESEND_API_KEY: z.string().min(1),
+  EMAIL_FROM: z.string().email(),
+  EMAIL_OUTBOX_ENCRYPTION_KEY: z.string().min(1)
+    .refine((value) => {
+      const key = Buffer.from(value, 'base64');
+      return key.length === 32 && key.toString('base64') === value;
+    }, 'EMAIL_OUTBOX_ENCRYPTION_KEY doit être une clé base64 canonique de 32 octets')
+    .transform((value) => Buffer.from(value, 'base64')),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   /** Durée de validité d'une invitation (R-M-3, 72 h par défaut). */
   INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),

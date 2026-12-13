@@ -20,7 +20,14 @@ const freePort = () => new Promise<number>((ok) => { const s = createServer(); s
 export async function setup(project: TestProject) {
   if (!existsSync(MAIN)) throw new Error('API non construite : lancer `npx nx build api` avant les tests d’intégration.');
   pg = await new PostgreSqlContainer('postgres:16-alpine').withDatabase('guettgui').withUsername('guettgui').withPassword('guettgui').start();
-  const env = { ...process.env, DATABASE_URL: pg.getConnectionUri(), NODE_ENV: 'test' as const };
+  const env = {
+    ...process.env,
+    DATABASE_URL: pg.getConnectionUri(),
+    NODE_ENV: 'test' as const,
+    RESEND_API_KEY: 're_test_placeholder',
+    EMAIL_FROM: 'tests@example.com',
+    EMAIL_OUTBOX_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  };
   execSync('npx prisma migrate deploy', { cwd: API_DIR, env, stdio: 'pipe' });
   execSync('npx tsx prisma/seed.ts', { cwd: API_DIR, env, stdio: 'pipe' });
   const port = await freePort();

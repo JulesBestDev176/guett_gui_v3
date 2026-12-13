@@ -1,0 +1,82 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  adjustLotInput, deathInput, housingInput, moveLotInput, promoteInput, splitLotInput, transferInput, weighingInput, type DeathInput, type TransferInput,
+} from '@guettgui/contracts';
+import type { z } from 'zod';
+import { CheckPolicies } from '../../../core/policies';
+import { ZodPipe } from '../../../core/zod.pipe';
+import { FlockService } from '../application/flock.service';
+
+@Controller()
+export class FlockController {
+  constructor(private readonly svc: FlockService) {}
+
+  // ---------------- Bâtiments (référentiel) ----------------
+  @CheckPolicies('read', 'Referential')
+  @Get('housings')
+  housings() {
+    return this.svc.housings();
+  }
+
+  @CheckPolicies('create', 'Referential')
+  @Post('housings')
+  createHousing(@Body(new ZodPipe(housingInput)) i: z.infer<typeof housingInput>) {
+    return this.svc.createHousing(i);
+  }
+
+  // ---------------- Sortie des poussins ----------------
+  @CheckPolicies('create', 'Flock')
+  @Post('transfers')
+  transfer(@Body(new ZodPipe(transferInput)) i: TransferInput) {
+    return this.svc.transfer(i);
+  }
+
+  // ---------------- Lots d'élevage ----------------
+  @CheckPolicies('read', 'Flock')
+  @Get('rearing-lots')
+  lots(@Query('closed') closed?: string) {
+    return this.svc.lots(closed);
+  }
+
+  @CheckPolicies('read', 'Flock')
+  @Get('rearing-lots/:id')
+  lot(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.lot(id);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/deaths')
+  death(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(deathInput)) i: DeathInput) {
+    return this.svc.death(id, i);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/move')
+  move(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(moveLotInput)) i: z.infer<typeof moveLotInput>) {
+    return this.svc.move(id, i);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/adjust')
+  adjust(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(adjustLotInput)) i: z.infer<typeof adjustLotInput>) {
+    return this.svc.adjust(id, i);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/split')
+  split(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(splitLotInput)) i: z.infer<typeof splitLotInput>) {
+    return this.svc.split(id, i);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/promote')
+  promote(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(promoteInput)) i: z.infer<typeof promoteInput>) {
+    return this.svc.promote(id, i);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/weighings')
+  weighing(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(weighingInput)) i: z.infer<typeof weighingInput>) {
+    return this.svc.weighing(id, i);
+  }
+}

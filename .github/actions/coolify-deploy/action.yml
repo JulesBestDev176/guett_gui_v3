@@ -1,0 +1,42 @@
+# Déclenche le redéploiement d'une ressource Coolify puis attend que la nouvelle version réponde.
+name: Déployer sur Coolify
+description: Appelle l'API Coolify (deploy par UUID) puis vérifie /api/v1/health (version) et /api/v1/ready.
+inputs:
+  coolify-url: { description: "URL de l'instance Coolify (https://coolify.exemple.sn)", required: true }
+  coolify-token: { description: "Jeton d'API Coolify (droit « deploy »)", required: true }
+  resource-uuid: { description: "UUID de la ressource Docker Compose dans Coolify", required: true }
+  app-url: { description: "URL publique de l'app (https://app.exemple.sn)", required: true }
+  version: { description: 'Version attendue en ligne (sha Git)', required: true }
+  timeout-seconds: { description: 'Attente maximale', required: false, default: '600' }
+runs:
+  using: composite
+  steps:
+    - name: Déclencher le déploiement
+      shell: bash
+      env:
+        COOLIFY_URL: ${{ inputs.coolify-url }}
+        COOLIFY_TOKEN: ${{ inputs.coolify-token }}
+        UUID: ${{ inputs.resource-uuid }}
+      run: |
+        set -euo pipefail
+        code=$(curl -sS -o /tmp/coolify.json -w '%{http_code}' -H "Authorization: Bearer ${COOLIFY_TOKEN}" \
+          "${COOLIFY_URL%/}/api/v1/deploy?uuid=${UUID}&force=false")
+        cat /tmp/coolify.json; echo
+        if [ "$code" -ge 300 ]; then echo "::error::Coolify a refusé le déploiement (HTTP $code)"; exit 1; fi
+    - name: Attendre la nouvelle version
+      shell: bash
+      env:
+        APP_URL: ${{ inputs.app-url }}
+        VERSION: ${{ inputs.version }}
+        TIMEOUT: ${{ inputs.timeout-seconds }}
+      run: |
+        set -uo pipefail
+        deadline=$(( $(date +%s) + TIMEOUT ))
+        while [ "$(date +%s)" -lt "$deadline" ]; do
+          current=$(curl -sf "${APP_URL%/}/api/v1/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+          if [ "$current" = "$VERSION" ] && curl -sf "${APP_URL%/}/api/v1/ready" > /dev/null && curl -sf -o /dev/null "${APP_URL%/}/"; then
+            echo "Version ${VERSION} en ligne sur ${APP_URL}"; exit 0
+          fi
+          echo "En ligne : ${current:-aucune réponse} — attendu : ${VERSION}"; sleep 10
+        done
+        echo "::error::La version ${VERSION} n'est pas en ligne après ${TIMEOUT}s (voir les journaux du déploiement dans Coolify)"; exit 1

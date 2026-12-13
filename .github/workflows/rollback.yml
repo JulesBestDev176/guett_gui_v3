@@ -1,0 +1,58 @@
+# Retour arrière : remet sur le canal (staging ou production) les images d'un commit déjà publié, puis redéploie.
+# Les migrations de base étant rétrocompatibles (X.6), une version précédente fonctionne sur le schéma courant.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [staging, production]
+        required: true
+      version:
+        description: Version à remettre en ligne (12 premiers caractères du sha, ex. 3f2a9c1b7d4e)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.APP_URL }}
+    concurrency:
+      group: env-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-tagger les images sur le canal
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9a-f]{12}$ ]] || { echo "::error::Version invalide : 12 caractères hexadécimaux attendus"; exit 1; }
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          for app in api web; do
+            img="ghcr.io/${owner}/guettgui-${app}"
+            docker buildx imagetools create -t "${img}:${CHANNEL}" "${img}:sha-${VERSION}"
+          done
+      - uses: ./.github/actions/coolify-deploy
+        with:
+          coolify-url: ${{ vars.COOLIFY_URL }}
+          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
+          resource-uuid: ${{ vars.COOLIFY_RESOURCE_UUID }}
+          app-url: ${{ vars.APP_URL }}
+          version: ${{ inputs.version }}

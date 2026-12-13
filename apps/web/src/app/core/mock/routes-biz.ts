@@ -1,0 +1,422 @@
+import {
+  cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
+  quickSaleInput, recurringExpenseInput, stockItemInput, stockMovementInput, treatmentInput, vaccinationDoneInput,
+  type AvailabilityRow, type MoneySummary,
+} from '@guettgui/contracts';
+import {
+  addDays, availability, bracketFor, diffDays, isValidForIncubation, orderStatusFromDeliveries,
+  placeOccupancyDays, capacityDiagnostic, proposeFifo, resolvePrice, type LocalDate,
+} from '@guettgui/domain';
+import { newId, type DbOrder, type DbOrderLine } from './db';
+import { ApiProblem, notFound, versionCheck, type Ctx, type MockServer } from './server';
+import { normalizePhone } from './routes-core';
+
+const by = <T extends { id: string }>(list: T[], id: string | undefined, what: string): T => list.find((x) => x.id === id) ?? notFound(what);
+
+/** Disponibilités d'une semaine par race et tranche (certain + prévu − réservé). */
+export function availabilityFor(ctx: Ctx, breedId: string, on: LocalDate): AvailabilityRow[] {
+  const { db, v } = ctx;
+  const rows: AvailabilityRow[] = [];
+  const reservedOf = (product: string, bracketId: string | null) => db.orderLines
+    .filter((l) => l.breedId === breedId && l.product === product && l.ageBracketId === bracketId)
+    .filter((l) => { const o = db.orders.find((x) => x.id === l.orderId); return o && !['CANCELLED', 'DELIVERED'].includes(o.status); })
+    .reduce((a, l) => a + l.quantity - v.deliveredOfLine(l.id), 0);
+  const priceOf = (product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG', ageBracketId: string | null) =>
+    resolvePrice(db.prices, { breedId, product, ageBracketId, sex: 'MIXED', on })?.unitPriceMinor ?? null;
+
+  for (const br of db.brackets) {
+    // Certain : sujets vivants des lots qui auront cet âge à la date.
+    const certain = db.rearingLots.filter((l) => l.status === 'ACTIVE' && l.breedId === breedId && bracketFor(db.brackets, l.hatchedOn, on)?.id === br.id)
+      .reduce((a, l) => a + v.lotCounts(l).current, 0)
+      + db.batches.filter((b) => b.breedId === breedId && v.batchCounts(b).ready > 0).reduce((a, b) => a + (bracketFor(db.brackets, ctx.today, on)?.id === br.id ? v.batchCounts(b).ready : 0), 0);
+    // Prévu : éclosions à venir (chargements ouverts sans éclosion) qui auront cet âge.
+    const forecast = db.batches.filter((b) => b.breedId === breedId && b.status === 'INCUBATING' && v.batchCounts(b).hatched === 0)
+      .filter((b) => { const hatchOn = addDays(b.loadedOn, b.params.hatchStartDay); return hatchOn <= on && bracketFor(db.brackets, hatchOn, on)?.id === br.id; })
+      .reduce((a, b) => { const bt = v.batch(b); return a + (bt.expectedChicks?.value ?? 0); }, 0);
+    const av = availability(certain, forecast, reservedOf('BIRD', br.id));
+    rows.push({ breedId, product: 'BIRD', ageBracketId: br.id, label: br.label, ...av, unitPriceMinor: priceOf('BIRD', br.id) });
+  }
+  const stock = v.inStock().filter((c) => c.breedId === breedId);
+  const hatchable = stock.filter((c) => isValidForIncubation(c.date, on, c.fertility, db.farm.settings)).reduce((a, c) => a + v.available(c), 0);
+  const days = Math.max(0, diffDays(on, ctx.today));
+  const layingForecast = Math.floor(v.layingPerDay(breedId) * Math.min(days, db.farm.settings.hatchingMaxAgeDays));
+  const egg = availability(hatchable, layingForecast, reservedOf('HATCHING_EGG', null));
+  rows.push({ breedId, product: 'HATCHING_EGG', ageBracketId: null, label: 'Œufs à couver', ...egg, unitPriceMinor: priceOf('HATCHING_EGG', null) });
+  const table = stock.reduce((a, c) => a + v.available(c), 0);
+  rows.push({ breedId, product: 'TABLE_EGG', ageBracketId: null, label: 'Œufs à manger', ...availability(table, 0, reservedOf('TABLE_EGG', null)), unitPriceMinor: priceOf('TABLE_EGG', null) });
+  return rows;
+}
+
+function findCustomer(ctx: Ctx, input: { customerId?: string; newCustomer?: { name: string; phone?: string; channelId?: string } }): string {
+  if (input.customerId) return by(ctx.db.customers, input.customerId, 'Client').id;
+  const nc = input.newCustomer!;
+  const phone = nc.phone ? normalizePhone(nc.phone, ctx.db.farm.countryCode) : null;
+  const existing = phone ? ctx.db.customers.find((c) => c.phone === phone) : null;
+  if (existing) return existing.id;
+  const c = { id: newId(), ...ctx.stamp(), name: nc.name, phone, zone: null, channelId: nc.channelId ?? null, notes: null, anonymized: false };
+  ctx.db.customers.push(c);
+  ctx.log('Customer', c.id, `a ajouté le client ${c.name}`, `/clients/${c.id}`);
+  return c.id;
+}
+
+/** Sort `quantity` œufs du stock (FIFO) pour une vente ; refuse si le stock ne suffit pas. */
+function takeEggs(ctx: Ctx, breedId: string, product: 'HATCHING_EGG' | 'TABLE_EGG', quantity: number, refId: string, date: LocalDate) {
+  const s = ctx.db.farm.settings;
+  const stock = ctx.v.inStock().filter((c) => c.breedId === breedId);
+  const accept = product === 'HATCHING_EGG'
+    ? (c: { fertility: 'FERTILE_EXPECTED' | 'NON_FERTILE'; collectedOn: string }) => isValidForIncubation(c.collectedOn, date, c.fertility, s)
+    : () => true;
+  const { allocations, missing } = proposeFifo(stock.map((c) => ({ id: c.id, collectedOn: c.date, available: ctx.v.available(c), fertility: c.fertility })), quantity, date, (c) => accept(c));
+  if (missing > 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Il manque ${missing} œufs en stock`);
+  for (const a of allocations) ctx.db.eggMovements.push({ id: newId(), ...ctx.stamp(), collectionId: a.collectionId, date, type: product === 'HATCHING_EGG' ? 'SALE_HATCHING' : 'SALE_TABLE', quantity: a.quantity, refId, reason: null });
+}
+
+function deliverLine(ctx: Ctx, line: DbOrderLine, quantity: number, date: LocalDate, lotId: string | null): string | null {
+  if (line.product === 'BIRD') {
+    const lot = lotId ? by(ctx.db.rearingLots, lotId, 'Lot')
+      : line.reservedKind === 'LOT' && line.reservedRef ? by(ctx.db.rearingLots, line.reservedRef, 'Lot')
+      : ctx.db.rearingLots.find((l) => l.status === 'ACTIVE' && l.breedId === line.breedId && bracketFor(ctx.db.brackets, l.hatchedOn, date)?.id === line.ageBracketId && ctx.v.lotCounts(l).current >= quantity);
+    if (!lot) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Aucun lot n’a assez de sujets de cet âge');
+    const k = ctx.v.lotCounts(lot);
+    if (k.current < quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `${lot.code} n’a que ${k.current} sujets`);
+    ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: lot.id, date, type: 'SALE', quantity, detail: null, batchId: null });
+    if (k.current === quantity) lot.status = 'CLOSED';
+    return lot.id;
+  }
+  takeEggs(ctx, line.breedId, line.product, quantity, line.orderId, date);
+  return null;
+}
+
+function refreshStatus(ctx: Ctx, o: DbOrder) {
+  const lines = ctx.db.orderLines.filter((l) => l.orderId === o.id).map((l) => ({ ordered: l.quantity, delivered: ctx.v.deliveredOfLine(l.id) }));
+  o.status = orderStatusFromDeliveries(lines, o.status);
+}
+
+export function registerBiz(s: MockServer): void {
+  const r = s.router;
+
+  // ---------------- Clients ----------------
+  r.get('/customers', (ctx) => {
+    const q = (ctx.req.query.get('q') ?? '').toLowerCase();
+    return ctx.db.customers.filter((c) => !c.anonymized && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? '').includes(q))).map((c) => ctx.v.customer(c)).sort((a, b) => a.name.localeCompare(b.name));
+  });
+  r.get('/customers/:id', (ctx) => {
+    const c = by(ctx.db.customers, ctx.params['id'], 'Client');
+    return { ...ctx.v.customer(c), orders: ctx.db.orders.filter((o) => o.customerId === c.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((o) => ctx.v.order(o)) };
+  });
+  r.post('/customers', (ctx) => {
+    const i = ctx.parse(customerInput);
+    const phone = i.phone ? normalizePhone(i.phone, ctx.db.farm.countryCode) : null;
+    if (phone && ctx.db.customers.some((c) => c.phone === phone)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Un client a déjà ce numéro');
+    const c = { id: newId(), ...ctx.stamp(), name: i.name, phone, zone: i.zone ?? null, channelId: i.channelId ?? null, notes: i.notes ?? null, anonymized: false };
+    ctx.db.customers.push(c);
+    ctx.log('Customer', c.id, `a ajouté le client ${c.name}`, `/clients/${c.id}`);
+    return ctx.v.customer(c);
+  });
+  r.patch('/customers/:id', (ctx) => {
+    const c = by(ctx.db.customers, ctx.params['id'], 'Client');
+    versionCheck(ctx, c);
+    const i = ctx.parse(customerInput.partial());
+    Object.assign(c, { ...i, phone: i.phone ? normalizePhone(i.phone, ctx.db.farm.countryCode) : c.phone });
+    ctx.touch(c);
+    ctx.log('Customer', c.id, `a modifié la fiche de ${c.name}`, `/clients/${c.id}`, 'UPDATE');
+    return ctx.v.customer(c);
+  });
+  r.post('/customers/:id/anonymize', (ctx) => {
+    const c = by(ctx.db.customers, ctx.params['id'], 'Client');
+    c.name = 'Client anonymisé';
+    c.phone = null;
+    c.zone = null;
+    c.notes = null;
+    c.anonymized = true;
+    ctx.touch(c);
+    ctx.log('Customer', c.id, 'a anonymisé un client', null, 'UPDATE');
+    return { ok: true };
+  }, 'admin');
+
+  // ---------------- Prix et disponibilités ----------------
+  r.get('/age-brackets', (ctx) => ctx.db.brackets);
+  r.get('/prices', (ctx) => ctx.db.prices.filter((p) => p.validTo === null || p.validTo >= ctx.today).map((p) => ctx.v.price(p)));
+  r.post('/prices', (ctx) => {
+    const i = ctx.parse(priceInput);
+    // R-V-1 : le nouveau prix ferme l'ancien la veille ; les commandes gardent leur prix.
+    for (const p of ctx.db.prices.filter((x) => x.breedId === i.breedId && x.product === i.product && x.ageBracketId === i.ageBracketId && x.sex === i.sex && x.validTo === null)) {
+      p.validTo = addDays(i.validFrom, -1);
+      ctx.touch(p);
+    }
+    const p = { id: newId(), ...ctx.stamp(), ...i, validTo: null };
+    ctx.db.prices.push(p);
+    ctx.log('PriceItem', p.id, 'a changé un prix', '/ventes/prix', 'UPDATE');
+    return ctx.v.price(p);
+  }, 'admin');
+  r.get('/availability', (ctx) => {
+    const breedId = ctx.req.query.get('breedId') ?? ctx.db.breeds[0]?.id ?? '';
+    const on = (ctx.req.query.get('date') ?? ctx.today) as LocalDate;
+    return availabilityFor(ctx, breedId, on);
+  });
+  r.get('/price', (ctx) => {
+    const q = ctx.req.query;
+    const p = resolvePrice(ctx.db.prices, { breedId: q.get('breedId') ?? '', product: (q.get('product') ?? 'BIRD') as 'BIRD', ageBracketId: q.get('ageBracketId') || null, sex: 'MIXED', on: (q.get('date') ?? ctx.today) as LocalDate });
+    return { unitPriceMinor: p?.unitPriceMinor ?? null };
+  });
+
+  // ---------------- Commandes ----------------
+  r.get('/orders', (ctx) => {
+    const st = ctx.req.query.get('status');
+    const groups: Record<string, string[]> = { open: ['DRAFT', 'RESERVED', 'CONFIRMED', 'PARTIALLY_DELIVERED'], done: ['DELIVERED'], cancelled: ['CANCELLED'] };
+    return ctx.db.orders.filter((o) => !st || (groups[st] ?? [st]).includes(o.status)).map((o) => ctx.v.order(o)).sort((a, b) => (a.wantedOn < b.wantedOn ? -1 : 1));
+  });
+  r.get('/orders/:id', (ctx) => ctx.v.order(by(ctx.db.orders, ctx.params['id'], 'Commande')));
+  r.post('/orders', (ctx) => {
+    const i = ctx.parse(orderInput);
+    const customerId = findCustomer(ctx, i);
+    const year = ctx.today.slice(0, 4);
+    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${year}-${String(ctx.seq('order')).padStart(3, '0')}`, customerId, status: 'RESERVED', wantedOn: i.wantedOn, notes: i.notes ?? null, quickSale: false, cancelReason: null };
+    ctx.db.orders.push(o);
+    for (const l of i.lines) {
+      const price = l.unitPriceMinor ?? resolvePrice(ctx.db.prices, { breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, on: i.wantedOn })?.unitPriceMinor;
+      if (price === undefined || price === null) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Aucun prix défini pour cet article');
+      const row = availabilityFor(ctx, l.breedId, i.wantedOn).find((x) => x.product === l.product && x.ageBracketId === l.ageBracketId);
+      const enough = (row?.available ?? 0) >= l.quantity;
+      // Réservation sur la source la plus sûre : lot existant, sinon chargement, sinon liste d'attente.
+      let reservedKind: DbOrderLine['reservedKind'] = enough ? 'EGGS' : 'WAITLIST';
+      let reservedRef: string | null = null;
+      if (l.product === 'BIRD' && enough) {
+        const lot = ctx.db.rearingLots.find((x) => x.status === 'ACTIVE' && x.breedId === l.breedId && bracketFor(ctx.db.brackets, x.hatchedOn, i.wantedOn)?.id === l.ageBracketId);
+        const batch = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING');
+        reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
+        reservedRef = lot?.id ?? batch?.id ?? null;
+      }
+      ctx.db.orderLines.push({ id: newId(), orderId: o.id, breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, quantity: l.quantity, unitPriceMinor: price, reservedKind, reservedRef });
+    }
+    if (i.deposit && i.deposit.amountMinor > 0) {
+      ctx.db.payments.push({ id: newId(), ...ctx.stamp(), customerId, orderId: o.id, date: ctx.today, amountMinor: i.deposit.amountMinor, methodId: i.deposit.methodId, reference: i.deposit.reference ?? null, cancelledAt: null });
+    }
+    const name = ctx.db.customers.find((c) => c.id === customerId)?.name ?? '';
+    ctx.log('Order', o.id, `a pris une commande de ${name}`, `/ventes/commandes/${o.id}`);
+    return ctx.v.order(o);
+  });
+  r.post('/orders/:id/payments', (ctx) => {
+    const o = by(ctx.db.orders, ctx.params['id'], 'Commande');
+    const i = ctx.parse(paymentInput);
+    const method = by(ctx.db.paymentMethods, i.methodId, 'Moyen de paiement');
+    const p = { id: newId(), ...ctx.stamp(), customerId: o.customerId, orderId: o.id, date: i.date, amountMinor: i.amountMinor, methodId: method.id, reference: i.reference ?? null, cancelledAt: null };
+    ctx.db.payments.push(p);
+    const name = ctx.db.customers.find((c) => c.id === o.customerId)?.name ?? '';
+    ctx.log('Payment', o.id, `a reçu ${i.amountMinor.toLocaleString('fr-FR')} F de ${name}`, `/ventes/commandes/${o.id}`);
+    return ctx.v.order(o);
+  });
+  r.post('/payments/:id/cancel', (ctx) => {
+    const p = by(ctx.db.payments, ctx.params['id'], 'Paiement');
+    p.cancelledAt = ctx.now;
+    ctx.touch(p);
+    ctx.log('Payment', p.orderId ?? p.id, 'a annulé un paiement', p.orderId ? `/ventes/commandes/${p.orderId}` : null, 'UPDATE', (ctx.req.body as { reason?: string })?.reason ?? null);
+    return { ok: true };
+  });
+  r.post('/orders/:id/deliveries', (ctx) => {
+    const o = by(ctx.db.orders, ctx.params['id'], 'Commande');
+    if (['CANCELLED', 'DELIVERED'].includes(o.status)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Commande terminée');
+    const i = ctx.parse(deliveryInput);
+    const out: Array<{ lineId: string; quantity: number; lotId: string | null }> = [];
+    for (const x of i.lines) {
+      const line = by(ctx.db.orderLines, x.lineId, 'Ligne');
+      if (ctx.v.deliveredOfLine(line.id) + x.quantity > line.quantity) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Plus que la quantité commandée');
+      out.push({ lineId: line.id, quantity: x.quantity, lotId: deliverLine(ctx, line, x.quantity, i.date, null) });
+    }
+    ctx.db.deliveries.push({ id: newId(), ...ctx.stamp(), orderId: o.id, date: i.date, lines: out });
+    refreshStatus(ctx, o);
+    ctx.touch(o);
+    ctx.log('Delivery', o.id, `a livré la commande ${o.code}`, `/ventes/commandes/${o.id}`, 'ACTION');
+    return ctx.v.order(o);
+  });
+  r.post('/orders/:id/cancel', (ctx) => {
+    const o = by(ctx.db.orders, ctx.params['id'], 'Commande');
+    const i = ctx.parse(cancelOrderInput);
+    if (o.status === 'DELIVERED') throw new ApiProblem(409, 'VALIDATION_FAILED', 'Commande déjà livrée');
+    o.status = 'CANCELLED';
+    o.cancelReason = i.reason;
+    ctx.touch(o);
+    if (i.refund) {
+      const paid = ctx.v.order(o).paidMinor;
+      if (paid > 0) ctx.db.payments.push({ id: newId(), ...ctx.stamp(), customerId: o.customerId, orderId: o.id, date: ctx.today, amountMinor: -paid, methodId: ctx.db.paymentMethods[0]!.id, reference: 'Remboursement', cancelledAt: null });
+    }
+    ctx.log('Order', o.id, `a annulé la commande ${o.code}`, `/ventes/commandes/${o.id}`, 'UPDATE', i.reason);
+    return ctx.v.order(o);
+  });
+  r.post('/quick-sales', (ctx) => {
+    const i = ctx.parse(quickSaleInput);
+    let customerId = i.customerId;
+    if (!customerId) {
+      let anon = ctx.db.customers.find((c) => c.name === 'Client de passage');
+      if (!anon) { anon = { id: newId(), ...ctx.stamp(), name: 'Client de passage', phone: null, zone: null, channelId: null, notes: null, anonymized: false }; ctx.db.customers.push(anon); }
+      customerId = anon.id;
+    }
+    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${ctx.today.slice(0, 4)}-${String(ctx.seq('order')).padStart(3, '0')}`, customerId, status: 'DELIVERED', wantedOn: i.date, notes: null, quickSale: true, cancelReason: null };
+    ctx.db.orders.push(o);
+    const line: DbOrderLine = { id: newId(), orderId: o.id, breedId: i.breedId, product: i.product, ageBracketId: i.ageBracketId, sex: 'MIXED', quantity: i.quantity, unitPriceMinor: i.unitPriceMinor, reservedKind: null, reservedRef: null };
+    ctx.db.orderLines.push(line);
+    const lotId = deliverLine(ctx, line, i.quantity, i.date, i.lotId ?? null);
+    ctx.db.deliveries.push({ id: newId(), ...ctx.stamp(), orderId: o.id, date: i.date, lines: [{ lineId: line.id, quantity: i.quantity, lotId }] });
+    ctx.db.payments.push({ id: newId(), ...ctx.stamp(), customerId, orderId: o.id, date: i.date, amountMinor: i.quantity * i.unitPriceMinor, methodId: i.methodId, reference: null, cancelledAt: null });
+    ctx.log('Order', o.id, `a vendu ${i.quantity} ${i.product === 'BIRD' ? 'sujets' : 'œufs'} (${(i.quantity * i.unitPriceMinor).toLocaleString('fr-FR')} F)`, `/ventes/commandes/${o.id}`);
+    return ctx.v.order(o);
+  });
+
+  // ---------------- Argent ----------------
+  r.get('/expenses', (ctx) => {
+    const month = ctx.req.query.get('month');
+    return ctx.db.expenses.filter((e) => !month || e.date.startsWith(month)).sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => ctx.v.expense(e));
+  });
+  r.post('/expenses', (ctx) => {
+    const i = ctx.parse(expenseInput);
+    const e = { id: newId(), ...ctx.stamp(), date: i.date, category: i.category, amountMinor: i.amountMinor, description: i.description ?? null, supplierName: i.supplierName ?? null, paidBy: i.paidById ?? ctx.userId, status: 'CONFIRMED' as const, recurringId: null, allocationKind: i.allocation.kind, allocationRef: i.allocation.ref, stockItemId: i.stock?.stockItemId ?? null };
+    ctx.db.expenses.push(e);
+    if (i.stock) ctx.db.stockMovements.push({ id: newId(), ...ctx.stamp(), itemId: i.stock.stockItemId, date: i.date, type: 'PURCHASE', quantity: i.stock.quantity, costMinor: i.amountMinor, note: null });
+    ctx.log('Expense', e.id, `a noté une dépense de ${i.amountMinor.toLocaleString('fr-FR')} F`, '/argent');
+    return ctx.v.expense(e);
+  });
+  r.post('/expenses/:id/confirm', (ctx) => {
+    const e = by(ctx.db.expenses, ctx.params['id'], 'Dépense');
+    const body = (ctx.req.body ?? {}) as { amountMinor?: number; skip?: boolean };
+    e.status = body.skip ? 'CANCELLED' : 'CONFIRMED';
+    if (body.amountMinor) e.amountMinor = body.amountMinor;
+    e.paidBy = ctx.userId;
+    ctx.touch(e);
+    ctx.log('Expense', e.id, body.skip ? 'a ignoré une dépense du mois' : 'a confirmé une dépense du mois', '/argent', 'UPDATE');
+    return ctx.v.expense(e);
+  });
+  r.post('/expenses/:id/cancel', (ctx) => {
+    const e = by(ctx.db.expenses, ctx.params['id'], 'Dépense');
+    e.status = 'CANCELLED';
+    ctx.touch(e);
+    ctx.log('Expense', e.id, 'a annulé une dépense', '/argent', 'UPDATE', (ctx.req.body as { reason?: string })?.reason ?? null);
+    return ctx.v.expense(e);
+  });
+  r.get('/recurring-expenses', (ctx) => ctx.db.recurring.map((x) => ({ id: x.id, label: x.label, category: x.category, amountMinor: x.amountMinor, dayOfMonth: x.dayOfMonth, active: x.active, meta: ctx.v.meta(x) })));
+  r.post('/recurring-expenses', (ctx) => {
+    const i = ctx.parse(recurringExpenseInput);
+    const x = { id: newId(), ...ctx.stamp(), ...i, active: true };
+    ctx.db.recurring.push(x);
+    ctx.log('RecurringExpense', x.id, `a ajouté la dépense du mois « ${x.label} »`, '/argent');
+    return { ...x, meta: ctx.v.meta(x) };
+  }, 'admin');
+  r.get('/money/summary', (ctx): MoneySummary => {
+    const month = ctx.req.query.get('month') ?? ctx.today.slice(0, 7);
+    // Génère les dépenses récurrentes du mois à confirmer.
+    for (const rec of ctx.db.recurring.filter((x) => x.active)) {
+      const day = `${month}-${String(rec.dayOfMonth).padStart(2, '0')}`;
+      if (day <= ctx.today && !ctx.db.expenses.some((e) => e.recurringId === rec.id && e.date.startsWith(month))) {
+        ctx.db.expenses.push({ id: newId(), ...ctx.stamp(), createdBy: 'system', updatedBy: 'system', date: day, category: rec.category, amountMinor: rec.amountMinor, description: rec.label, supplierName: null, paidBy: null, status: 'PENDING_CONFIRMATION', recurringId: rec.id, allocationKind: 'GENERAL', allocationRef: null, stockItemId: null });
+      }
+    }
+    const pays = ctx.db.payments.filter((p) => !p.cancelledAt && p.date.startsWith(month));
+    const exps = ctx.db.expenses.filter((e) => e.status === 'CONFIRMED' && e.date.startsWith(month));
+    const received = pays.reduce((a, p) => a + p.amountMinor, 0);
+    const spent = exps.reduce((a, e) => a + e.amountMinor, 0);
+    const cats = new Map<string, number>();
+    exps.forEach((e) => cats.set(e.category, (cats.get(e.category) ?? 0) + e.amountMinor));
+    const members = ctx.db.memberships.map((m) => ({
+      member: ctx.v.actor(m.userId),
+      receivedMinor: pays.filter((p) => p.createdBy === m.userId).reduce((a, p) => a + p.amountMinor, 0),
+      paidMinor: exps.filter((e) => e.paidBy === m.userId).reduce((a, e) => a + e.amountMinor, 0),
+    })).filter((x) => x.receivedMinor || x.paidMinor);
+    return {
+      month, receivedMinor: received, spentMinor: spent, balanceMinor: received - spent,
+      pendingRecurring: ctx.db.expenses.filter((e) => e.status === 'PENDING_CONFIRMATION').map((e) => ctx.v.expense(e)),
+      receivables: ctx.db.customers.map((c) => ({ c, o: ctx.db.orders.filter((o) => o.customerId === c.id && o.status !== 'CANCELLED').reduce((a, o) => a + ctx.v.order(o).restMinor, 0) })).filter((x) => x.o > 0).map((x) => ({ customerId: x.c.id, name: x.c.name, amountMinor: x.o })),
+      byCategory: [...cats.entries()].map(([category, amountMinor]) => ({ category: category as MoneySummary['byCategory'][number]['category'], amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor),
+      byMember: members,
+    };
+  });
+
+  // ---------------- Stocks ----------------
+  r.get('/stock-items', (ctx) => ctx.db.stockItems.map((x) => ctx.v.stockItem(x)));
+  r.get('/stock-items/:id', (ctx) => {
+    const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
+    return { ...ctx.v.stockItem(it), movements: ctx.db.stockMovements.filter((m) => m.itemId === it.id).sort((a, b) => (a.date < b.date ? 1 : -1)).map((m) => ({ id: m.id, date: m.date, type: m.type, quantity: m.quantity, by: ctx.v.actor(m.createdBy) })) };
+  });
+  r.post('/stock-items', (ctx) => {
+    const i = ctx.parse(stockItemInput);
+    const it = { id: newId(), ...ctx.stamp(), ...i };
+    ctx.db.stockItems.push(it);
+    ctx.log('StockItem', it.id, `a ajouté l’article ${it.name}`, '/stocks');
+    return ctx.v.stockItem(it);
+  });
+  r.post('/stock-items/:id/movements', (ctx) => {
+    const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
+    const i = ctx.parse(stockMovementInput);
+    const qty = i.type === 'CONSUMPTION' || i.type === 'LOSS' ? -Math.abs(i.quantity) : i.quantity;
+    if (ctx.v.stockItem(it).quantity + qty < 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Stock insuffisant');
+    ctx.db.stockMovements.push({ id: newId(), ...ctx.stamp(), itemId: it.id, date: i.date, type: i.type, quantity: qty, costMinor: i.costMinor ?? null, note: null });
+    ctx.log('StockMovement', it.id, `a noté ${Math.abs(qty)} ${it.name} (${i.type === 'PURCHASE' ? 'achat' : 'sortie'})`, '/stocks', 'ACTION');
+    return ctx.v.stockItem(it);
+  });
+
+  // ---------------- Santé ----------------
+  r.get('/health/episodes', (ctx) => ctx.db.episodes.slice().sort((a, b) => (a.startedOn < b.startedOn ? 1 : -1)).map((e) => ctx.v.episode(e)));
+  r.get('/health/episodes/:id', (ctx) => ctx.v.episode(by(ctx.db.episodes, ctx.params['id'], 'Épisode')));
+  r.post('/health/episodes', (ctx) => {
+    const i = ctx.parse(episodeInput);
+    const e = { id: newId(), ...ctx.stamp(), targetKind: i.target.kind, targetRef: i.target.ref, startedOn: i.startedOn, endedOn: null, symptoms: i.symptoms, suspicion: i.suspicion ?? null, diagnosis: null, note: i.note ?? null };
+    ctx.db.episodes.push(e);
+    ctx.log('HealthEpisode', e.id, `a signalé un problème de santé sur ${ctx.v.episode(e).target.label}`, `/sante/episodes/${e.id}`);
+    return ctx.v.episode(e);
+  });
+  r.post('/health/episodes/:id/treatments', (ctx) => {
+    const e = by(ctx.db.episodes, ctx.params['id'], 'Épisode');
+    const i = ctx.parse(treatmentInput);
+    ctx.db.treatments.push({ id: newId(), ...ctx.stamp(), episodeId: e.id, date: i.date, productName: i.productName, dose: i.dose, adviceSource: i.adviceSource, durationDays: i.durationDays ?? null, withdrawalDays: i.withdrawalDays ?? null });
+    ctx.log('Treatment', e.id, `a noté un traitement (${i.productName})`, `/sante/episodes/${e.id}`);
+    return ctx.v.episode(e);
+  });
+  r.post('/health/episodes/:id/close', (ctx) => {
+    const e = by(ctx.db.episodes, ctx.params['id'], 'Épisode');
+    const body = (ctx.req.body ?? {}) as { date?: string; diagnosis?: string };
+    e.endedOn = body.date ?? ctx.today;
+    e.diagnosis = body.diagnosis ?? e.diagnosis;
+    ctx.touch(e);
+    ctx.log('HealthEpisode', e.id, 'a clos un épisode de santé', `/sante/episodes/${e.id}`, 'UPDATE');
+    return ctx.v.episode(e);
+  });
+  r.get('/vaccinations', (ctx) => ctx.db.vaccinations.filter((v) => ctx.db.rearingLots.find((l) => l.id === v.lotId)?.status === 'ACTIVE').sort((a, b) => (a.dueOn < b.dueOn ? -1 : 1)).map((v) => ctx.v.vaccination(v)));
+  r.post('/vaccinations/:id/done', (ctx) => {
+    const v = by(ctx.db.vaccinations, ctx.params['id'], 'Vaccination');
+    const i = ctx.parse(vaccinationDoneInput);
+    v.doneOn = i.date;
+    v.doneBy = ctx.userId;
+    ctx.touch(v);
+    const lot = ctx.db.rearingLots.find((l) => l.id === v.lotId);
+    if (lot) ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: lot.id, date: i.date, type: 'VACCINATION', quantity: ctx.v.lotCounts(lot).current, detail: v.vaccine, batchId: null });
+    ctx.log('Vaccination', v.id, `a vacciné ${lot?.code ?? ''} (${v.vaccine})`, '/sante', 'ACTION');
+    return ctx.v.vaccination(v);
+  });
+
+  // ---------------- Bilans ----------------
+  r.get('/reports/overview', (ctx) => {
+    const from = (ctx.req.query.get('from') ?? addDays(ctx.today, -90)) as LocalDate;
+    const { db, v } = ctx;
+    const byBreed = db.breeds.map((b) => {
+      const rates = v.breedRates(b.id);
+      const lots = db.rearingLots.filter((l) => l.breedId === b.id && l.hatchedOn >= from);
+      const init = lots.reduce((a, l) => a + v.lotCounts(l).initial, 0);
+      const deaths = lots.reduce((a, l) => a + v.lotCounts(l).deaths, 0);
+      const collections = db.collections.filter((c) => c.breedId === b.id && c.date >= from);
+      const sold = db.orderLines.filter((l) => l.breedId === b.id).reduce((a, l) => a + v.deliveredOfLine(l.id) * l.unitPriceMinor, 0);
+      return {
+        breedId: b.id, name: b.name,
+        eggs: collections.reduce((a, c) => a + c.collected, 0),
+        fertility: rates.fertility, hatch: rates.hatch,
+        mortality: init >= 20 ? { value: deaths / init, numerator: deaths, denominator: init, reason: null } : { value: null, numerator: deaths, denominator: init, reason: 'TOO_FEW' },
+        salesMinor: sold,
+      };
+    });
+    const totalPlaces = db.incubators.filter((i) => i.status === 'ACTIVE').reduce((a, i) => a + i.capacity, 0);
+    const fert = byBreed[0]?.fertility.value ?? ctx.v.settings().defaultFertilityPercent / 100;
+    const hatch = byBreed[0]?.hatch.value ?? ctx.v.settings().defaultHatchPercent / 100;
+    const usablePerDay = db.breeds.reduce((a, b) => a + v.layingPerDay(b.id), 0);
+    const p = db.breeds[0]?.params;
+    const diag = p ? capacityDiagnostic({ totalPlaces, utilisation: ctx.v.settings().incubatorUtilisationPercent / 100, fertility: fert, hatchRate: hatch, usableEggsPerDay: usablePerDay, transferDay: p.hatchStartDay + 1, candlingDay: p.candlingDay }) : null;
+    return { from, to: ctx.today, byBreed, capacity: diag, occupancyDays: p ? placeOccupancyDays(fert, p.hatchStartDay + 1, p.candlingDay) : null, expectedNextMonth: { kind: 'forecast', value: Math.floor(usablePerDay * 30 * fert * hatch), reliability: 'WEAK_HISTORY' } };
+  });
+
+}

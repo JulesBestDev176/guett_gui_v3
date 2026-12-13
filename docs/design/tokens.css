@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+/*
+ * FarmPilot — design tokens, repris à l'identique de ParcoursFit (Gympass_V2,
+ * apps/frontends/gym-app/src/styles.css). À copier dans
+ * apps/frontends/farm-app/src/styles.css à la génération de l'app (T0.6).
+ * Une couleur se change ici, jamais en dur dans un composant.
+ */
+@theme {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+
+  /* Marque */
+  --color-forest: #02803a; /* vert du logo, assez soutenu pour le texte blanc (5,1:1) : sidebar, bandeaux, action principale */
+  --color-forest-hover: #026f32; /* survol de l'action principale */
+  --color-lime: #ffffff; /* accent sur fond vert : élément actif */
+  --color-brand: #04a043; /* vert du logo (#04b14a) ajusté pour le contraste : focus, accents */
+  --color-logo: #04b14a; /* vert exact du logo : aplats, jauges, graphiques */
+  --color-forest-muted: #e6f7ec; /* texte secondaire sur fond vert (4,5:1) */
+  --color-forest-tint: #eaf6ee; /* fond léger d'élément actif */
+  --color-chart-2: #6250d6; /* 2e série des graphiques (violet), validée avec brand : CVD ΔE 28,8 */
+
+  /* Neutres */
+  --color-ink: #111512; /* texte principal */
+  --color-muted: #56625a; /* texte secondaire */
+  --color-subtle: #7a857e; /* libellés, unités, métadonnées */
+  --color-canvas: #f8f9f6; /* fond de page */
+  --color-line: #e1e5df; /* bordures, séparateurs */
+  --color-surface-2: #f0f2ee; /* fond de champ, ligne de tableau survolée */
+
+  /* États (texte foncé sur fond teinté, contraste AA) */
+  --color-success: #0b6a33;
+  --color-success-tint: #e5f5ea;
+  --color-warning: #8a4b06;
+  --color-warning-tint: #fbf0e1;
+  --color-danger: #a12c2c;
+  --color-danger-tint: #f9e9e9;
+  --color-info: #1f4f7a;
+  --color-info-tint: #e8f0f8;
+
+  /* Données prévisionnelles : toujours distinguées des données réelles */
+  --color-forecast: #6b5bd2;
+}
+
+/* Un utilisateur clavier voit toujours où il est : un seul anneau de focus. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+[role='switch']:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.rise {
+  animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.page-enter {
+  animation: page-enter 200ms ease-out backwards;
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+.panel-in {
+  animation: panel-in 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .page-enter,
+  .panel-in {
+    animation: none;
+  }
+}
+
+/* iOS zoome dans tout champ sous 16px : sur téléphone, les champs sont à 16px. */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

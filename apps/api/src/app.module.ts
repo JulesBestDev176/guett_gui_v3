@@ -1,0 +1,60 @@
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { randomUUID } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import { loadConfig } from './config';
+import { AuthGuard } from './core/auth.guard';
+import { Context } from './core/context';
+import { CoreModule } from './core/core.module';
+import { IdempotencyInterceptor } from './core/idempotency.interceptor';
+import { PoliciesGuard } from './core/policies';
+import { ProblemFilter } from './core/problem.filter';
+import { HealthController } from './health.controller';
+import { IdentityModule } from './modules/identity/identity.module';
+import { FEATURE_MODULES } from './modules';
+
+/** Contexte de requête (requestId, If-Match) ouvert avant les gardes. */
+function contextMiddleware(req: Request, res: Response, next: NextFunction): void {
+  const requestId = (req.header('x-request-id') ?? randomUUID()).slice(0, 64);
+  res.setHeader('X-Request-Id', requestId);
+  const ifMatch = req.header('if-match');
+  const version = ifMatch ? Number(ifMatch.replace(/"/g, '')) : NaN;
+  Context.run({ requestId, userId: null, farmId: null, role: null, ifMatch: Number.isFinite(version) ? version : null }, next);
+}
+
+@Module({
+  imports: [
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: loadConfig().NODE_ENV === 'production' ? 'info' : 'debug',
+        transport: loadConfig().NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
+        genReqId: (req) => (req.headers['x-request-id'] as string | undefined) ?? randomUUID(),
+        // Aucune donnée personnelle ni secret dans les journaux (C-A-12).
+        redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]', 'req.body'],
+        autoLogging: { ignore: (req) => req.url === '/api/v1/health' },
+      },
+    }),
+    ThrottlerModule.forRoot([
+      { name: 'default', ttl: 60_000, limit: 300 },
+      { name: 'auth', ttl: 60_000, limit: 1000 },
+    ]),
+    CoreModule,
+    IdentityModule,
+    ...FEATURE_MODULES,
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_FILTER, useClass: ProblemFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PoliciesGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(contextMiddleware).forRoutes('*');
+  }
+}

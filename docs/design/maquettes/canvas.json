@@ -1,0 +1,175 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-12T18:05:00Z"
+ },
+ "title": "Guett Gui V3",
+ "launch": {
+  "view": "canvas",
+  "page": "mobile"
+ },
+ "pages": [
+  {
+   "id": "style",
+   "name": "Style"
+  },
+  {
+   "id": "mobile",
+   "name": "Écrans mobile"
+  },
+  {
+   "id": "bureau",
+   "name": "Bureau"
+  }
+ ],
+ "boards": {
+  "Style.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Proposition de style",
+   "page": "style"
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1180,
+   "title": "1 · Aujourd'hui",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Ponte.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "2 · Saisir la ponte",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Couveuses.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "3a · Couveuses",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Charger.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "3b · Charger une couveuse",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Chargement.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "4a · Suivi du chargement",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Mirage.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "4b · Mirage",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Bilan.dc.html": {
+   "x": 0,
+   "y": 1600,
+   "w": 390,
+   "h": 844,
+   "title": "4c · Bilan du chargement",
+   "page": "mobile"
+  },
+  "Sortie.dc.html": {
+   "x": 470,
+   "y": 1600,
+   "w": 390,
+   "h": 844,
+   "title": "5 · Sortie des poussins",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Disponibilites.dc.html": {
+   "x": 940,
+   "y": 1600,
+   "w": 390,
+   "h": 844,
+   "title": "6 · Disponibilités",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Commande.dc.html": {
+   "x": 1410,
+   "y": 1600,
+   "w": 390,
+   "h": 900,
+   "title": "7a · Nouvelle commande",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "VenteRapide.dc.html": {
+   "x": 1880,
+   "y": 1600,
+   "w": 390,
+   "h": 844,
+   "title": "7b · Vente rapide",
+   "page": "mobile",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Style.dc.html",
+  "Main.dc.html",
+  "Ponte.dc.html",
+  "Couveuses.dc.html",
+  "Charger.dc.html",
+  "Chargement.dc.html",
+  "Mirage.dc.html",
+  "Bilan.dc.html",
+  "Sortie.dc.html",
+  "Disponibilites.dc.html",
+  "Commande.dc.html",
+  "VenteRapide.dc.html"
+ ],
+ "notes": {
+  "t_mobile_0": {
+   "x": 0,
+   "y": -260,
+   "text": "Parcours cliquable : Aujourd'hui → ponte → couveuses → charger → suivi → mirage",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "mobile"
+  },
+  "t_mobile_1": {
+   "x": 0,
+   "y": 1340,
+   "text": "Fin du cycle, ventes et commandes",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "mobile"
+  },
+  "t_style_0": {
+   "x": 0,
+   "y": -260,
+   "text": "Guett Gui · style",
+   "kind": "title1",
+   "maxW": 2900,
+   "page": "style"
+  }
+ },
+ "designSystems": []
+}

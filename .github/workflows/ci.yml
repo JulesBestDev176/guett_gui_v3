@@ -1,0 +1,130 @@
+# Intégration continue : tout ce qui doit être vert avant de fusionner (checklist « fini »).
+# Lancé sur chaque pull request, et réutilisé par le pipeline de déploiement (workflow_call).
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NX_NO_CLOUD: 'true'
+  NX_DAEMON: 'false'
+  # Secret factice : uniquement pour les tests de la CI.
+  JWT_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
+
+jobs:
+  quality:
+    name: Qualité (gardes, types, tests unitaires, build, budgets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Client Prisma
+        working-directory: apps/api
+        run: npx prisma generate
+        env: { DATABASE_URL: postgresql://ci@localhost/ci }
+      - name: Gardes (valeurs en dur, politiques, idempotence, règles testées)
+        run: node tools/guards/run.mjs
+      - name: Typecheck
+        run: |
+          npx tsc -p apps/web/tsconfig.app.json --noEmit
+          npx tsc -p apps/api/tsconfig.app.json --noEmit
+      - name: Tests unitaires (domaine, contrats)
+        run: npx nx run-many -t test --projects=domain,contracts
+      - name: Build production (web, api)
+        run: npx nx run-many -t build --projects=web,api --configuration=production
+      - name: Budgets PERF-1
+        run: node tools/check-bundle.mjs dist/apps/web/browser
+      - name: Audit des dépendances de production (hautes et critiques)
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Aucun secret dans l'historique
+        run: docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:latest detect --source . --redact --no-banner -v
+
+  api-integration:
+    name: Intégration API (PostgreSQL réel, Testcontainers)
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Client Prisma
+        working-directory: apps/api
+        run: npx prisma generate
+        env: { DATABASE_URL: postgresql://ci@localhost/ci }
+      - name: Règles métier R-… sur l'API construite
+        run: npx nx test api
+
+  e2e-demo:
+    name: E2E mobile (mode démo)
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Parcours Android (Chromium) et iPhone (WebKit)
+        run: npx playwright test -c apps/web-e2e/playwright.config.mts --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: e2e-demo-report, path: dist/.playwright, retention-days: 7 }
+
+  e2e-api:
+    name: E2E mobile (vraie API + PostgreSQL)
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: guettgui, POSTGRES_PASSWORD: guettgui, POSTGRES_DB: guettgui }
+        ports: ['5434:5432']
+        options: >-
+          --health-cmd "pg_isready -U guettgui" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://guettgui:guettgui@localhost:5434/guettgui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Base (migrations + référence) et API
+        run: |
+          cd apps/api && npx prisma generate && npx prisma migrate deploy && cd ../..
+          npx nx build api
+          node dist/apps/api/seed.js
+          (cd apps/api && PORT=3000 AUTH_THROTTLE_FACTOR=20 nohup node ../../dist/apps/api/main.js > ../../api.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/v1/ready && break; sleep 1; done
+      - name: Parcours sur l'API
+        run: npx playwright test -c apps/web-e2e/playwright.api.config.mts --reporter=line
+      - name: Journal de l'API
+        if: failure()
+        run: tail -n 200 api.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: e2e-api-report, path: dist/.playwright, retention-days: 7 }

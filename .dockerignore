@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.nx
+.angular
+.git
+.github
+**/.env
+**/.env.*
+!.env.example
+apps/api/src/generated
+apps/web-e2e
+docs
+tmp-api.log
+*.log

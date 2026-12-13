@@ -1,0 +1,139 @@
+# Pipeline de livraison :
+#   develop          → CI → images :staging    → déploiement recette (automatique)
+#   main             → CI → images :production → déploiement production (approbation de l'environnement GitHub)
+#   tag vX.Y.Z       → CI → images :X.Y.Z et :X.Y (versions figées, sans déploiement)
+# Les images sont publiées sur GHCR avec un tag immuable sha-<commit> (retour arrière : workflow « Rollback »).
+name: Deploy
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Image ${{ matrix.app }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        app: [api, web]
+    outputs:
+      version: ${{ steps.vars.outputs.version }}
+      channel: ${{ steps.vars.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nom de l'image et canal
+        id: vars
+        run: |
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          echo "image=${REGISTRY}/${owner}/guettgui-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          case "${GITHUB_REF}" in
+            refs/heads/develop) echo "channel=staging" >> "$GITHUB_OUTPUT" ;;
+            refs/heads/main) echo "channel=production" >> "$GITHUB_OUTPUT" ;;
+            *) echo "channel=" >> "$GITHUB_OUTPUT" ;;   # tag vX.Y.Z : images versionnées seulement
+          esac
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          tags: |
+            type=raw,value=sha-${{ steps.vars.outputs.version }}
+            type=raw,value=${{ steps.vars.outputs.channel }},enable=${{ steps.vars.outputs.channel != '' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=guettgui-${{ matrix.app }}
+      - name: Construire (sans publier)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          build-args: APP_VERSION=${{ steps.vars.outputs.version }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+      - name: Analyse de vulnérabilités (Trivy) — bloquante sur HIGH/CRITICAL corrigeables
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.vars.outputs.image }}:sha-${{ steps.vars.outputs.version }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          scanners: vuln
+      - name: Publier sur GHCR
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for t in $TAGS; do docker push "$t"; done
+
+  deploy-staging:
+    name: Recette
+    needs: images
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    concurrency: { group: env-staging, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/coolify-deploy
+        with:
+          coolify-url: ${{ vars.COOLIFY_URL }}
+          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
+          resource-uuid: ${{ vars.COOLIFY_RESOURCE_UUID }}
+          app-url: ${{ vars.APP_URL }}
+          version: ${{ needs.images.outputs.version }}
+
+  deploy-production:
+    name: Production
+    needs: images
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    concurrency: { group: env-production, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/coolify-deploy
+        with:
+          coolify-url: ${{ vars.COOLIFY_URL }}
+          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
+          resource-uuid: ${{ vars.COOLIFY_RESOURCE_UUID }}
+          app-url: ${{ vars.APP_URL }}
+          version: ${{ needs.images.outputs.version }}

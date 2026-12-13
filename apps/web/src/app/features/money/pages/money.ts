@@ -1,0 +1,104 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { Expense, MoneySummary } from '@guettgui/contracts';
+import { command, query } from '../../../core/api/queries';
+import { Session } from '../../../core/auth/session';
+import { Format } from '../../../core/format/format';
+import { LabelPipe } from '../../../core/i18n/i18n';
+import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
+
+@Component({
+  selector: 'gg-money',
+  imports: [RouterLink, Avatar, Icon, PageHeader, StateView, LabelPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <gg-page-header title="Argent" />
+    <div class="page">
+      <div class="flex items-center justify-between">
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" aria-label="Mois précédent" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
+        <span class="chip on capitalize">{{ monthLabel() }}</span>
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" aria-label="Mois suivant" [disabled]="month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
+      </div>
+      @if (q.data(); as s) {
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="kpi"><span class="kpi-label">Encaissé</span><span class="kpi-value text-good">{{ fmt.amount(s.receivedMinor) }}</span></div>
+          <div class="kpi"><span class="kpi-label">Dépensé</span><span class="kpi-value">{{ fmt.amount(s.spentMinor) }}</span></div>
+        </div>
+        <div class="card mt-3 flex items-center justify-between"><span class="text-text">Reste du mois</span><b class="tnum text-[22px]" [class.text-bad]="s.balanceMinor < 0">{{ fmt.money(s.balanceMinor) }}</b></div>
+        @if (session.canWrite()) { <a routerLink="/argent/depense" class="btn btn-outline mt-3 w-full"><gg-icon name="cash" badge="minus" [size]="22" />Noter une dépense</a> }
+
+        @if (s.pendingRecurring.length) {
+          <h2 class="section-title">À confirmer</h2>
+          <div class="card-flush">
+            @for (e of s.pendingRecurring; track e.id) {
+              <div class="row">
+                <span class="row-main"><span class="row-title block">{{ e.description }}</span><span class="row-sub block">{{ fmt.money(e.amountMinor) }} · {{ fmt.day(e.date) }}</span></span>
+                @if (session.canWrite()) {
+                  <button class="btn btn-ghost" (click)="confirm.mutate({ id: e.id, skip: true })">Pas ce mois</button>
+                  <button class="btn btn-outline !min-h-11" (click)="confirm.mutate({ id: e.id, skip: false })">Payé</button>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (s.receivables.length) {
+          <h2 class="section-title">À encaisser</h2>
+          <div class="card-flush">
+            @for (r of s.receivables; track r.customerId) {
+              <a [routerLink]="['/clients', r.customerId]" class="row"><gg-avatar [name]="r.name" /><span class="row-main row-title">{{ r.name }}</span><b class="tnum text-soon">{{ fmt.money(r.amountMinor) }}</b></a>
+            }
+          </div>
+        }
+
+        @if (s.byMember.length) {
+          <h2 class="section-title">Par associé</h2>
+          <div class="card-flush">
+            @for (m of s.byMember; track m.member.id) {
+              <div class="row"><gg-avatar [name]="m.member.name" /><span class="row-main row-title">{{ m.member.name }}</span>
+                <span class="text-right text-[14px]"><span class="block text-good">+ {{ fmt.money(m.receivedMinor) }} reçus</span><span class="block text-text">− {{ fmt.money(m.paidMinor) }} payés</span></span></div>
+            }
+          </div>
+        }
+
+        @if (s.byCategory.length) {
+          <h2 class="section-title">Dépenses par poste</h2>
+          <div class="card">
+            @for (c of s.byCategory; track c.category) {
+              <div class="mb-3 last:mb-0">
+                <div class="mb-1 flex justify-between text-[15px]"><span>{{ 'expense' | label: c.category }}</span><b class="tnum">{{ fmt.money(c.amountMinor) }}</b></div>
+                <div class="gauge"><span [style.width.%]="s.spentMinor ? (c.amountMinor / s.spentMinor) * 100 : 0"></span></div>
+              </div>
+            }
+          </div>
+        }
+
+        <h2 class="section-title">Dépenses</h2>
+        <div class="card-flush">
+          @for (e of expenses.data(); track e.id) {
+            <div class="row !min-h-14" [class.opacity-50]="e.status === 'CANCELLED'">
+              <span class="row-main"><span class="row-title block">{{ e.description ?? ('expense' | label: e.category) }}</span><span class="row-sub block">{{ fmt.day(e.date) }} · {{ 'expense' | label: e.category }}{{ e.paidBy ? ' · payé par ' + e.paidBy.name : '' }}{{ e.status === 'CANCELLED' ? ' · annulée' : e.status === 'PENDING_CONFIRMATION' ? ' · à confirmer' : '' }}</span></span>
+              <b class="tnum">{{ fmt.money(e.amountMinor) }}</b>
+            </div>
+          } @empty { <p class="p-4 text-detail">Aucune dépense ce mois-ci</p> }
+        </div>
+      } @else { <div class="mt-4"><gg-state kind="loading" /></div> }
+    </div>
+  `,
+})
+export class MoneyPage {
+  protected readonly fmt = inject(Format);
+  protected readonly session = inject(Session);
+  protected readonly current = this.fmt.today().slice(0, 7);
+  protected readonly month = signal(this.current);
+  protected readonly q = query<MoneySummary>(() => ['money', this.month()], () => '/money/summary', () => ({ month: this.month() }));
+  protected readonly expenses = query<Expense[]>(() => ['expenses', this.month()], () => '/expenses', () => ({ month: this.month() }));
+  protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month()}-15T12:00:00Z`)));
+  protected readonly confirm = command((api, x: { id: string; skip: boolean }) => api.post(`/expenses/${x.id}/confirm`, { skip: x.skip }), { success: (_o, x) => (x.skip ? 'Ignorée pour ce mois' : 'Dépense confirmée') });
+
+  shift(d: number) {
+    const [y, m] = this.month().split('-').map(Number) as [number, number];
+    const dt = new Date(Date.UTC(y, m - 1 + d, 1));
+    this.month.set(dt.toISOString().slice(0, 7));
+  }
+}

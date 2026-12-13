@@ -1,0 +1,38 @@
+{
+  "role": { "ADMIN": "Administrateur", "MANAGER": "Gérant", "VIEWER": "Lecture seule" },
+  "removal": {
+    "INFERTILE": "Clair (non fécondé)",
+    "EARLY_DEATH": "Mort tôt",
+    "MID_DEATH": "Mort en cours",
+    "LATE_DEATH": "Mort tard",
+    "DEAD_IN_SHELL": "Mort dans la coquille",
+    "CRACKED": "Fêlé",
+    "CONTAMINATED": "Pourri",
+    "OTHER": "Autre"
+  },
+  "expense": {
+    "FEED": "Aliment", "VITAMINS": "Vitamines", "MEDICINE": "Médicaments", "VACCINES": "Vaccins", "VET": "Vétérinaire",
+    "EQUIPMENT": "Matériel", "ELECTRICITY": "Électricité", "WATER": "Eau", "TRANSPORT": "Transport", "LABOUR": "Main-d’œuvre",
+    "BREEDERS": "Reproducteurs", "OTHER": "Autre"
+  },
+  "order": {
+    "DRAFT": "Brouillon", "RESERVED": "Réservée", "CONFIRMED": "Confirmée", "PARTIALLY_DELIVERED": "Livrée en partie", "DELIVERED": "Livrée", "CANCELLED": "Annulée"
+  },
+  "batch": { "INCUBATING": "En couvaison", "HATCHING": "Éclosion", "CLOSED": "Clôturé", "CANCELLED": "Annulé" },
+  "animal": {
+    "GROWING": "En croissance", "ACTIVE_BREEDER": "Reproducteur", "RESTING": "Au repos", "ISOLATED": "Isolé", "SICK": "Malade",
+    "SOLD": "Vendu", "DEAD": "Mort", "CULLED": "Réformé"
+  },
+  "origin": { "PURCHASED": "Acheté", "BORN_ON_FARM": "Né ici", "INITIAL_IMPORT": "Déjà présent" },
+  "sex": { "MALE": "Coq", "FEMALE": "Poule", "MIXED": "Mélangé" },
+  "housing": { "BROODER": "Poussinière", "GROWER": "Croissance", "BREEDERS": "Reproducteurs", "ISOLATION": "Isolement" },
+  "lotEvent": {
+    "TRANSFER_IN": "Entrée de poussins", "DEATH": "Décès", "SALE": "Vente", "CULL": "Réforme", "SPLIT_OUT": "Séparation", "SPLIT_IN": "Arrivée (séparation)",
+    "PROMOTION": "Gardés comme reproducteurs", "MOVE": "Déplacement", "ADJUSTMENT": "Correction", "VACCINATION": "Vaccin"
+  },
+  "eggExit": { "HOUSEHOLD": "Consommés", "LOSS": "Perdus / cassés", "EXPIRED": "Trop vieux, jetés", "ADJUSTMENT": "Correction", "INCUBATION": "Mis en couveuse", "SALE_HATCHING": "Vendus à couver", "SALE_TABLE": "Vendus à manger" },
+  "stockKind": { "FEED": "Aliment", "VITAMIN": "Vitamines", "MEDICINE": "Médicament", "VACCINE": "Vaccin", "LITTER": "Litière", "OTHER": "Autre" },
+  "unit": { "KG": "kg", "G": "g", "L": "L", "ML": "mL", "UNIT": "unités", "DOSE": "doses", "BAG": "sacs" },
+  "advice": { "VETERINARIAN": "Vétérinaire", "PACKAGE_LEAFLET": "Notice du produit", "VALIDATED_PROTOCOL": "Protocole validé", "INTERNAL_EXPERIENCE": "Habitude de l’élevage", "OTHER": "Autre" },
+  "reliability": { "HISTORY": "d’après votre historique", "WEAK_HISTORY": "historique encore court", "DEFAULT_ASSUMPTION": "estimation par défaut" }
+}

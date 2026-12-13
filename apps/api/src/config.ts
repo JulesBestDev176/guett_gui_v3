@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+/** Configuration lue une seule fois et validée au démarrage (C-A-13) : le service refuse de démarrer si elle est invalide. */
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(32),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
+  /** Durée de validité d'une invitation (R-M-3, 72 h par défaut). */
+  INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+  /** Multiplie les limites anti-abus des routes d'authentification (1 en production ; élevé seulement pour les tests d'intégration). */
+  AUTH_THROTTLE_FACTOR: z.coerce.number().int().min(1).max(1000).default(1),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  WEB_ORIGIN: z.string().default('http://localhost:4200'),
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:4200'),
+  /**
+   * Proxys de confiance devant l'API (réglage Express `trust proxy`) : nombre de sauts ou liste d'adresses.
+   * Indispensable derrière Coolify (Traefik) + Caddy pour que la limite de débit vise l'IP réelle du client (SEC-5).
+   */
+  TRUST_PROXY: z.string().default('loopback').transform((v) => (/^\d+$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v)),
+  EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+let cached: AppConfig | null = null;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  if (cached) return cached;
+  const r = schema.safeParse(env);
+  if (!r.success) {
+    const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Configuration invalide : ${issues}`);
+  }
+  cached = r.data;
+  return cached;
+}
+
+export function resetConfigForTests(): void {
+  cached = null;
+}

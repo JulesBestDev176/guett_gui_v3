@@ -1,0 +1,1284 @@
+// Fichier généré par tools/prisma/gen-schema.py — modifier la spécification, pas ce fichier.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+}
+
+enum MembershipStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum GroupStatus {
+  PREPARING
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum LotSex {
+  MIXED
+  MALE
+  FEMALE
+}
+
+enum AnimalStatus {
+  GROWING
+  ACTIVE_BREEDER
+  RESTING
+  ISOLATED
+  SICK
+  SOLD
+  DEAD
+  CULLED
+}
+
+enum AnimalOrigin {
+  PURCHASED
+  BORN_ON_FARM
+  INITIAL_IMPORT
+}
+
+enum Fertility {
+  FERTILE_EXPECTED
+  NON_FERTILE
+}
+
+enum EggMovementType {
+  INCUBATION
+  SALE_HATCHING
+  SALE_TABLE
+  HOUSEHOLD
+  LOSS
+  EXPIRED
+  ADJUSTMENT
+}
+
+enum IncubatorType {
+  AUTOMATIC
+  MANUAL
+}
+
+enum IncubatorStatus {
+  ACTIVE
+  MAINTENANCE
+  OUT_OF_SERVICE
+}
+
+enum BatchStatus {
+  INCUBATING
+  HATCHING
+  CLOSED
+  CANCELLED
+}
+
+enum HousingKind {
+  BROODER
+  GROWER
+  BREEDERS
+  ISOLATION
+}
+
+enum LotGoal {
+  SALE
+  RENEWAL
+  MIXED
+}
+
+enum LotStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum LotEventType {
+  TRANSFER_IN
+  DEATH
+  SALE
+  CULL
+  SPLIT_OUT
+  SPLIT_IN
+  PROMOTION
+  MOVE
+  ADJUSTMENT
+  VACCINATION
+}
+
+enum Product {
+  BIRD
+  HATCHING_EGG
+  TABLE_EGG
+}
+
+enum OrderStatus {
+  DRAFT
+  RESERVED
+  CONFIRMED
+  PARTIALLY_DELIVERED
+  DELIVERED
+  CANCELLED
+}
+
+enum ReservationKind {
+  LOT
+  BATCH
+  EGGS
+  WAITLIST
+}
+
+enum ExpenseStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  CANCELLED
+}
+
+enum AllocationKind {
+  GENERAL
+  BREED
+  LOT
+  INCUBATOR
+}
+
+enum StockKind {
+  FEED
+  VITAMIN
+  MEDICINE
+  VACCINE
+  LITTER
+  OTHER
+}
+
+enum StockUnit {
+  KG
+  G
+  L
+  ML
+  UNIT
+  DOSE
+  BAG
+}
+
+enum StockMovementType {
+  PURCHASE
+  CONSUMPTION
+  LOSS
+  ADJUSTMENT
+}
+
+enum EpisodeTarget {
+  LOT
+  ANIMAL
+  GROUP
+}
+
+enum AdviceSource {
+  VETERINARIAN
+  PACKAGE_LEAFLET
+  VALIDATED_PROTOCOL
+  INTERNAL_EXPERIENCE
+  OTHER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  ACTION
+}
+
+enum AlertStatus {
+  DONE
+  SNOOZED
+  DISMISSED
+}
+
+model User {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  fullName              String          @map("full_name")
+  email                 String?         @unique
+  phone                 String?         @unique
+  passwordHash          String          @map("password_hash")
+  language              String?
+  status                UserStatus      @default(ACTIVE)
+  lastLoginAt           DateTime?       @map("last_login_at") @db.Timestamptz(3)
+  failedLogins          Int             @default(0) @map("failed_logins")
+  lockedUntil           DateTime?       @map("locked_until") @db.Timestamptz(3)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  refreshTokenByUserId  RefreshToken[]  @relation("RefreshToken_userId")
+  passwordResetByUserId PasswordReset[] @relation("PasswordReset_userId")
+  membershipByUserId    Membership[]    @relation("Membership_userId")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation("RefreshToken_userId", fields: [userId], references: [id], onDelete: Restrict)
+  familyId    String    @map("family_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  deviceLabel String?   @map("device_label")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedBy  String?   @map("replaced_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation("PasswordReset_userId", fields: [userId], references: [id], onDelete: Restrict)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("password_resets")
+}
+
+model Currency {
+  code          String
+  minorUnits    Int    @map("minor_units")
+  displaySymbol String @map("display_symbol")
+
+  @@id([code])
+  @@map("currencies")
+}
+
+model CountryProfile {
+  countryCode     String @map("country_code")
+  name            String
+  defaultCurrency String @map("default_currency")
+  defaultLocale   String @map("default_locale")
+  defaultTimezone String @map("default_timezone")
+  defaultLanguage String @map("default_language")
+  paymentMethods  Json   @map("payment_methods")
+  phoneExample    String @map("phone_example")
+  traySize        Int    @map("tray_size")
+
+  @@id([countryCode])
+  @@map("country_profiles")
+}
+
+model Farm {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  name               String
+  countryCode        String              @map("country_code")
+  currencyCode       String              @map("currency_code")
+  locale             String
+  timezone           String
+  defaultLanguage    String              @map("default_language")
+  settings           Json
+  isDemo             Boolean             @default(false) @map("is_demo")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy          String?             @map("created_by") @db.Uuid
+  updatedAt          DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy          String?             @map("updated_by") @db.Uuid
+  version            Int                 @default(1)
+  memberships        Membership[]
+  invitations        Invitation[]
+  auditLogs          AuditLog[]
+  customerChannels   CustomerChannel[]
+  paymentMethods     PaymentMethod[]
+  ageBrackets        AgeBracket[]
+  breeds             Breed[]
+  housings           Housing[]
+  breedingGroups     BreedingGroup[]
+  rearingLots        RearingLot[]
+  animals            Animal[]
+  animalEvents       AnimalEvent[]
+  breederAssignments BreederAssignment[]
+  eggLots            EggLot[]
+  eggCollections     EggCollection[]
+  eggMovements       EggMovement[]
+  incubators         Incubator[]
+  turningChecks      TurningCheck[]
+  incubationBatchs   IncubationBatch[]
+  batchSources       BatchSource[]
+  candlings          Candling[]
+  eggRemovals        EggRemoval[]
+  hatchRecords       HatchRecord[]
+  lotEvents          LotEvent[]
+  weighings          Weighing[]
+  customers          Customer[]
+  priceListItems     PriceListItem[]
+  orders             Order[]
+  orderLines         OrderLine[]
+  deliverys          Delivery[]
+  deliveryLines      DeliveryLine[]
+  payments           Payment[]
+  stockItems         StockItem[]
+  recurringExpenses  RecurringExpense[]
+  expenses           Expense[]
+  stockMovements     StockMovement[]
+  healthEpisodes     HealthEpisode[]
+  treatments         Treatment[]
+  vaccinations       Vaccination[]
+
+  @@map("farms")
+}
+
+model Membership {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  farmId     String           @map("farm_id") @db.Uuid
+  farm       Farm             @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  userId     String           @map("user_id") @db.Uuid
+  user       User             @relation("Membership_userId", fields: [userId], references: [id], onDelete: Restrict)
+  role       Role
+  status     MembershipStatus @default(ACTIVE)
+  lastSeenAt DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy  String?          @map("created_by") @db.Uuid
+  updatedAt  DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy  String?          @map("updated_by") @db.Uuid
+  version    Int              @default(1)
+
+  @@unique([farmId, userId])
+  @@index([farmId, userId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  farmId    String    @map("farm_id") @db.Uuid
+  farm      Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  tokenHash String    @unique @map("token_hash")
+  role      Role
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  usedBy    String?   @map("used_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?   @map("updated_by") @db.Uuid
+  version   Int       @default(1)
+
+  @@index([farmId])
+  @@map("invitations")
+}
+
+model FarmSequence {
+  farmId String @map("farm_id") @db.Uuid
+  key    String
+  value  Int
+
+  @@id([farmId, key])
+  @@map("farm_sequences")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  farmId     String      @map("farm_id") @db.Uuid
+  farm       Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  actorId    String?     @map("actor_id") @db.Uuid
+  entityType String      @map("entity_type")
+  entityId   String      @map("entity_id") @db.Uuid
+  action     AuditAction
+  summary    String
+  reason     String?
+  changes    Json
+  route      String?
+  requestId  String?     @map("request_id")
+  at         DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([farmId, entityType, entityId])
+  @@index([farmId, at])
+  @@map("audit_logs")
+}
+
+model IdempotencyKey {
+  userId      String   @map("user_id") @db.Uuid
+  key         String
+  farmId      String?  @map("farm_id") @db.Uuid
+  requestHash String   @map("request_hash")
+  statusCode  Int      @map("status_code")
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+model AlertState {
+  farmId    String      @map("farm_id") @db.Uuid
+  alertKey  String      @map("alert_key")
+  status    AlertStatus
+  until     DateTime?   @db.Date
+  handledBy String?     @map("handled_by") @db.Uuid
+  handledAt DateTime    @default(now()) @map("handled_at") @db.Timestamptz(3)
+
+  @@id([farmId, alertKey])
+  @@map("alert_states")
+}
+
+model CustomerChannel {
+  id                  String     @id @default(uuid(7)) @db.Uuid
+  farmId              String     @map("farm_id") @db.Uuid
+  farm                Farm       @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code                String
+  label               String
+  active              Boolean    @default(true)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy           String?    @map("created_by") @db.Uuid
+  updatedAt           DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy           String?    @map("updated_by") @db.Uuid
+  version             Int        @default(1)
+  customerByChannelId Customer[] @relation("Customer_channelId")
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@map("customer_channels")
+}
+
+model PaymentMethod {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  farmId            String    @map("farm_id") @db.Uuid
+  farm              Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code              String
+  label             String
+  requiresReference Boolean   @default(false) @map("requires_reference")
+  active            Boolean   @default(true)
+  sort              Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy         String?   @map("created_by") @db.Uuid
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy         String?   @map("updated_by") @db.Uuid
+  version           Int       @default(1)
+  paymentByMethodId Payment[] @relation("Payment_methodId")
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@map("payment_methods")
+}
+
+model AgeBracket {
+  id                          String          @id @default(uuid(7)) @db.Uuid
+  farmId                      String          @map("farm_id") @db.Uuid
+  farm                        Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code                        String
+  label                       String
+  minDays                     Int             @map("min_days")
+  maxDays                     Int?            @map("max_days")
+  sort                        Int             @default(0)
+  createdAt                   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                   String?         @map("created_by") @db.Uuid
+  updatedAt                   DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                   String?         @map("updated_by") @db.Uuid
+  version                     Int             @default(1)
+  priceListItemByAgeBracketId PriceListItem[] @relation("PriceListItem_ageBracketId")
+  orderLineByAgeBracketId     OrderLine[]     @relation("OrderLine_ageBracketId")
+
+  @@unique([farmId, code])
+  @@index([farmId])
+  @@map("age_brackets")
+}
+
+model Breed {
+  id                       String            @id @default(uuid(7)) @db.Uuid
+  farmId                   String            @map("farm_id") @db.Uuid
+  farm                     Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  name                     String
+  shortCode                String            @map("short_code")
+  params                   Json
+  notes                    String?
+  active                   Boolean           @default(true)
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                String?           @map("created_by") @db.Uuid
+  updatedAt                DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                String?           @map("updated_by") @db.Uuid
+  version                  Int               @default(1)
+  breedingGroupByBreedId   BreedingGroup[]   @relation("BreedingGroup_breedId")
+  rearingLotByBreedId      RearingLot[]      @relation("RearingLot_breedId")
+  animalByBreedId          Animal[]          @relation("Animal_breedId")
+  eggLotByBreedId          EggLot[]          @relation("EggLot_breedId")
+  eggCollectionByBreedId   EggCollection[]   @relation("EggCollection_breedId")
+  incubationBatchByBreedId IncubationBatch[] @relation("IncubationBatch_breedId")
+  priceListItemByBreedId   PriceListItem[]   @relation("PriceListItem_breedId")
+  orderLineByBreedId       OrderLine[]       @relation("OrderLine_breedId")
+
+  @@unique([farmId, shortCode])
+  @@index([farmId])
+  @@map("breeds")
+}
+
+model Housing {
+  id                    String       @id @default(uuid(7)) @db.Uuid
+  farmId                String       @map("farm_id") @db.Uuid
+  farm                  Farm         @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  name                  String
+  kind                  HousingKind
+  capacity              Int
+  active                Boolean      @default(true)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy             String?      @map("created_by") @db.Uuid
+  updatedAt             DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy             String?      @map("updated_by") @db.Uuid
+  version               Int          @default(1)
+  rearingLotByHousingId RearingLot[] @relation("RearingLot_housingId")
+
+  @@index([farmId])
+  @@map("housings")
+}
+
+model BreedingGroup {
+  id                         String              @id @default(uuid(7)) @db.Uuid
+  farmId                     String              @map("farm_id") @db.Uuid
+  farm                       Farm                @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code                       String
+  name                       String
+  breedId                    String              @map("breed_id") @db.Uuid
+  breed                      Breed               @relation("BreedingGroup_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  status                     GroupStatus         @default(ACTIVE)
+  isDemo                     Boolean             @default(false) @map("is_demo")
+  createdAt                  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                  String?             @map("created_by") @db.Uuid
+  updatedAt                  DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                  String?             @map("updated_by") @db.Uuid
+  version                    Int                 @default(1)
+  breederAssignmentByGroupId BreederAssignment[] @relation("BreederAssignment_groupId")
+  eggLotByGroupId            EggLot[]            @relation("EggLot_groupId")
+  eggCollectionByGroupId     EggCollection[]     @relation("EggCollection_groupId")
+
+  @@unique([farmId, code])
+  @@index([farmId, breedId])
+  @@map("breeding_groups")
+}
+
+model RearingLot {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  farmId               String         @map("farm_id") @db.Uuid
+  farm                 Farm           @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code                 String
+  breedId              String         @map("breed_id") @db.Uuid
+  breed                Breed          @relation("RearingLot_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  hatchedOn            DateTime       @map("hatched_on") @db.Date
+  housingId            String?        @map("housing_id") @db.Uuid
+  housing              Housing?       @relation("RearingLot_housingId", fields: [housingId], references: [id], onDelete: Restrict)
+  sex                  LotSex         @default(MIXED)
+  goal                 LotGoal        @default(SALE)
+  status               LotStatus      @default(ACTIVE)
+  parentId             String?        @map("parent_id") @db.Uuid
+  parent               RearingLot?    @relation("RearingLot_parentId", fields: [parentId], references: [id], onDelete: Restrict)
+  initialCount         Int            @map("initial_count")
+  currentCount         Int            @map("current_count")
+  isDemo               Boolean        @default(false) @map("is_demo")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy            String?        @map("created_by") @db.Uuid
+  updatedAt            DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy            String?        @map("updated_by") @db.Uuid
+  version              Int            @default(1)
+  rearingLotByParentId RearingLot[]   @relation("RearingLot_parentId")
+  animalByLotId        Animal[]       @relation("Animal_lotId")
+  lotEventByLotId      LotEvent[]     @relation("LotEvent_lotId")
+  weighingByLotId      Weighing[]     @relation("Weighing_lotId")
+  deliveryLineByLotId  DeliveryLine[] @relation("DeliveryLine_lotId")
+  vaccinationByLotId   Vaccination[]  @relation("Vaccination_lotId")
+
+  @@unique([farmId, code])
+  @@index([farmId, breedId])
+  @@index([farmId, housingId])
+  @@index([farmId, parentId])
+  @@map("rearing_lots")
+}
+
+model Animal {
+  id                          String              @id @default(uuid(7)) @db.Uuid
+  farmId                      String              @map("farm_id") @db.Uuid
+  farm                        Farm                @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  tag                         String
+  sex                         Sex
+  breedId                     String              @map("breed_id") @db.Uuid
+  breed                       Breed               @relation("Animal_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  status                      AnimalStatus
+  origin                      AnimalOrigin
+  generation                  Int                 @default(0)
+  hatchedOn                   DateTime?           @map("hatched_on") @db.Date
+  acquiredOn                  DateTime?           @map("acquired_on") @db.Date
+  supplierName                String?             @map("supplier_name")
+  lotId                       String?             @map("lot_id") @db.Uuid
+  lot                         RearingLot?         @relation("Animal_lotId", fields: [lotId], references: [id], onDelete: Restrict)
+  notes                       String?
+  isDemo                      Boolean             @default(false) @map("is_demo")
+  createdAt                   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                   String?             @map("created_by") @db.Uuid
+  updatedAt                   DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                   String?             @map("updated_by") @db.Uuid
+  version                     Int                 @default(1)
+  animalEventByAnimalId       AnimalEvent[]       @relation("AnimalEvent_animalId")
+  breederAssignmentByAnimalId BreederAssignment[] @relation("BreederAssignment_animalId")
+
+  @@unique([farmId, tag])
+  @@index([farmId, breedId])
+  @@index([farmId, lotId])
+  @@map("animals")
+}
+
+model AnimalEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  farmId    String   @map("farm_id") @db.Uuid
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  animalId  String   @map("animal_id") @db.Uuid
+  animal    Animal   @relation("AnimalEvent_animalId", fields: [animalId], references: [id], onDelete: Restrict)
+  type      String
+  date      DateTime @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?  @map("updated_by") @db.Uuid
+  version   Int      @default(1)
+
+  @@index([farmId, animalId])
+  @@map("animal_events")
+}
+
+model BreederAssignment {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  farmId        String        @map("farm_id") @db.Uuid
+  farm          Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  animalId      String        @map("animal_id") @db.Uuid
+  animal        Animal        @relation("BreederAssignment_animalId", fields: [animalId], references: [id], onDelete: Restrict)
+  groupId       String        @map("group_id") @db.Uuid
+  group         BreedingGroup @relation("BreederAssignment_groupId", fields: [groupId], references: [id], onDelete: Restrict)
+  startDate     DateTime      @map("start_date") @db.Date
+  endDate       DateTime?     @map("end_date") @db.Date
+  inbreedingAck Boolean       @default(false) @map("inbreeding_ack")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?       @map("created_by") @db.Uuid
+  updatedAt     DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy     String?       @map("updated_by") @db.Uuid
+  version       Int           @default(1)
+
+  @@index([farmId, animalId])
+  @@index([farmId, groupId])
+  @@map("breeder_assignments")
+}
+
+model EggLot {
+  id                      String          @id @default(uuid(7)) @db.Uuid
+  farmId                  String          @map("farm_id") @db.Uuid
+  farm                    Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code                    String
+  breedId                 String          @map("breed_id") @db.Uuid
+  breed                   Breed           @relation("EggLot_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  groupId                 String?         @map("group_id") @db.Uuid
+  group                   BreedingGroup?  @relation("EggLot_groupId", fields: [groupId], references: [id], onDelete: Restrict)
+  startDate               DateTime        @map("start_date") @db.Date
+  endDate                 DateTime        @map("end_date") @db.Date
+  lotDays                 Int             @map("lot_days")
+  createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy               String?         @map("created_by") @db.Uuid
+  updatedAt               DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy               String?         @map("updated_by") @db.Uuid
+  version                 Int             @default(1)
+  eggCollectionByEggLotId EggCollection[] @relation("EggCollection_eggLotId")
+
+  @@unique([farmId, code])
+  @@index([farmId, breedId])
+  @@index([farmId, groupId])
+  @@map("egg_lots")
+}
+
+model EggCollection {
+  id                        String        @id @default(uuid(7)) @db.Uuid
+  farmId                    String        @map("farm_id") @db.Uuid
+  farm                      Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  collectedOn               DateTime      @map("collected_on") @db.Date
+  groupId                   String        @map("group_id") @db.Uuid
+  group                     BreedingGroup @relation("EggCollection_groupId", fields: [groupId], references: [id], onDelete: Restrict)
+  breedId                   String        @map("breed_id") @db.Uuid
+  breed                     Breed         @relation("EggCollection_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  eggLotId                  String        @map("egg_lot_id") @db.Uuid
+  eggLot                    EggLot        @relation("EggCollection_eggLotId", fields: [eggLotId], references: [id], onDelete: Restrict)
+  collected                 Int
+  damaged                   Int           @default(0)
+  available                 Int
+  fertility                 Fertility
+  notes                     String?
+  isDemo                    Boolean       @default(false) @map("is_demo")
+  createdAt                 DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                 String?       @map("created_by") @db.Uuid
+  updatedAt                 DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                 String?       @map("updated_by") @db.Uuid
+  version                   Int           @default(1)
+  eggMovementByCollectionId EggMovement[] @relation("EggMovement_collectionId")
+  batchSourceByCollectionId BatchSource[] @relation("BatchSource_collectionId")
+
+  @@unique([farmId, groupId, collectedOn])
+  @@index([farmId, groupId])
+  @@index([farmId, breedId])
+  @@index([farmId, eggLotId])
+  @@index([farmId, breedId, collectedOn])
+  @@map("egg_collections")
+}
+
+model EggMovement {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  farmId       String          @map("farm_id") @db.Uuid
+  farm         Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  collectionId String          @map("collection_id") @db.Uuid
+  collection   EggCollection   @relation("EggMovement_collectionId", fields: [collectionId], references: [id], onDelete: Restrict)
+  date         DateTime        @db.Date
+  type         EggMovementType
+  quantity     Int
+  refId        String?         @map("ref_id") @db.Uuid
+  reason       String?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String?         @map("created_by") @db.Uuid
+  updatedAt    DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?         @map("updated_by") @db.Uuid
+  version      Int             @default(1)
+
+  @@index([farmId, collectionId])
+  @@map("egg_movements")
+}
+
+model Incubator {
+  id                           String            @id @default(uuid(7)) @db.Uuid
+  farmId                       String            @map("farm_id") @db.Uuid
+  farm                         Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  name                         String
+  type                         IncubatorType
+  capacity                     Int
+  turnsPerDay                  Int               @default(0) @map("turns_per_day")
+  status                       IncubatorStatus   @default(ACTIVE)
+  present                      Int               @default(0)
+  createdAt                    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                    String?           @map("created_by") @db.Uuid
+  updatedAt                    DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                    String?           @map("updated_by") @db.Uuid
+  version                      Int               @default(1)
+  turningCheckByIncubatorId    TurningCheck[]    @relation("TurningCheck_incubatorId")
+  incubationBatchByIncubatorId IncubationBatch[] @relation("IncubationBatch_incubatorId")
+
+  @@index([farmId])
+  @@map("incubators")
+}
+
+model TurningCheck {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  farmId      String    @map("farm_id") @db.Uuid
+  farm        Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  incubatorId String    @map("incubator_id") @db.Uuid
+  incubator   Incubator @relation("TurningCheck_incubatorId", fields: [incubatorId], references: [id], onDelete: Restrict)
+  date        DateTime  @db.Date
+  slot        String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   String?   @map("created_by") @db.Uuid
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  version     Int       @default(1)
+
+  @@unique([incubatorId, date, slot])
+  @@index([farmId, incubatorId])
+  @@map("turning_checks")
+}
+
+model IncubationBatch {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  farmId               String        @map("farm_id") @db.Uuid
+  farm                 Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  number               Int
+  incubatorId          String        @map("incubator_id") @db.Uuid
+  incubator            Incubator     @relation("IncubationBatch_incubatorId", fields: [incubatorId], references: [id], onDelete: Restrict)
+  breedId              String        @map("breed_id") @db.Uuid
+  breed                Breed         @relation("IncubationBatch_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  loadedOn             DateTime      @map("loaded_on") @db.Date
+  params               Json
+  quantity             Int
+  present              Int
+  status               BatchStatus   @default(INCUBATING)
+  closedOn             DateTime?     @map("closed_on") @db.Date
+  overrideReason       String?       @map("override_reason")
+  isDemo               Boolean       @default(false) @map("is_demo")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy            String?       @map("created_by") @db.Uuid
+  updatedAt            DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy            String?       @map("updated_by") @db.Uuid
+  version              Int           @default(1)
+  batchSourceByBatchId BatchSource[] @relation("BatchSource_batchId")
+  candlingByBatchId    Candling[]    @relation("Candling_batchId")
+  eggRemovalByBatchId  EggRemoval[]  @relation("EggRemoval_batchId")
+  hatchRecordByBatchId HatchRecord[] @relation("HatchRecord_batchId")
+  lotEventByBatchId    LotEvent[]    @relation("LotEvent_batchId")
+
+  @@unique([farmId, number])
+  @@index([farmId, incubatorId])
+  @@index([farmId, breedId])
+  @@map("incubation_batches")
+}
+
+model BatchSource {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  farmId       String          @map("farm_id") @db.Uuid
+  farm         Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  batchId      String          @map("batch_id") @db.Uuid
+  batch        IncubationBatch @relation("BatchSource_batchId", fields: [batchId], references: [id], onDelete: Restrict)
+  collectionId String          @map("collection_id") @db.Uuid
+  collection   EggCollection   @relation("BatchSource_collectionId", fields: [collectionId], references: [id], onDelete: Restrict)
+  quantity     Int
+  ageDays      Int             @map("age_days")
+
+  @@index([farmId, batchId])
+  @@index([farmId, collectionId])
+  @@map("batch_sources")
+}
+
+model Candling {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  farmId    String          @map("farm_id") @db.Uuid
+  farm      Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  batchId   String          @map("batch_id") @db.Uuid
+  batch     IncubationBatch @relation("Candling_batchId", fields: [batchId], references: [id], onDelete: Restrict)
+  date      DateTime        @db.Date
+  examined  Int
+  fertile   Int
+  clear     Int
+  dead      Int
+  doubtful  Int
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?         @map("created_by") @db.Uuid
+  updatedAt DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?         @map("updated_by") @db.Uuid
+  version   Int             @default(1)
+
+  @@index([farmId, batchId])
+  @@map("candlings")
+}
+
+model EggRemoval {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  farmId    String          @map("farm_id") @db.Uuid
+  farm      Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  batchId   String          @map("batch_id") @db.Uuid
+  batch     IncubationBatch @relation("EggRemoval_batchId", fields: [batchId], references: [id], onDelete: Restrict)
+  date      DateTime        @db.Date
+  day       Int
+  quantity  Int
+  reason    String
+  note      String?
+  atClose   Boolean         @default(false) @map("at_close")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?         @map("created_by") @db.Uuid
+  updatedAt DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?         @map("updated_by") @db.Uuid
+  version   Int             @default(1)
+
+  @@index([farmId, batchId])
+  @@map("egg_removals")
+}
+
+model HatchRecord {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  farmId      String          @map("farm_id") @db.Uuid
+  farm        Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  batchId     String          @map("batch_id") @db.Uuid
+  batch       IncubationBatch @relation("HatchRecord_batchId", fields: [batchId], references: [id], onDelete: Restrict)
+  date        DateTime        @db.Date
+  alive       Int
+  weak        Int
+  deadAtHatch Int             @map("dead_at_hatch")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   String?         @map("created_by") @db.Uuid
+  updatedAt   DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy   String?         @map("updated_by") @db.Uuid
+  version     Int             @default(1)
+
+  @@index([farmId, batchId])
+  @@map("hatch_records")
+}
+
+model LotEvent {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  farmId    String           @map("farm_id") @db.Uuid
+  farm      Farm             @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  lotId     String           @map("lot_id") @db.Uuid
+  lot       RearingLot       @relation("LotEvent_lotId", fields: [lotId], references: [id], onDelete: Restrict)
+  date      DateTime         @db.Date
+  type      LotEventType
+  quantity  Int
+  detail    String?
+  batchId   String?          @map("batch_id") @db.Uuid
+  batch     IncubationBatch? @relation("LotEvent_batchId", fields: [batchId], references: [id], onDelete: Restrict)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?          @map("created_by") @db.Uuid
+  updatedAt DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?          @map("updated_by") @db.Uuid
+  version   Int              @default(1)
+
+  @@index([farmId, lotId])
+  @@index([farmId, batchId])
+  @@map("lot_events")
+}
+
+model Weighing {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  farmId     String     @map("farm_id") @db.Uuid
+  farm       Farm       @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  lotId      String     @map("lot_id") @db.Uuid
+  lot        RearingLot @relation("Weighing_lotId", fields: [lotId], references: [id], onDelete: Restrict)
+  date       DateTime   @db.Date
+  sampleSize Int        @map("sample_size")
+  totalGrams Int        @map("total_grams")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy  String?    @map("created_by") @db.Uuid
+  updatedAt  DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy  String?    @map("updated_by") @db.Uuid
+  version    Int        @default(1)
+
+  @@index([farmId, lotId])
+  @@map("weighings")
+}
+
+model Customer {
+  id                  String           @id @default(uuid(7)) @db.Uuid
+  farmId              String           @map("farm_id") @db.Uuid
+  farm                Farm             @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  name                String
+  phone               String?
+  zone                String?
+  channelId           String?          @map("channel_id") @db.Uuid
+  channel             CustomerChannel? @relation("Customer_channelId", fields: [channelId], references: [id], onDelete: Restrict)
+  notes               String?
+  anonymized          Boolean          @default(false)
+  isDemo              Boolean          @default(false) @map("is_demo")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy           String?          @map("created_by") @db.Uuid
+  updatedAt           DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy           String?          @map("updated_by") @db.Uuid
+  version             Int              @default(1)
+  orderByCustomerId   Order[]          @relation("Order_customerId")
+  paymentByCustomerId Payment[]        @relation("Payment_customerId")
+
+  @@index([farmId, channelId])
+  @@map("customers")
+}
+
+model PriceListItem {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  farmId         String      @map("farm_id") @db.Uuid
+  farm           Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  breedId        String?     @map("breed_id") @db.Uuid
+  breed          Breed?      @relation("PriceListItem_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  product        Product
+  ageBracketId   String?     @map("age_bracket_id") @db.Uuid
+  ageBracket     AgeBracket? @relation("PriceListItem_ageBracketId", fields: [ageBracketId], references: [id], onDelete: Restrict)
+  sex            LotSex      @default(MIXED)
+  unitPriceMinor Int         @map("unit_price_minor")
+  validFrom      DateTime    @map("valid_from") @db.Date
+  validTo        DateTime?   @map("valid_to") @db.Date
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy      String?     @map("created_by") @db.Uuid
+  updatedAt      DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy      String?     @map("updated_by") @db.Uuid
+  version        Int         @default(1)
+
+  @@index([farmId, breedId])
+  @@index([farmId, ageBracketId])
+  @@map("price_list_items")
+}
+
+model Order {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  farmId             String      @map("farm_id") @db.Uuid
+  farm               Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  code               String
+  customerId         String      @map("customer_id") @db.Uuid
+  customer           Customer    @relation("Order_customerId", fields: [customerId], references: [id], onDelete: Restrict)
+  status             OrderStatus
+  wantedOn           DateTime    @map("wanted_on") @db.Date
+  notes              String?
+  quickSale          Boolean     @default(false) @map("quick_sale")
+  cancelReason       String?     @map("cancel_reason")
+  isDemo             Boolean     @default(false) @map("is_demo")
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy          String?     @map("created_by") @db.Uuid
+  updatedAt          DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy          String?     @map("updated_by") @db.Uuid
+  version            Int         @default(1)
+  orderLineByOrderId OrderLine[] @relation("OrderLine_orderId")
+  deliveryByOrderId  Delivery[]  @relation("Delivery_orderId")
+  paymentByOrderId   Payment[]   @relation("Payment_orderId")
+
+  @@unique([farmId, code])
+  @@index([farmId, customerId])
+  @@map("orders")
+}
+
+model OrderLine {
+  id                        String           @id @default(uuid(7)) @db.Uuid
+  farmId                    String           @map("farm_id") @db.Uuid
+  farm                      Farm             @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  orderId                   String           @map("order_id") @db.Uuid
+  order                     Order            @relation("OrderLine_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  breedId                   String           @map("breed_id") @db.Uuid
+  breed                     Breed            @relation("OrderLine_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  product                   Product
+  ageBracketId              String?          @map("age_bracket_id") @db.Uuid
+  ageBracket                AgeBracket?      @relation("OrderLine_ageBracketId", fields: [ageBracketId], references: [id], onDelete: Restrict)
+  sex                       LotSex           @default(MIXED)
+  quantity                  Int
+  unitPriceMinor            Int              @map("unit_price_minor")
+  reservedKind              ReservationKind? @map("reserved_kind")
+  reservedRef               String?          @map("reserved_ref") @db.Uuid
+  deliveryLineByOrderLineId DeliveryLine[]   @relation("DeliveryLine_orderLineId")
+
+  @@index([farmId, orderId])
+  @@index([farmId, breedId])
+  @@index([farmId, ageBracketId])
+  @@map("order_lines")
+}
+
+model Delivery {
+  id                       String         @id @default(uuid(7)) @db.Uuid
+  farmId                   String         @map("farm_id") @db.Uuid
+  farm                     Farm           @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  orderId                  String         @map("order_id") @db.Uuid
+  order                    Order          @relation("Delivery_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  date                     DateTime       @db.Date
+  createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                String?        @map("created_by") @db.Uuid
+  updatedAt                DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                String?        @map("updated_by") @db.Uuid
+  version                  Int            @default(1)
+  deliveryLineByDeliveryId DeliveryLine[] @relation("DeliveryLine_deliveryId")
+
+  @@index([farmId, orderId])
+  @@map("deliveries")
+}
+
+model DeliveryLine {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  farmId      String      @map("farm_id") @db.Uuid
+  farm        Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  deliveryId  String      @map("delivery_id") @db.Uuid
+  delivery    Delivery    @relation("DeliveryLine_deliveryId", fields: [deliveryId], references: [id], onDelete: Restrict)
+  orderLineId String      @map("order_line_id") @db.Uuid
+  orderLine   OrderLine   @relation("DeliveryLine_orderLineId", fields: [orderLineId], references: [id], onDelete: Restrict)
+  quantity    Int
+  lotId       String?     @map("lot_id") @db.Uuid
+  lot         RearingLot? @relation("DeliveryLine_lotId", fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([farmId, deliveryId])
+  @@index([farmId, orderLineId])
+  @@index([farmId, lotId])
+  @@map("delivery_lines")
+}
+
+model Payment {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  farmId       String        @map("farm_id") @db.Uuid
+  farm         Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  customerId   String        @map("customer_id") @db.Uuid
+  customer     Customer      @relation("Payment_customerId", fields: [customerId], references: [id], onDelete: Restrict)
+  orderId      String?       @map("order_id") @db.Uuid
+  order        Order?        @relation("Payment_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  date         DateTime      @db.Date
+  amountMinor  Int           @map("amount_minor")
+  methodId     String        @map("method_id") @db.Uuid
+  method       PaymentMethod @relation("Payment_methodId", fields: [methodId], references: [id], onDelete: Restrict)
+  reference    String?
+  cancelledAt  DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason String?       @map("cancel_reason")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String?       @map("created_by") @db.Uuid
+  updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?       @map("updated_by") @db.Uuid
+  version      Int           @default(1)
+
+  @@index([farmId, customerId])
+  @@index([farmId, orderId])
+  @@index([farmId, methodId])
+  @@map("payments")
+}
+
+model StockItem {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  farmId                String          @map("farm_id") @db.Uuid
+  farm                  Farm            @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  name                  String
+  kind                  StockKind
+  unit                  StockUnit
+  threshold             Decimal         @db.Decimal(12, 3)
+  quantity              Decimal         @default(0) @db.Decimal(12, 3)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy             String?         @map("created_by") @db.Uuid
+  updatedAt             DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy             String?         @map("updated_by") @db.Uuid
+  version               Int             @default(1)
+  expenseByStockItemId  Expense[]       @relation("Expense_stockItemId")
+  stockMovementByItemId StockMovement[] @relation("StockMovement_itemId")
+
+  @@index([farmId])
+  @@map("stock_items")
+}
+
+model RecurringExpense {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  farmId               String    @map("farm_id") @db.Uuid
+  farm                 Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  label                String
+  category             String
+  amountMinor          Int       @map("amount_minor")
+  dayOfMonth           Int       @map("day_of_month")
+  active               Boolean   @default(true)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy            String?   @map("created_by") @db.Uuid
+  updatedAt            DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy            String?   @map("updated_by") @db.Uuid
+  version              Int       @default(1)
+  expenseByRecurringId Expense[] @relation("Expense_recurringId")
+
+  @@index([farmId])
+  @@map("recurring_expenses")
+}
+
+model Expense {
+  id                       String            @id @default(uuid(7)) @db.Uuid
+  farmId                   String            @map("farm_id") @db.Uuid
+  farm                     Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  date                     DateTime          @db.Date
+  category                 String
+  amountMinor              Int               @map("amount_minor")
+  description              String?
+  supplierName             String?           @map("supplier_name")
+  paidBy                   String?           @map("paid_by") @db.Uuid
+  status                   ExpenseStatus
+  recurringId              String?           @map("recurring_id") @db.Uuid
+  recurring                RecurringExpense? @relation("Expense_recurringId", fields: [recurringId], references: [id], onDelete: Restrict)
+  period                   String?
+  allocationKind           AllocationKind    @default(GENERAL) @map("allocation_kind")
+  allocationRef            String?           @map("allocation_ref") @db.Uuid
+  stockItemId              String?           @map("stock_item_id") @db.Uuid
+  stockItem                StockItem?        @relation("Expense_stockItemId", fields: [stockItemId], references: [id], onDelete: Restrict)
+  cancelReason             String?           @map("cancel_reason")
+  isDemo                   Boolean           @default(false) @map("is_demo")
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                String?           @map("created_by") @db.Uuid
+  updatedAt                DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                String?           @map("updated_by") @db.Uuid
+  version                  Int               @default(1)
+  stockMovementByExpenseId StockMovement[]   @relation("StockMovement_expenseId")
+
+  @@unique([farmId, recurringId, period])
+  @@index([farmId, recurringId])
+  @@index([farmId, stockItemId])
+  @@map("expenses")
+}
+
+model StockMovement {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  farmId    String            @map("farm_id") @db.Uuid
+  farm      Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  itemId    String            @map("item_id") @db.Uuid
+  item      StockItem         @relation("StockMovement_itemId", fields: [itemId], references: [id], onDelete: Restrict)
+  date      DateTime          @db.Date
+  type      StockMovementType
+  quantity  Decimal           @db.Decimal(12, 3)
+  costMinor Int?              @map("cost_minor")
+  note      String?
+  expenseId String?           @map("expense_id") @db.Uuid
+  expense   Expense?          @relation("StockMovement_expenseId", fields: [expenseId], references: [id], onDelete: Restrict)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?           @map("created_by") @db.Uuid
+  updatedAt DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?           @map("updated_by") @db.Uuid
+  version   Int               @default(1)
+
+  @@index([farmId, itemId])
+  @@index([farmId, expenseId])
+  @@map("stock_movements")
+}
+
+model HealthEpisode {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  farmId               String        @map("farm_id") @db.Uuid
+  farm                 Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  targetKind           EpisodeTarget @map("target_kind")
+  targetRef            String        @map("target_ref") @db.Uuid
+  startedOn            DateTime      @map("started_on") @db.Date
+  endedOn              DateTime?     @map("ended_on") @db.Date
+  symptoms             Json
+  suspicion            String?
+  diagnosis            String?
+  note                 String?
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy            String?       @map("created_by") @db.Uuid
+  updatedAt            DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy            String?       @map("updated_by") @db.Uuid
+  version              Int           @default(1)
+  treatmentByEpisodeId Treatment[]   @relation("Treatment_episodeId")
+
+  @@index([farmId])
+  @@map("health_episodes")
+}
+
+model Treatment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  farmId         String        @map("farm_id") @db.Uuid
+  farm           Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  episodeId      String        @map("episode_id") @db.Uuid
+  episode        HealthEpisode @relation("Treatment_episodeId", fields: [episodeId], references: [id], onDelete: Restrict)
+  date           DateTime      @db.Date
+  productName    String        @map("product_name")
+  dose           String
+  adviceSource   AdviceSource  @map("advice_source")
+  durationDays   Int?          @map("duration_days")
+  withdrawalDays Int?          @map("withdrawal_days")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy      String?       @map("created_by") @db.Uuid
+  updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy      String?       @map("updated_by") @db.Uuid
+  version        Int           @default(1)
+
+  @@index([farmId, episodeId])
+  @@map("treatments")
+}
+
+model Vaccination {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  farmId    String     @map("farm_id") @db.Uuid
+  farm      Farm       @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  lotId     String     @map("lot_id") @db.Uuid
+  lot       RearingLot @relation("Vaccination_lotId", fields: [lotId], references: [id], onDelete: Restrict)
+  vaccine   String
+  dueOn     DateTime   @map("due_on") @db.Date
+  doneOn    DateTime?  @map("done_on") @db.Date
+  doneBy    String?    @map("done_by") @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?    @map("created_by") @db.Uuid
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?    @map("updated_by") @db.Uuid
+  version   Int        @default(1)
+
+  @@index([farmId, lotId])
+  @@map("vaccinations")
+}

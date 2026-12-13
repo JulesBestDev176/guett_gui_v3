@@ -1,0 +1,46 @@
+# Serveur de l'app web (PWA statique) et relais /api vers l'API.
+#
+# SITE_ADDRESS :
+#   - « :80 » (défaut) derrière Coolify : Traefik termine le TLS et transmet en HTTP ;
+#   - « app.exemple.sn » pour un serveur seul : Caddy obtient lui-même le certificat (TLS automatique).
+# API_UPSTREAM : adresse interne de l'API (défaut api:3000).
+{
+	admin off
+	servers {
+		# Traefik (Coolify) est sur le réseau privé : on garde l'IP réelle du client dans X-Forwarded-For.
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(), microphone=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# Sonde de vie du conteneur web (Coolify / Docker).
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:3000}
+	}
+
+	handle {
+		root * /srv
+		# index.html et le service worker ne sont jamais mis en cache (PERF-8) ; les fichiers hachés le sont un an.
+		@nocache path / /index.html /ngsw.json /ngsw-worker.js /manifest.webmanifest
+		header @nocache Cache-Control "no-cache"
+		@hashed path_regexp \.[0-9a-zA-Z]{8,}\.(js|css)$
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

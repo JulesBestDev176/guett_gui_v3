@@ -1,0 +1,25 @@
+# Infrastructure locale : PostgreSQL 16 (+ Mailpit pour les e-mails de test).
+# Démarrer : docker compose -f infra/docker-compose.dev.yml up -d
+name: guettgui-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: guettgui
+      POSTGRES_PASSWORD: guettgui
+      POSTGRES_DB: guettgui
+    ports:
+      - '5434:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U guettgui']
+      interval: 5s
+      retries: 10
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '8025:8025'
+      - '1025:1025'
+volumes:
+  pgdata:

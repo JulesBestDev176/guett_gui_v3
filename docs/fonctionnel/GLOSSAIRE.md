@@ -10,6 +10,7 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Utilisateur                   | `User`                  | `users`                | —                   | Personne avec un compte                                                     |
 | Membre / associé              | `Membership`            | `memberships`          | —                   | Lien utilisateur ↔ élevage avec un rôle                                     |
 | Invitation                    | `Invitation`            | `invitations`          | —                   | Lien à usage unique pour rejoindre un élevage                               |
+| Boîte d’envoi                 | `EmailOutbox`           | `email_outbox`         | —                   | Demande d’e-mail différée ; contenu sensible chiffré jusqu’à livraison      |
 | Journal                       | `AuditLog`              | `audit_logs`           | —                   | Qui, quoi, quand, avant/après, motif                                        |
 | Race                          | `Breed`                 | `breeds`               | code court `GOL`, `RBW` | Créée par l'éleveur (Goliath, Rainbow…), avec paramètres d'incubation et de croissance |
 | Préférence d'origine          | `originPreference`      | `farm_settings`        | —                   | Achat externe / gardé dans l'élevage, pour mâles et femelles ; oriente le plan |

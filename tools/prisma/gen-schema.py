@@ -40,6 +40,8 @@ ENUMS = {
     'AdviceSource': 'VETERINARIAN PACKAGE_LEAFLET VALIDATED_PROTOCOL INTERNAL_EXPERIENCE OTHER',
     'AuditAction': 'CREATE UPDATE DELETE ACTION',
     'AlertStatus': 'DONE SNOOZED DISMISSED',
+    'EmailOutboxKind': 'INVITATION PASSWORD_RESET_REQUEST PASSWORD_RESET',
+    'EmailOutboxStatus': 'PENDING PROCESSING SENT FAILED COMPLETED',
 }
 
 # (Modèle, table, mode, champs, extras)
@@ -54,6 +56,7 @@ M = [
  ('Farm','farms','root','name:str countryCode:str currencyCode:str locale:str timezone:str defaultLanguage:str settings:json isDemo:bool=false',[]),
  ('Membership','memberships','farm','userId:uuid>User role:Role status:MembershipStatus=ACTIVE lastSeenAt:ts?',['@@unique([farmId, userId])']),
  ('Invitation','invitations','farm','tokenHash:str!unique role:Role expiresAt:ts usedAt:ts? usedBy:uuid?',[]),
+ ('EmailOutbox','email_outbox','plain','kind:EmailOutboxKind invitationId:uuid?>Invitation encryptedPayload:str? payloadIv:str? payloadAuthTag:str? status:EmailOutboxStatus=PENDING attempts:int=0 nextAttemptAt:ts=now lockedUntil:ts? sentAt:ts? lastError:str? createdAt:ts=now updatedAt:ts=updated',['@@index([invitationId])','@@index([status, nextAttemptAt])','@@index([status, lockedUntil])']),
  ('FarmSequence','farm_sequences','pk:farmId,key','farmId:uuid key:str value:int',[]),
  ('AuditLog','audit_logs','farm-light','actorId:uuid? entityType:str entityId:uuid action:AuditAction summary:str reason:str? changes:json route:str? requestId:str? at:ts=now',['@@index([farmId, entityType, entityId])','@@index([farmId, at])']),
  ('IdempotencyKey','idempotency_keys','pk:userId,key','userId:uuid key:str farmId:uuid? requestHash:str statusCode:int response:json? createdAt:ts=now',['@@index([createdAt])']),

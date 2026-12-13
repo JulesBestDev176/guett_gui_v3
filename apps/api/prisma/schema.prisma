@@ -214,6 +214,20 @@ enum AlertStatus {
   DISMISSED
 }
 
+enum EmailOutboxKind {
+  INVITATION
+  PASSWORD_RESET_REQUEST
+  PASSWORD_RESET
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  COMPLETED
+}
+
 model User {
   id                    String          @id @default(uuid(7)) @db.Uuid
   fullName              String          @map("full_name")
@@ -379,9 +393,33 @@ model Invitation {
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   updatedBy String?   @map("updated_by") @db.Uuid
   version   Int       @default(1)
+  emailOutboxByInvitationId EmailOutbox[] @relation("EmailOutbox_invitationId")
 
   @@index([farmId])
   @@map("invitations")
+}
+
+model EmailOutbox {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  kind             EmailOutboxKind
+  invitationId     String?           @map("invitation_id") @db.Uuid
+  invitation       Invitation?       @relation("EmailOutbox_invitationId", fields: [invitationId], references: [id], onDelete: Restrict)
+  encryptedPayload String?           @map("encrypted_payload")
+  payloadIv        String?           @map("payload_iv")
+  payloadAuthTag   String?           @map("payload_auth_tag")
+  status           EmailOutboxStatus @default(PENDING)
+  attempts         Int               @default(0)
+  nextAttemptAt    DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil      DateTime?         @map("locked_until") @db.Timestamptz(3)
+  sentAt           DateTime?         @map("sent_at") @db.Timestamptz(3)
+  lastError        String?           @map("last_error")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([invitationId])
+  @@index([status, nextAttemptAt])
+  @@index([status, lockedUntil])
+  @@map("email_outbox")
 }
 
 model FarmSequence {

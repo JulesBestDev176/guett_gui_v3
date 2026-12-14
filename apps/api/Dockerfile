@@ -18,6 +18,7 @@ FROM ${NODE_IMAGE} AS runtime
 ARG APP_VERSION=dev
 ENV NODE_ENV=production APP_VERSION=${APP_VERSION}
 WORKDIR /app
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /repo/dist/apps/api/package.json /repo/dist/apps/api/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /repo/dist/apps/api ./

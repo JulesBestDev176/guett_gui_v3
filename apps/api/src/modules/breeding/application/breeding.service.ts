@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Animal as AnimalDto, AnimalInput, Breed as BreedDto, BreedInput, BreedingGroup as GroupDto, GroupInput } from '@guettgui/contracts';
+import type { Animal as AnimalDto, AnimalInput, BatchAnimalInput, Breed as BreedDto, BreedInput, BreedingGroup as GroupDto, GroupInput } from '@guettgui/contracts';
 import { addDays, inbreedingRisk, type LocalDate } from '@guettgui/domain';
 import { AuditService, created, touched, type Change } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
@@ -259,6 +259,52 @@ export class BreedingService {
       await this.audit.log(db, { entityType: 'Animal', entityId: a.id, summary: `a ajouté ${tag}`, route: `/animaux/${a.id}` });
       return this.view.animal(db, a, today);
     });
+  }
+
+  /** Ajout en lot : crée N femelles + M mâles d'un coup, numéros auto-générés. */
+  async createAnimals(i: BatchAnimalInput): Promise<{ females: number; males: number; total: number }> {
+    await this.meta.load();
+    const farmId = Context.farmId();
+    const today = await this.time.today();
+    const date = (i.acquiredOn ?? i.hatchedOn ?? today) as LocalDate;
+
+    return this.prisma.tx(async (db) => {
+      (await db.breed.findFirst({ where: { id: i.breedId, farmId } })) ?? notFound('Race');
+      if (i.origin === 'PURCHASED' && !i.acquiredOn) unprocessable('VALIDATION_FAILED', 'Indiquez la date d\'achat');
+      if (i.groupId) {
+        const g = (await db.breedingGroup.findFirst({ where: { id: i.groupId, farmId } })) ?? notFound('Groupe');
+        if (g.breedId !== i.breedId) conflict('VALIDATION_FAILED', 'Cette race ne correspond pas au groupe');
+      }
+
+      const createdIds: { id: string }[] = [];
+      for (const [sex, count] of [['FEMALE', i.females], ['MALE', i.males]] as Array<['MALE' | 'FEMALE', number]>) {
+        for (let n = 0; n < count; n++) {
+          const tag = await this.nextTag(db, sex);
+          const a = await db.animal.create({
+            data: {
+              ...created(), tag, sex, breedId: i.breedId,
+              status: i.groupId ? 'ACTIVE_BREEDER' : 'GROWING',
+              origin: i.origin,
+              generation: i.origin === 'BORN_ON_FARM' ? 1 : 0,
+              hatchedOn: fromLocal(i.hatchedOn), acquiredOn: fromLocal(i.acquiredOn),
+              supplierName: i.supplierName ?? null, lotId: null, notes: null,
+            },
+            select: { id: true },
+          });
+          createdIds.push(a);
+        }
+      }
+
+      if (i.groupId && createdIds.length > 0) {
+        await db.breederAssignment.createMany({
+          data: createdIds.map((a) => ({ ...created(), animalId: a.id, groupId: i.groupId!, startDate: fromLocal(date), endDate: null, inbreedingAck: false })),
+        });
+      }
+
+      const total = createdIds.length;
+      await this.audit.log(db, { entityType: 'Animal', entityId: farmId, summary: `a importé ${total} animal${total > 1 ? 'x' : ''} en lot (${i.females} F · ${i.males} M)`, action: 'CREATE' });
+      return { females: i.females, males: i.males, total };
+    }, { timeout: 120_000 });
   }
 
   async animalEvent(id: string, i: AnimalEventInput): Promise<AnimalDto> {

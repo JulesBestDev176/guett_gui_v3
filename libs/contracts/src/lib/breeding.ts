@@ -68,6 +68,19 @@ export const animalInput = z.object({
 }).strict();
 export type AnimalInput = z.infer<typeof animalInput>;
 
+/** Ajout en lot : N femelles + M mâles créés d'un coup (numéros auto-générés). */
+export const batchAnimalInput = z.object({
+  females: nonNegInt.max(9999),
+  males: nonNegInt.max(9999),
+  breedId: z.string().uuid(),
+  origin: z.enum(['PURCHASED', 'BORN_ON_FARM', 'INITIAL_IMPORT']),
+  hatchedOn: localDate.optional(),
+  acquiredOn: localDate.optional(),
+  supplierName: z.string().trim().max(120).optional(),
+  groupId: z.string().uuid().optional(),
+}).strict().refine((d) => d.females + d.males > 0, { message: 'Au moins un animal' });
+export type BatchAnimalInput = z.infer<typeof batchAnimalInput>;
+
 export const animalEventInput = z.object({
   type: z.enum(['DEATH', 'SOLD', 'CULLED', 'ISOLATED', 'RESTING', 'ACTIVE_BREEDER']),
   date: localDate,

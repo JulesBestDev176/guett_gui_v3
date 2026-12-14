@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { animalEventInput, animalInput, assignInput, breedInput, groupInput, type AnimalInput, type BreedInput, type GroupInput } from '@guettgui/contracts';
+import { animalEventInput, animalInput, assignInput, batchAnimalInput, breedInput, groupInput, type AnimalInput, type BatchAnimalInput, type BreedInput, type GroupInput } from '@guettgui/contracts';
 import type { z } from 'zod';
 import { CheckPolicies } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
@@ -78,6 +78,12 @@ export class BreedingController {
   @Post('animals')
   createAnimal(@Body(new ZodPipe(animalInput)) i: AnimalInput) {
     return this.svc.createAnimal(i);
+  }
+
+  @CheckPolicies('create', 'Breeding')
+  @Post('animals/batch')
+  createAnimals(@Body(new ZodPipe(batchAnimalInput)) i: BatchAnimalInput) {
+    return this.svc.createAnimals(i);
   }
 
   @CheckPolicies('update', 'Breeding')

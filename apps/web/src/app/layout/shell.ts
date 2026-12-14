@@ -76,7 +76,8 @@ const QUICK: QuickAdd[] = [
         </div>
       }
       @if (session.canWrite()) {
-        <button type="button" [class]="pwa.canInstall() ? 'fixed bottom-[172px] right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden' : 'fixed bottom-[96px] right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden'"
+        <button type="button" class="fixed right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden"
+          [style.bottom]="pwa.canInstall() ? 'calc(172px + env(safe-area-inset-bottom))' : 'calc(96px + env(safe-area-inset-bottom))'"
           aria-label="Ajouter" (click)="addOpen.set(true)"><gg-icon name="plus" [size]="30" [stroke]="2.25" /></button>
       }
       <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Navigation principale">

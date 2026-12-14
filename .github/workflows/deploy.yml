@@ -1,4 +1,4 @@
-# Pipeline : push sur main → build images Docker Hub → déploiement Coolify
+# Pipeline : push sur main → build images Docker Hub
 name: Deploy
 
 on:
@@ -56,57 +56,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,scope=${{ matrix.app }},mode=max
-
-  deploy-api:
-    name: Déploiement API
-    needs: images
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: production
-    steps:
-      - name: Connexion Tailscale
-        uses: tailscale/github-action@v3
-        with:
-          authkey: ${{ secrets.TS_AUTHKEY }}
-          tags: tag:ci
-
-      - name: Déclencher Coolify API
-        run: |
-          http_code=$(curl --location --request POST \
-            --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            --write-out "%{http_code}" \
-            --output /tmp/coolify_api.json \
-            "${{ secrets.COOLIFY_WEBHOOK_API }}")
-          echo "Réponse Coolify :"
-          cat /tmp/coolify_api.json
-          echo ""
-          echo "HTTP status : ${http_code}"
-          [ "${http_code}" -ge 200 ] && [ "${http_code}" -lt 300 ] || exit 1
-
-  deploy-web:
-    name: Déploiement Web
-    needs: deploy-api
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: production
-    steps:
-      - name: Connexion Tailscale
-        uses: tailscale/github-action@v3
-        with:
-          authkey: ${{ secrets.TS_AUTHKEY }}
-          tags: tag:ci
-
-      - name: Déclencher Coolify Web
-        run: |
-          http_code=$(curl --location --request POST \
-            --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            --write-out "%{http_code}" \
-            --output /tmp/coolify_web.json \
-            "${{ secrets.COOLIFY_WEBHOOK_WEB }}")
-          echo "Réponse Coolify :"
-          cat /tmp/coolify_web.json
-          echo ""
-          echo "HTTP status : ${http_code}"
-          [ "${http_code}" -ge 200 ] && [ "${http_code}" -lt 300 ] || exit 1

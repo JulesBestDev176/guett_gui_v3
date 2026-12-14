@@ -67,10 +67,16 @@ jobs:
     steps:
       - name: Déclencher Coolify API
         run: |
-          curl --fail --silent --show-error --location \
-            --request POST \
+          http_code=$(curl --location --request POST \
             --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            "${{ secrets.COOLIFY_WEBHOOK_API }}"
+            --write-out "%{http_code}" \
+            --output /tmp/coolify_api.json \
+            "${{ secrets.COOLIFY_WEBHOOK_API }}")
+          echo "Réponse Coolify :"
+          cat /tmp/coolify_api.json
+          echo ""
+          echo "HTTP status : ${http_code}"
+          [ "${http_code}" -ge 200 ] && [ "${http_code}" -lt 300 ] || exit 1
 
   deploy-web:
     name: Déploiement Web
@@ -82,7 +88,13 @@ jobs:
     steps:
       - name: Déclencher Coolify Web
         run: |
-          curl --fail --silent --show-error --location \
-            --request POST \
+          http_code=$(curl --location --request POST \
             --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            "${{ secrets.COOLIFY_WEBHOOK_WEB }}"
+            --write-out "%{http_code}" \
+            --output /tmp/coolify_web.json \
+            "${{ secrets.COOLIFY_WEBHOOK_WEB }}")
+          echo "Réponse Coolify :"
+          cat /tmp/coolify_web.json
+          echo ""
+          echo "HTTP status : ${http_code}"
+          [ "${http_code}" -ge 200 ] && [ "${http_code}" -lt 300 ] || exit 1

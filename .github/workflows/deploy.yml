@@ -73,10 +73,12 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -euo pipefail
+          url=$(echo "${COOLIFY_WEBHOOK}" | tr -d '[:space:]')
+          token=$(echo "${COOLIFY_TOKEN}" | tr -d '[:space:]')
           reponse=$(curl --fail --silent --show-error -L \
             --request POST \
-            --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
-            "${COOLIFY_WEBHOOK}")
+            --header "Authorization: Bearer ${token}" \
+            "${url}")
           echo "${reponse}"
           echo "deployment=$(echo "${reponse}" | jq -r '.deployments[0].deployment_uuid // empty')" >> "$GITHUB_OUTPUT"
 
@@ -88,7 +90,7 @@ jobs:
           DEPLOIEMENT: ${{ steps.declencher.outputs.deployment }}
         run: |
           set -euo pipefail
-          base=$(echo "${COOLIFY_WEBHOOK}" | sed -E 's#(https?://[^/]+).*#\1#')
+          base=$(echo "${COOLIFY_WEBHOOK}" | tr -d '[:space:]' | sed -E 's#(https?://[^/]+).*#\1#')
           for i in $(seq 1 60); do
             statut=$(curl --silent --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
               "${base}/api/v1/deployments/${DEPLOIEMENT}" | jq -r '.status // "inconnu"')
@@ -117,10 +119,12 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -euo pipefail
+          url=$(echo "${COOLIFY_WEBHOOK}" | tr -d '[:space:]')
+          token=$(echo "${COOLIFY_TOKEN}" | tr -d '[:space:]')
           reponse=$(curl --fail --silent --show-error -L \
             --request POST \
-            --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
-            "${COOLIFY_WEBHOOK}")
+            --header "Authorization: Bearer ${token}" \
+            "${url}")
           echo "${reponse}"
           echo "deployment=$(echo "${reponse}" | jq -r '.deployments[0].deployment_uuid // empty')" >> "$GITHUB_OUTPUT"
 
@@ -132,7 +136,7 @@ jobs:
           DEPLOIEMENT: ${{ steps.declencher.outputs.deployment }}
         run: |
           set -euo pipefail
-          base=$(echo "${COOLIFY_WEBHOOK}" | sed -E 's#(https?://[^/]+).*#\1#')
+          base=$(echo "${COOLIFY_WEBHOOK}" | tr -d '[:space:]' | sed -E 's#(https?://[^/]+).*#\1#')
           for i in $(seq 1 60); do
             statut=$(curl --silent --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
               "${base}/api/v1/deployments/${DEPLOIEMENT}" | jq -r '.status // "inconnu"')

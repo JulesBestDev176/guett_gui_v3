@@ -24,9 +24,23 @@ import { AuthFrame } from './auth-frame';
         <form class="flex flex-col gap-4" (ngSubmit)="submit()">
           <div><label class="label" for="name">Votre nom</label><input id="name" class="field" name="name" [(ngModel)]="fullName" required autocomplete="name" /></div>
           <div><label class="label" for="id">Téléphone ou e-mail</label><input id="id" class="field" name="id" [(ngModel)]="identifier" required autocomplete="username" /></div>
-          <div><label class="label" for="pw">Mot de passe</label><input id="pw" class="field" name="pw" type="password" [(ngModel)]="password" required minlength="8" autocomplete="new-password" /></div>
+          <div>
+            <label class="label" for="pw">Mot de passe</label>
+            <div class="relative">
+              <input id="pw" class="field pr-24" name="pw" [type]="showPassword() ? 'text' : 'password'" [(ngModel)]="password" required minlength="8" maxlength="200" autocomplete="new-password" />
+              <button type="button" class="btn-ghost absolute right-1 top-1 rounded-xl text-[15px] font-semibold" [attr.aria-label]="'auth' | label: (showPassword() ? 'hidePasswordAccessible' : 'showPasswordAccessible')" (click)="showPassword.set(!showPassword())">{{ 'auth' | label: (showPassword() ? 'hidePassword' : 'showPassword') }}</button>
+            </div>
+          </div>
+          <div>
+            <label class="label" for="confirm-password">{{ 'auth' | label: 'confirmPassword' }}</label>
+            <div class="relative">
+              <input id="confirm-password" class="field pr-24" name="confirm-password" [type]="showPasswordConfirmation() ? 'text' : 'password'" [(ngModel)]="confirmPassword" required minlength="8" maxlength="200" autocomplete="new-password" [attr.aria-invalid]="!!confirmPassword && password !== confirmPassword" />
+              <button type="button" class="btn-ghost absolute right-1 top-1 rounded-xl text-[15px] font-semibold" [attr.aria-label]="'auth' | label: (showPasswordConfirmation() ? 'hidePasswordConfirmationAccessible' : 'showPasswordConfirmationAccessible')" (click)="showPasswordConfirmation.set(!showPasswordConfirmation())">{{ 'auth' | label: (showPasswordConfirmation() ? 'hidePassword' : 'showPassword') }}</button>
+            </div>
+            @if (confirmPassword && password !== confirmPassword) { <p class="error-text mt-1" role="alert">{{ 'auth' | label: 'passwordMismatch' }}</p> }
+          </div>
           @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
-          <button class="btn btn-primary" [disabled]="busy()">Rejoindre</button>
+          <button class="btn btn-primary" [disabled]="busy() || !confirmPassword">Rejoindre</button>
         </form>
       }
     </gg-auth-frame>
@@ -41,10 +55,14 @@ export class InvitationPage {
   protected fullName = '';
   protected identifier = '';
   protected password = '';
+  protected confirmPassword = '';
+  protected readonly showPassword = signal(false);
+  protected readonly showPasswordConfirmation = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   async submit() {
+    if (!this.confirmPassword || this.password !== this.confirmPassword) return;
     const p = acceptInvitationInput.safeParse({ token: this.token(), fullName: this.fullName, identifier: this.identifier, password: this.password });
     if (!p.success) return this.error.set(p.error.issues[0]?.message ?? 'Données invalides');
     this.busy.set(true);

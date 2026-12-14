@@ -20,8 +20,19 @@ export function registerOps(s: MockServer): void {
   r.get('/breeds', (ctx) => ctx.db.breeds.map((b) => ctx.v.breed(b)));
   r.post('/breeds', (ctx) => {
     const i = ctx.parse(breedInput);
-    if (ctx.db.breeds.some((b) => b.shortCode === i.shortCode)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce code est déjà utilisé');
-    const b = { id: newId(), ...ctx.stamp(), name: i.name, shortCode: i.shortCode, params: { ...i.params }, notes: i.notes ?? null, active: true };
+    const base = i.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 3);
+    if (!i.shortCode && !base) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Le nom doit contenir au moins une lettre ou un chiffre');
+    let shortCode = i.shortCode;
+    if (!shortCode) {
+      const highest = ctx.db.breeds.reduce((max, breed) => {
+        const suffix = breed.shortCode === base ? '1' : breed.shortCode.startsWith(base) ? breed.shortCode.slice(base.length) : '';
+        return /^\d+$/.test(suffix) ? Math.max(max, Number(suffix)) : max;
+      }, 0);
+      const sequence = Math.max(ctx.seq(`breed-short-code:${base}`), highest + 1);
+      shortCode = sequence === 1 ? base : `${base}${sequence}`;
+    }
+    if (ctx.db.breeds.some((b) => b.shortCode === shortCode)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce code est déjà utilisé');
+    const b = { id: newId(), ...ctx.stamp(), name: i.name, shortCode, params: { ...i.params }, notes: i.notes ?? null, active: true };
     ctx.db.breeds.push(b);
     ctx.log('Breed', b.id, `a créé la race ${b.name}`, '/parametres/races');
     return ctx.v.breed(b);
@@ -42,7 +53,17 @@ export function registerOps(s: MockServer): void {
   r.get('/groups/:id', (ctx) => ctx.v.group(by(ctx.db.groups, ctx.params['id'], 'Groupe')));
   r.post('/groups', (ctx) => {
     const i = ctx.parse(groupInput);
-    const g = { id: newId(), ...ctx.stamp(), code: i.code, name: i.name, breedId: i.breedId, status: 'ACTIVE' as const };
+    let code = i.code;
+    if (!code) {
+      const highest = ctx.db.groups.reduce((max, group) => {
+        const match = /^G(\d+)$/u.exec(group.code);
+        return match?.[1] ? Math.max(max, Number(match[1])) : max;
+      }, 0);
+      const sequence = Math.max(ctx.seq('breeding-group-code'), highest + 1);
+      code = `G${sequence}`;
+    }
+    if (ctx.db.groups.some((group) => group.code === code)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce code est déjà utilisé');
+    const g = { id: newId(), ...ctx.stamp(), code, name: i.name, breedId: i.breedId, status: 'ACTIVE' as const };
     ctx.db.groups.push(g);
     ctx.log('BreedingGroup', g.id, `a créé ${g.name}`, `/groupes/${g.id}`);
     return ctx.v.group(g);
@@ -234,7 +255,7 @@ export function registerOps(s: MockServer): void {
     const breed = by(ctx.db.breeds, breedId, 'Race');
     const free = ctx.v.incubator(inc).free;
     const s = ctx.db.farm.settings;
-    const stock = ctx.db.collections.filter((c) => c.breedId === breedId && c.fertility === 'FERTILE_EXPECTED' && ctx.v.available(c) > 0 && c.date < ctx.today);
+    const stock = ctx.db.collections.filter((c) => c.breedId === breedId && c.fertility === 'FERTILE_EXPECTED' && ctx.v.available(c) > 0 && c.date <= ctx.today);
     const valid = stock.filter((c) => isValidForIncubation(c.date, ctx.today, c.fertility, s));
     const { allocations } = proposeFifo(valid.map((c) => ({ id: c.id, collectedOn: c.date, available: ctx.v.available(c), fertility: c.fertility })), Math.min(free, valid.reduce((a, c) => a + ctx.v.available(c), 0)), ctx.today, () => true);
     const cal = batchCalendar(ctx.today, breed.params);

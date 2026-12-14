@@ -3,6 +3,32 @@ import { describe, expect, it } from 'vitest';
 import { addDays, addMember, production } from './client';
 import { assign, collect, collection, freshFarm, load, loadRaw, newAnimal, newBreed, newGroup, newIncubator, sharedFarm } from './support-production';
 
+describe('Codes générés', () => {
+  it('génère des codes de race et de groupe uniques quand ils ne sont pas fournis', async () => {
+    const { c } = await freshFarm();
+    const params = { candlingDay: 7, hatchStartDay: 21, restHours: 24, closeDay: 23, turningStopDay: 18, maturityDays: 150 };
+    const breed = await c.ok<{ id: string; shortCode: string }>('POST', '/breeds', { name: 'Goliath', params });
+    const samePrefix = await c.ok<{ shortCode: string }>('POST', '/breeds', { name: 'Goliath', params });
+    const accented = await c.ok<{ shortCode: string }>('POST', '/breeds', { name: 'École', params });
+    const firstGroup = await c.ok<{ code: string }>('POST', '/groups', { name: 'Groupe A', breedId: breed.id });
+    const secondGroup = await c.ok<{ code: string }>('POST', '/groups', { name: 'Groupe B', breedId: breed.id });
+    const explicitBreed = await c.ok<{ shortCode: string }>('POST', '/breeds', { name: 'Race explicite', shortCode: 'EXP', params });
+    const explicitGroup = await c.ok<{ code: string }>('POST', '/groups', { code: 'MANUEL', name: 'Groupe explicite', breedId: breed.id });
+    const invalidName = await c.post('/breeds', { name: '!!!', params });
+    const renamed = await c.ok<{ shortCode: string }>('PATCH', `/breeds/${breed.id}`, { name: 'Race renommée' });
+
+    expect(breed.shortCode).toBe('GOL');
+    expect(samePrefix.shortCode).toBe('GOL2');
+    expect(accented.shortCode).toBe('ECO');
+    expect(firstGroup.code).toBe('G1');
+    expect(secondGroup.code).toBe('G2');
+    expect(explicitBreed.shortCode).toBe('EXP');
+    expect(explicitGroup.code).toBe('MANUEL');
+    expect(invalidName.status).toBe(422);
+    expect(renamed.shortCode).toBe('GOL');
+  });
+});
+
 describe('Transverse', () => {
   it('R-T-1 un élevage ne lit ni n’écrit jamais les données d’un autre élevage', async () => {
     const a = await sharedFarm();

@@ -7,6 +7,7 @@ export const appRoutes: Route[] = [
   { path: 'connexion', canActivate: [guestGuard], title: 'Connexion · Guett Gui', loadComponent: () => import('./features/auth/pages/login').then((m) => m.LoginPage) },
   { path: 'inscription', canActivate: [guestGuard], title: 'Créer mon élevage · Guett Gui', loadComponent: () => import('./features/auth/pages/register').then((m) => m.RegisterPage) },
   { path: 'mot-de-passe-oublie', title: 'Mot de passe oublié · Guett Gui', loadComponent: () => import('./features/auth/pages/forgot').then((m) => m.ForgotPage) },
+  { path: 'reinitialiser-mot-de-passe', title: 'Nouveau mot de passe · Guett Gui', loadComponent: () => import('./features/auth/pages/reset-password').then((m) => m.ResetPasswordPage) },
   { path: 'invitation/:token', title: 'Invitation · Guett Gui', loadComponent: () => import('./features/auth/pages/invitation').then((m) => m.InvitationPage) },
   {
     path: '',

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { AcceptInvitationInput, LoginInput, RegisterInput } from '@guettgui/contracts';
+import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { loadConfig } from '../../../config';
@@ -11,6 +11,7 @@ import { type Db, PrismaService } from '../../../core/prisma.service';
 import { STARTER_AGE_BRACKETS, STARTER_CHANNELS, STARTER_FARM_SETTINGS } from '../infrastructure/starter-values';
 import { STARTER_EGG_SETTINGS } from '@guettgui/domain';
 import { isEmail, toE164 } from './phone';
+import { EmailOutboxService } from '../../email/application/email-outbox.service';
 
 export interface Session {
   accessToken: string;
@@ -19,13 +20,21 @@ export interface Session {
 }
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const isResetPasswordResponse = (value: unknown): value is ResetPasswordResponse =>
+  typeof value === 'object' && value !== null && 'reset' in value && value.reset === true;
 const ARGON = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 const INVALID = () => new DomainError(401, 'UNAUTHENTICATED', 'Identifiant ou mot de passe incorrect');
 
 /** Inscription, connexion, jetons (SEC-2, SEC-3, SEC-6, SEC-11). */
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService, private readonly clock: Clock, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly clock: Clock,
+    private readonly audit: AuditService,
+    private readonly emailOutbox: EmailOutboxService,
+  ) {}
 
   async register(input: RegisterInput): Promise<Session> {
     const country = await this.prisma.countryProfile.findUnique({ where: { countryCode: input.countryCode } });
@@ -112,14 +121,76 @@ export class AuthService {
     if (row) await this.prisma.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: this.clock.now() } });
   }
 
-  /** Réponse identique que le compte existe ou non (SEC-4). L'envoi du lien passera par le module e-mail. */
-  async forgotPassword(identifier: string): Promise<{ sent: true }> {
-    const user = isEmail(identifier) ? await this.prisma.user.findUnique({ where: { email: identifier.toLowerCase() } }) : null;
-    if (user) {
-      const token = randomBytes(32).toString('base64url');
-      await this.prisma.passwordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(this.clock.now().getTime() + 3_600_000) } });
-    }
+  /** Met en file la même demande générique pour toute adresse afin d’éviter l’énumération (SEC-4). */
+  async requestPasswordReset(email: string): Promise<ForgotPasswordResponse> {
+    await this.prisma.tx((db) => this.emailOutbox.enqueue(db, {
+      kind: 'PASSWORD_RESET_REQUEST',
+      email,
+    }));
     return { sent: true };
+  }
+
+  async resetPassword(input: ResetPasswordInput, idempotencyKey: string): Promise<ResetPasswordResponse> {
+    const passwordHash = await argon2.hash(input.password, ARGON);
+    const now = this.clock.now();
+    const requestHash = sha256(JSON.stringify({ tokenHash: sha256(input.token), password: input.password }));
+    return this.prisma.tx(async (db) => {
+      const reset = await db.passwordReset.findUnique({ where: { tokenHash: sha256(input.token) } });
+      if (!reset) {
+        throw new DomainError(410, 'PASSWORD_RESET_INVALID', 'Le lien a expiré ou a déjà été utilisé');
+      }
+
+      const replay = async (): Promise<ResetPasswordResponse | null> => {
+        const previous = await db.idempotencyKey.findUnique({
+          where: { userId_key: { userId: reset.userId, key: idempotencyKey } },
+        });
+        if (!previous) return null;
+        if (previous.requestHash !== requestHash || !isResetPasswordResponse(previous.response)) {
+          throw new DomainError(409, 'IDEMPOTENCY_CONFLICT', 'Cette clé a déjà servi pour une autre requête');
+        }
+        return previous.response;
+      };
+
+      const previousResponse = await replay();
+      if (previousResponse) return previousResponse;
+
+      if (reset.usedAt || reset.expiresAt <= now) {
+        throw new DomainError(410, 'PASSWORD_RESET_INVALID', 'Le lien a expiré ou a déjà été utilisé');
+      }
+
+      const consumed = await db.passwordReset.updateMany({
+        where: { id: reset.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        const concurrentResponse = await replay();
+        if (concurrentResponse) return concurrentResponse;
+        throw new DomainError(410, 'PASSWORD_RESET_INVALID', 'Le lien a expiré ou a déjà été utilisé');
+      }
+
+      await db.passwordReset.updateMany({
+        where: { userId: reset.userId, usedAt: null },
+        data: { usedAt: now },
+      });
+      await db.user.update({
+        where: { id: reset.userId },
+        data: { passwordHash, failedLogins: 0, lockedUntil: null },
+      });
+      await db.refreshToken.updateMany({
+        where: { userId: reset.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await db.idempotencyKey.create({
+        data: {
+          userId: reset.userId,
+          key: idempotencyKey,
+          requestHash,
+          statusCode: 200,
+          response: { reset: true },
+        },
+      });
+      return { reset: true };
+    });
   }
 
   async invitationInfo(token: string): Promise<{ farmName: string; role: string; invitedBy: string }> {

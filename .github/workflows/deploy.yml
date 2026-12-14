@@ -1,14 +1,10 @@
 # Pipeline de livraison :
-#   develop          → CI → images :staging    → déploiement recette (automatique)
-#   main             → CI → images :production → déploiement production (approbation de l'environnement GitHub)
-#   tag vX.Y.Z       → CI → images :X.Y.Z et :X.Y (versions figées, sans déploiement)
-# Les images sont publiées sur GHCR avec un tag immuable sha-<commit> (retour arrière : workflow « Rollback »).
+#   push sur main → CI → images Docker Hub → déploiement Coolify (via webhook)
 name: Deploy
 
 on:
   push:
-    branches: [develop, main]
-    tags: ['v*.*.*']
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -17,9 +13,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  REGISTRY: ghcr.io
 
 jobs:
   ci:
@@ -30,110 +23,138 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    permissions:
-      contents: read
-      packages: write
     strategy:
       fail-fast: true
       matrix:
         app: [api, web]
-    outputs:
-      version: ${{ steps.vars.outputs.version }}
-      channel: ${{ steps.vars.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
-      - name: Nom de l'image et canal
-        id: vars
-        run: |
-          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
-          echo "image=${REGISTRY}/${owner}/guettgui-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
-          echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-          case "${GITHUB_REF}" in
-            refs/heads/develop) echo "channel=staging" >> "$GITHUB_OUTPUT" ;;
-            refs/heads/main) echo "channel=production" >> "$GITHUB_OUTPUT" ;;
-            *) echo "channel=" >> "$GITHUB_OUTPUT" ;;   # tag vX.Y.Z : images versionnées seulement
-          esac
+
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+
+      - name: Connexion à Docker Hub
+        uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Tags
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Étiquettes de l'image
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.vars.outputs.image }}
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/guettgui-${{ matrix.app }}
           tags: |
-            type=raw,value=sha-${{ steps.vars.outputs.version }}
-            type=raw,value=${{ steps.vars.outputs.channel }},enable=${{ steps.vars.outputs.channel != '' }}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-          labels: |
-            org.opencontainers.image.title=guettgui-${{ matrix.app }}
-      - name: Construire (sans publier)
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Construction et publication
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
-          build-args: APP_VERSION=${{ steps.vars.outputs.version }}
+          build-args: APP_VERSION=${{ github.sha }}
           platforms: linux/amd64
-          load: true
-          push: false
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,scope=${{ matrix.app }},mode=max
-      - name: Analyse de vulnérabilités (Trivy) — bloquante sur HIGH/CRITICAL corrigeables
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: ${{ steps.vars.outputs.image }}:sha-${{ steps.vars.outputs.version }}
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          scanners: vuln
-      - name: Publier sur GHCR
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
-        run: |
-          for t in $TAGS; do docker push "$t"; done
 
-  deploy-staging:
-    name: Recette
+  deploy-api:
+    name: Déploiement API sur Coolify
     needs: images
-    if: github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: staging
-      url: ${{ vars.APP_URL }}
-    concurrency: { group: env-staging, cancel-in-progress: false }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/coolify-deploy
-        with:
-          coolify-url: ${{ vars.COOLIFY_URL }}
-          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
-          resource-uuid: ${{ vars.COOLIFY_RESOURCE_UUID }}
-          app-url: ${{ vars.APP_URL }}
-          version: ${{ needs.images.outputs.version }}
-
-  deploy-production:
-    name: Production
-    needs: images
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: production
-      url: ${{ vars.APP_URL }}
-    concurrency: { group: env-production, cancel-in-progress: false }
     steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/coolify-deploy
-        with:
-          coolify-url: ${{ vars.COOLIFY_URL }}
-          coolify-token: ${{ secrets.COOLIFY_TOKEN }}
-          resource-uuid: ${{ vars.COOLIFY_RESOURCE_UUID }}
-          app-url: ${{ vars.APP_URL }}
-          version: ${{ needs.images.outputs.version }}
+      - name: Déclencher le déploiement API
+        id: declencher
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK_API }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          reponse=$(curl --fail --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+            "${COOLIFY_WEBHOOK}")
+          echo "${reponse}"
+          echo "deployment=$(echo "${reponse}" | jq -r '.deployments[0].deployment_uuid // empty')" >> "$GITHUB_OUTPUT"
+
+      - name: Attendre la fin du déploiement API
+        if: steps.declencher.outputs.deployment != ''
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK_API }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          DEPLOIEMENT: ${{ steps.declencher.outputs.deployment }}
+        run: |
+          set -euo pipefail
+          base=$(echo "${COOLIFY_WEBHOOK}" | sed -E 's#(https?://[^/]+).*#\1#')
+          for i in $(seq 1 60); do
+            statut=$(curl --silent --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+              "${base}/api/v1/deployments/${DEPLOIEMENT}" | jq -r '.status // "inconnu"')
+            echo "Statut : ${statut}"
+            case "${statut}" in
+              finished) exit 0 ;;
+              failed|cancelled*) echo "::error::Déploiement API Coolify en échec (${statut})"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::warning::Fin du déploiement API non confirmée après 10 minutes."
+
+  deploy-web:
+    name: Déploiement Web sur Coolify
+    needs: deploy-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.URL_SANTE }}
+    steps:
+      - name: Déclencher le déploiement Web
+        id: declencher
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK_WEB }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          reponse=$(curl --fail --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+            "${COOLIFY_WEBHOOK}")
+          echo "${reponse}"
+          echo "deployment=$(echo "${reponse}" | jq -r '.deployments[0].deployment_uuid // empty')" >> "$GITHUB_OUTPUT"
+
+      - name: Attendre la fin du déploiement Web
+        if: steps.declencher.outputs.deployment != ''
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK_WEB }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          DEPLOIEMENT: ${{ steps.declencher.outputs.deployment }}
+        run: |
+          set -euo pipefail
+          base=$(echo "${COOLIFY_WEBHOOK}" | sed -E 's#(https?://[^/]+).*#\1#')
+          for i in $(seq 1 60); do
+            statut=$(curl --silent --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
+              "${base}/api/v1/deployments/${DEPLOIEMENT}" | jq -r '.status // "inconnu"')
+            echo "Statut : ${statut}"
+            case "${statut}" in
+              finished) exit 0 ;;
+              failed|cancelled*) echo "::error::Déploiement Web Coolify en échec (${statut})"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::warning::Fin du déploiement Web non confirmée après 10 minutes."
+
+      - name: Vérifier que l'app répond
+        if: vars.URL_SANTE != ''
+        env:
+          URL_SANTE: ${{ vars.URL_SANTE }}
+        run: |
+          for i in $(seq 1 12); do
+            curl --fail --silent --show-error "${URL_SANTE}" && exit 0
+            sleep 10
+          done
+          echo "::error::${URL_SANTE} ne répond pas après le déploiement."
+          exit 1

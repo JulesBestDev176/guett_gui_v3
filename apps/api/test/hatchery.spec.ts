@@ -3,6 +3,25 @@ import { addDays, addMember, production } from './client';
 import { collect, collection, load, loadRaw, newIncubator, sharedFarm } from './support-production';
 
 describe('Chargements', () => {
+  it('R-P-6 une collecte du jour fécondable est proposée au chargement', async () => {
+    const { c, today } = await sharedFarm();
+    const { breed, group } = await production(c, today);
+    const collectionToday = await collect(c, group.id, today, 10);
+    const incubator = await newIncubator(c, 20);
+
+    const proposal = await c.ok<{ rows: Array<{ collectionId: string; date: string; ageDays: number; available: number }> }>(
+      'GET',
+      `/incubators/${incubator.id}/load-proposal?breedId=${breed.id}`,
+    );
+
+    expect(proposal.rows).toContainEqual(expect.objectContaining({
+      collectionId: collectionToday.id,
+      date: today,
+      ageDays: 0,
+      available: 10,
+    }));
+  });
+
   it('R-I-6 un chargement garde ses origines (collecte, lot, quantité, âge à l’entrée) et Σ origines = chargés', async () => {
     const { c, today } = await sharedFarm();
     const { breed, group } = await production(c, today);

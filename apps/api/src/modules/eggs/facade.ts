@@ -104,11 +104,11 @@ export class EggsFacade {
     return new Map(rows.map((c) => [c.id, { date: toLocal(c.collectedOn), groupId: c.groupId, breedId: c.breedId, lotCode: c.eggLot.code }]));
   }
 
-  /** Collectes candidates à un chargement : race, fécondées, disponibles, ramassées avant aujourd'hui. */
+  /** Collectes candidates à un chargement : race, fécondées, disponibles, ramassées jusqu'à aujourd'hui. */
   async hatchingCandidates(breedId: string): Promise<StockCollectionRef[]> {
     const today = await this.time.today();
     const rows = await this.prisma.eggCollection.findMany({
-      where: { farmId: Context.farmId(), breedId, fertility: 'FERTILE_EXPECTED', available: { gt: 0 }, collectedOn: { lt: fromLocal(today) } },
+      where: { farmId: Context.farmId(), breedId, fertility: 'FERTILE_EXPECTED', available: { gt: 0 }, collectedOn: { lte: fromLocal(today) } },
       orderBy: { collectedOn: 'asc' },
     });
     return this.withLotCodes(this.prisma, rows, today);

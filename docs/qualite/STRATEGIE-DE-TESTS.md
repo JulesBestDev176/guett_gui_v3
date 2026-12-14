@@ -42,11 +42,12 @@ Chaque ligne = un fichier de tests ; chaque règle listée a au moins un cas nom
 | `domain/forecast.spec` | doc 06, ADR 0008 | taux historiques vs repli (fiabilité HISTORY / WEAK / DEFAULT) ; **exemple chiffré couveuse 56** (débit ≈ 2,5/j, 105 places, ≈ 47 → 88 poussins/mois) ; arrondi vers le bas ; `kind: 'forecast'` présent |
 | `api/members.int` | R-M-1 → R-M-4 | dernier admin protégé ; invitation expirée/réutilisée ; membre désactivé ⇒ 401 immédiat |
 | `api/audit.int` | R-T-2, R-T-10, SEC-17 | chaque écriture ⇒ ligne de journal avant/après ; `meta` sur **toutes** les ressources (test qui parcourt l'OpenAPI) ; journal non modifiable |
-| `api/idempotency.int` | R-T-4, REL-5 | même clé ⇒ même réponse, une seule ligne ; clé réutilisée avec un autre corps ⇒ 422 |
+| `api/idempotency.int` | R-T-4, REL-5 | même clé ⇒ même réponse, une seule ligne ; clé réutilisée avec un autre corps ⇒ 409 |
 | `api/concurrency.int` | R-T-5, R-P-9, R-I-2, REL-6 | deux chargements simultanés sur la même collecte ; deux chargements dépassant la capacité ; deux livraisons sur le même lot ; `If-Match` périmé ⇒ 412 |
 | `api/isolation.int` | R-T-1, SEC-8 | pour **chaque** route : ressource d'un autre élevage ⇒ 404 ; liste ne contient rien de l'autre élevage |
 | `api/authz.int` | SEC-7, doc 07 | matrice rôle × route générée depuis la doc 07 ; route sans politique ⇒ test en échec |
-| `api/auth.int` | SEC-2 → SEC-6, SEC-11, SEC-18 | rotation du refresh, réutilisation ⇒ famille révoquée ; non-énumération ; blocage progressif ; TOTP |
+| `api/auth.int` | SEC-2 → SEC-6, SEC-11, SEC-18 | rotation du refresh, réutilisation ⇒ famille révoquée ; récupération connue/inconnue indiscernable et mise en file ; jeton de réinitialisation valide/expiré/réutilisé ; sessions révoquées ; blocage progressif ; TOTP |
+| `api/email-outbox.int` | SEC-4 | PostgreSQL réel et fournisseur Resend simulé : payload chiffré, réservation concurrente unique, reprise, succès et échec final sans fuite de données |
 | `api/throttling.int` | SEC-5 | profils ; 30 utilisateurs sur une même IP non bloqués ; 429 + `Retry-After` |
 | `api/files.int` | SEC-12 | type usurpé refusé ; > 5 Mo refusé ; EXIF supprimé ; URL signée expirée |
 | `api/exports.int` | SEC-21, C-S-7 | cellule `=CMD()` neutralisée ; en-têtes période/date de génération ; respect des droits |
@@ -59,7 +60,7 @@ Chaque ligne = un fichier de tests ; chaque règle listée a au moins un cas nom
 | E2E | Critère (CDC §8) | Parcours |
 | --- | ---------------- | -------- |
 | E01 | 1 | inscription admin, invitation gestionnaire par lien, connexion des deux, gestionnaire sans accès « Membres » |
-| E02 | 2 | ponte < 30 s (chronométré), lot créé ; durée de lot passée à 2 j ⇒ nouveau lot au bon moment |
+| E02 | 2 | ponte < 30 s (chronométré), date sélectionnable jusqu'à aujourd'hui incluse, lot créé ; durée de lot passée à 2 j ⇒ nouveau lot au bon moment |
 | E03 | 3 | stock avec âges ; œuf de 8 j refusé au chargement |
 | E04 | 4 | couveuse 56 ; dépassement refusé ; couveuse manuelle ⇒ tâches de retournement cochées avec auteur |
 | E05 | 5 | deux chargements à des dates différentes ⇒ deux calendriers |
@@ -83,6 +84,9 @@ Chaque ligne = un fichier de tests ; chaque règle listée a au moins un cas nom
 | E23 | sécurité UI | lecteur ne voit aucun bouton d'écriture ; URL directe d'écriture ⇒ accès refusé |
 | E24 | localisation | élevage FR : montants en €, téléphone +33 |
 | E25 | états d'écran | vide / erreur réseau / accès refusé sur 5 écrans |
+| E26 | identité | mobile : confirmation et visibilité indépendantes des mots de passe, invitation, récupération e-mail générique et réinitialisation ; sept pays et placeholder international |
+
+Les tests d'intégration d'e-mail utilisent PostgreSQL réel et `FakeEmailProvider` ; ils n'appellent jamais Resend. Le parcours E26 intercepte les réponses de l'API et vérifie aussi qu'aucune confirmation de mot de passe ni aucun jeton n'est exposé.
 
 ## 4. Tests non fonctionnels
 

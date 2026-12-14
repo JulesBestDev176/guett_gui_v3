@@ -8,8 +8,8 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | ------ | ---------------------------------------------------------------------------------------------- | --------------- | --- |
 | F-01-1 | Inscription du premier administrateur + assistant de création d'élevage                       | R-M-1           | S0  |
 | F-01-2 | Connexion e-mail/téléphone + mot de passe, refresh, déconnexion, déconnexion de tous les appareils | R-M-4       | S0  |
-| F-01-3 | Mot de passe oublié (lien par e-mail ; par téléphone : réinitialisation par l'admin)          | —               | S0  |
-| F-01-4 | Inviter un associé (lien partageable WhatsApp), accepter l'invitation                         | R-M-2, R-M-3    | S0  |
+| F-01-3 | Mot de passe oublié par e-mail uniquement (réponse générique, lien 30 min à usage unique, confirmation du nouveau mot de passe) | SEC-4 | S0 |
+| F-01-4 | Inviter un associé par lien partageable (WhatsApp) ou e-mail facultatif ; accepter l'invitation | R-M-2, R-M-3 | S0 |
 | F-01-5 | Liste des membres, changer de rôle, désactiver                                                 | R-M-1, R-M-2    | S0  |
 | F-01-6 | Journal d'activité filtrable (objet, auteur, période)                                         | R-T-2           | S0  |
 | F-01-7 | Profil : nom, téléphone, mot de passe, préférences de notification                             | —               | S0  |
@@ -22,7 +22,7 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | ID     | Fonctionnalité                                                                                     | Lot |
 | ------ | -------------------------------------------------------------------------------------------------- | --- |
 | F-02-1 | Paramètres de l'élevage (durée de lot 7 j, conservation 7 j, seuil 5 j, consommation 21 j, ratio, préférences d'origine, canaux clients, fuseau, devise, logo) | S0  |
-| F-02-2 | **Races créées par l'éleveur** (aucune imposée) avec code court et paramètres d'incubation/croissance ; valeurs de départ proposées (J7, J21, 24 h, J24) | S1  |
+| F-02-2 | **Races créées par l'éleveur** (aucune imposée) avec code court généré depuis le nom et paramètres d'incubation/croissance ; valeurs de départ proposées (J7, J21, 24 h, J24) | S1  |
 | F-02-3 | Motifs de retrait d'œufs, défauts d'œufs, causes de mortalité                                      | S1  |
 | F-02-4 | Catégories de dépenses, catégories et unités de stock, moyens de paiement, canaux clients          | S3  |
 | F-02-5 | Symptômes, protocoles de vaccination                                                               | S2/S4 |
@@ -43,7 +43,7 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 
 | ID     | Fonctionnalité                                                         | Règles       | Lot |
 | ------ | ---------------------------------------------------------------------- | ------------ | --- |
-| F-04-1 | Groupe : code, emplacement, race, statut                               | —            | S1  |
+| F-04-1 | Groupe : code généré, emplacement, race, statut                         | —            | S1  |
 | F-04-2 | Affecter / retirer un reproducteur avec dates ; composition à une date | R-C-4, R-C-5 | S1  |
 | F-04-3 | Ratio vs paramètre, alerte sans mâle                                   | R-C-6        | S1  |
 | F-04-4 | Contrôle de consanguinité à l'affectation, décision tracée             | R-C-7, R-C-8 | S5  |

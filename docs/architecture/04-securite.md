@@ -12,10 +12,12 @@
 | Stockage côté PWA   | jeton d'accès **en mémoire** uniquement ; au démarrage, appel `/auth/refresh` silencieux                  |
 | Déconnexion         | révoque la famille ; « déconnecter tous mes appareils » révoque toutes les familles                       |
 | Membre désactivé    | sessions révoquées immédiatement (R-M-4) ; le guard vérifie l'adhésion à chaque requête (cache 60 s)     |
-| Mot de passe oublié | lien par e-mail (token 30 min, usage unique) ; compte téléphone seul : l'ADMIN génère un lien de réinitialisation |
+| Mot de passe oublié | demande par e-mail uniquement ; réponse générique contre l'énumération ; lien à usage unique valable 30 min |
 | Hors ligne          | les opérations sont mises en file sans jeton ; elles sont envoyées après un refresh réussi                |
 
 Pourquoi pas Keycloak (V2) : un fournisseur d'identité séparé est lourd pour quelques associés et ralentit le démarrage. L'interface `AuthModule` est isolée : passer à Keycloak/OIDC plus tard ne touche pas les modules métier ([ADR 0004](../adr/0004-auth-integree-multi-elevage.md)).
+
+La demande de récupération ne révèle jamais si l'adresse est associée à un compte. Le jeton de réinitialisation est stocké haché ; sa consommation met à jour le mot de passe et révoque les sessions de rafraîchissement actives dans la même transaction. Les comptes sans adresse e-mail ne peuvent pas utiliser la récupération automatique.
 
 ### CSRF
 

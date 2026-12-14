@@ -1,12 +1,12 @@
-# Ressource « Docker Compose » de Coolify (une par environnement : recette et production).
-# Les images sont construites et analysées par GitHub Actions puis publiées sur GHCR ;
-# Coolify ne construit rien : il tire l'image du canal (IMAGE_TAG = staging ou production) et redémarre.
+# Ressource « Docker Compose » de Coolify.
+# Les images sont construites et publiées sur Docker Hub par GitHub Actions.
+# Coolify ne construit rien : il tire l'image :latest et redémarre.
 #
 # Variables à renseigner dans Coolify (onglet « Environment Variables ») : voir infra/coolify/.env.example.
 # La base PostgreSQL est une ressource Coolify séparée (sauvegardes S3 planifiées intégrées).
 services:
   api:
-    image: ghcr.io/${GHCR_OWNER:?}/guettgui-api:${IMAGE_TAG:?}
+    image: ${DOCKERHUB_USERNAME:?}/guettgui-api:latest
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -18,6 +18,9 @@ services:
       INVITATION_TTL_HOURS: ${INVITATION_TTL_HOURS:-72}
       WEB_ORIGIN: ${APP_URL:?}
       PUBLIC_APP_URL: ${APP_URL:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:?}
+      EMAIL_FROM: ${EMAIL_FROM:?}
+      EMAIL_OUTBOX_ENCRYPTION_KEY: ${EMAIL_OUTBOX_ENCRYPTION_KEY:?}
       # Traefik (Coolify) puis Caddy (web) : 2 relais de confiance avant l'IP réelle du client.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       EXPOSE_OPENAPI: ${EXPOSE_OPENAPI:-false}
@@ -29,7 +32,7 @@ services:
       start_period: 60s
 
   web:
-    image: ghcr.io/${GHCR_OWNER:?}/guettgui-web:${IMAGE_TAG:?}
+    image: ${DOCKERHUB_USERNAME:?}/guettgui-web:latest
     pull_policy: always
     restart: unless-stopped
     depends_on:
@@ -37,7 +40,7 @@ services:
     environment:
       # Coolify (Traefik) termine le TLS : Caddy sert en HTTP sur le port 80.
       SITE_ADDRESS: ':80'
-      API_UPSTREAM: api:3000
+      API_UPSTREAM: ${API_URL:?}
     expose:
       - '80'
     healthcheck:

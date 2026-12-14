@@ -36,7 +36,7 @@
 
 ### Données et domaine de base
 - [ ] **T0.5 Prisma** — schéma initial (identity, farms, country_profiles, currencies, payment_methods, audit, idempotency, sequences, job_runs), UUID v7, colonnes d'audit/version (C-B-2), `CHECK >= 0` (C-B-3), extension `farmScope` (C-S-1), extension auteurs `created_by/updated_by`, droits SQL (utilisateur applicatif sans `UPDATE/DELETE` sur `audit_logs`, utilisateur de migration séparé) SEC-17.
-- [ ] **T0.6 Seeds** — référence (profils pays SN, CI, ML, CM, FR ; devises), valeurs de départ par langue (motifs, catégories, canaux), données de démonstration `is_demo` ; idempotents (C-B-9).
+- [ ] **T0.6 Seeds** — référence (profils pays SN, CI, ML, BF, GN, CM, FR ; devises), valeurs de départ par langue (motifs, catégories, canaux), données de démonstration `is_demo` ; idempotents (C-B-9).
 - [ ] **T0.7 Domain : temps, argent, quantités** — `Clock` (réelle/figée), `LocalDate`, calculs de jours dans un fuseau ; `Money`, `roundMoney`, `formatMoney` ; `assertNonNegativeInt` ; tests Dakar + Paris (heure d'été), XOF + EUR. R-T-6, R-T-7, R-T-12, ADR 0012.
 - [ ] **T0.8 Contrats** — `libs/contracts` : schémas Zod `.strict()` communs (pagination, `meta`, `problem+json`, `Money`, `LocalDate`, téléphone E.164), génération OpenAPI 3.1, vérification contrat ↔ OpenAPI en CI (T4).
 

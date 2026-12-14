@@ -14,6 +14,8 @@ cd apps/api && npx prisma migrate dev && npx prisma db seed        # schéma + d
 npx nx serve api                                                   # http://localhost:3000/api/v1
 ```
 
+Le démarrage valide toutes les variables de `.env`. Pour les invitations et la récupération de mot de passe, renseigner `RESEND_API_KEY`, `EMAIL_FROM` (adresse d'un domaine vérifié chez Resend), `PUBLIC_APP_URL` (origine publique de la PWA) et `EMAIL_OUTBOX_ENCRYPTION_KEY`. Générer cette dernière avec `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` ; elle doit décoder en exactement 32 octets. Garder les valeurs réelles dans les variables d'environnement ou un gestionnaire de secrets, jamais dans Git.
+
 Schéma : ne pas éditer `prisma/schema.prisma` à la main ; modifier la spécification
 `tools/prisma/gen-schema.py` puis `python tools/prisma/gen-schema.py`, puis
 `npx prisma migrate dev --name <nom>` (contraintes `CHECK` ajoutées à la main dans le SQL, C-B-3).

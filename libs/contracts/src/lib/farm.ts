@@ -84,7 +84,8 @@ export interface Member extends WithMeta {
 export interface Invitation extends WithMeta {
   id: string;
   role: Role;
-  link: string;
+  link: string | null;
+  emailStatus: 'NOT_REQUESTED' | 'PENDING' | 'SENT' | 'FAILED';
   expiresAt: string;
   usedAt: string | null;
   usedBy: ActorRef | null;
@@ -115,6 +116,23 @@ export const loginInput = z.object({
   password: z.string().min(1).max(200),
 }).strict();
 export type LoginInput = z.infer<typeof loginInput>;
+
+export const forgotPasswordInput = z.object({
+  email: z.string().trim().email().transform((email) => email.toLowerCase()),
+}).strict();
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordInput>;
+
+export const forgotPasswordResponse = z.object({ sent: z.literal(true) }).strict();
+export type ForgotPasswordResponse = z.infer<typeof forgotPasswordResponse>;
+
+export const resetPasswordInput = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(8).max(200),
+}).strict();
+export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;
+
+export const resetPasswordResponse = z.object({ reset: z.literal(true) }).strict();
+export type ResetPasswordResponse = z.infer<typeof resetPasswordResponse>;
 
 export const acceptInvitationInput = z.object({
   token: z.string().min(10).max(200),
@@ -149,7 +167,10 @@ export const updateFarmInput = z.object({
 }).strict();
 export type UpdateFarmInput = z.infer<typeof updateFarmInput>;
 
-export const inviteInput = z.object({ role: z.enum(['ADMIN', 'MANAGER', 'VIEWER']) }).strict();
+export const inviteInput = z.object({
+  role: z.enum(['ADMIN', 'MANAGER', 'VIEWER']),
+  email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()).optional(),
+}).strict();
 export type InviteInput = z.infer<typeof inviteInput>;
 
 export const changeRoleInput = z.object({ role: z.enum(['ADMIN', 'MANAGER', 'VIEWER']) }).strict();

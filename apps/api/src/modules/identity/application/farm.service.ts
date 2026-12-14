@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ChangeRoleInput, Farm, InviteInput, Me, Member, Meta, Role, UpdateFarmInput } from '@guettgui/contracts';
+import type { ChangeRoleInput, Farm, Invitation, InviteInput, Me, Member, Role, UpdateFarmInput } from '@guettgui/contracts';
 import { randomBytes } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { AuditService, touched, type Change } from '../../../core/audit.service';
@@ -12,17 +12,15 @@ import { checkVersion, MetaService } from '../../../core/meta.service';
 import { PrismaService } from '../../../core/prisma.service';
 import { sha256 } from './auth.service';
 import { farmSettings, FarmView } from './farm-view';
+import { EmailOutboxService } from '../../email/application/email-outbox.service';
 
-export interface InvitationDto {
-  id: string;
-  role: Role;
-  /** Le lien n'est connu qu'à la création : seul son empreinte est gardée (SEC). */
-  link: string | null;
-  expiresAt: string;
-  usedAt: string | null;
-  usedBy: { id: string; name: string } | null;
-  meta: Meta;
-}
+const INVITATION_ROLE_LABELS: Record<Role, string> = {
+  ADMIN: 'Administrateur',
+  MANAGER: 'Gestionnaire',
+  VIEWER: 'Lecteur',
+};
+
+export type InvitationDto = Invitation;
 
 @Injectable()
 export class FarmService {
@@ -34,6 +32,7 @@ export class FarmService {
     private readonly events: DomainEvents,
     private readonly time: FarmTime,
     private readonly clock: Clock,
+    private readonly emailOutbox: EmailOutboxService,
   ) {}
 
   async me(): Promise<Me> {
@@ -136,24 +135,64 @@ export class FarmService {
 
   async invitations(): Promise<InvitationDto[]> {
     await this.meta.load();
-    const rows = await this.prisma.invitation.findMany({ where: { farmId: Context.farmId() }, orderBy: { createdAt: 'desc' }, take: 50 });
-    return rows.map((i) => this.invitation(i, null));
+    const rows = await this.prisma.invitation.findMany({
+      where: { farmId: Context.farmId() },
+      include: { emailOutboxByInvitationId: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return rows.map((invitation) => {
+      const email = invitation.emailOutboxByInvitationId[0];
+      const emailStatus = this.invitationEmailStatus(email?.status);
+      const link = emailStatus === 'FAILED'
+        && !invitation.usedAt
+        && invitation.expiresAt > this.clock.now()
+        && email
+        ? this.emailOutbox.decryptPayload<{ link: string }>(email).link
+        : null;
+      return this.invitation(invitation, link, emailStatus);
+    });
   }
 
   async invite(input: InviteInput): Promise<InvitationDto> {
     await this.meta.load();
     const token = randomBytes(24).toString('base64url');
-    const row = await this.prisma.tx(async (db) => {
+    const link = `${loadConfig().PUBLIC_APP_URL}/invitation/${token}`;
+    const result = await this.prisma.tx(async (db) => {
       const userId = Context.userId();
       const inv = await db.invitation.create({ data: { farmId: Context.farmId(), createdBy: userId, updatedBy: userId, tokenHash: sha256(token), role: input.role, expiresAt: new Date(this.clock.now().getTime() + loadConfig().INVITATION_TTL_HOURS * 3_600_000) } });
+      let emailStatus: Invitation['emailStatus'] = 'NOT_REQUESTED';
+      if (input.email) {
+        const farm = await db.farm.findUniqueOrThrow({ where: { id: Context.farmId() }, select: { name: true } });
+        await this.emailOutbox.enqueue(db, {
+          kind: 'INVITATION',
+          invitationId: inv.id,
+          to: input.email,
+          farmName: farm.name,
+          roleLabel: INVITATION_ROLE_LABELS[input.role],
+          link,
+        });
+        emailStatus = 'PENDING';
+      }
       await this.audit.log(db, { entityType: 'Invitation', entityId: inv.id, summary: 'a créé une invitation', route: '/parametres/membres' });
-      return inv;
+      return { invitation: inv, emailStatus };
     });
-    return this.invitation(row, `${loadConfig().PUBLIC_APP_URL}/invitation/${token}`);
+    return this.invitation(result.invitation, link, result.emailStatus);
   }
 
-  private invitation(i: { id: string; role: Role; expiresAt: Date; usedAt: Date | null; usedBy: string | null; createdAt: Date; createdBy: string | null; updatedAt: Date; updatedBy: string | null; version: number }, link: string | null): InvitationDto {
-    return { id: i.id, role: i.role, link, expiresAt: i.expiresAt.toISOString(), usedAt: i.usedAt?.toISOString() ?? null, usedBy: i.usedBy ? this.meta.actor(i.usedBy) : null, meta: this.meta.meta(i) };
+  private invitationEmailStatus(status: string | undefined): Invitation['emailStatus'] {
+    if (!status) return 'NOT_REQUESTED';
+    if (status === 'PENDING' || status === 'PROCESSING') return 'PENDING';
+    if (status === 'SENT' || status === 'FAILED') return status;
+    throw new Error(`Unexpected invitation email status: ${status}`);
+  }
+
+  private invitation(
+    i: { id: string; role: Role; expiresAt: Date; usedAt: Date | null; usedBy: string | null; createdAt: Date; createdBy: string | null; updatedAt: Date; updatedBy: string | null; version: number },
+    link: string | null,
+    emailStatus: Invitation['emailStatus'],
+  ): InvitationDto {
+    return { id: i.id, role: i.role, link, emailStatus, expiresAt: i.expiresAt.toISOString(), usedAt: i.usedAt?.toISOString() ?? null, usedBy: i.usedBy ? this.meta.actor(i.usedBy) : null, meta: this.meta.meta(i) };
   }
 
   private async assertAnotherAdmin(db: Parameters<Parameters<PrismaService['tx']>[0]>[0], farmId: string, exceptId: string): Promise<void> {

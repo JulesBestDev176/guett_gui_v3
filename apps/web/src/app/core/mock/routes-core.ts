@@ -1,5 +1,5 @@
 import {
-  acceptInvitationInput, changeRoleInput, inviteInput, loginInput, registerInput, updateFarmInput,
+  acceptInvitationInput, changeRoleInput, forgotPasswordInput, inviteInput, loginInput, registerInput, resetPasswordInput, updateFarmInput,
   type ActivityItem, type Alert, type HistoryEntry, type Me, type TodaySummary, type TodayTask,
 } from '@guettgui/contracts';
 import { addDays, batchCalendar, closeLotOnSettingChange, diffDays, eggAge, STARTER_EGG_SETTINGS } from '@guettgui/domain';
@@ -57,7 +57,15 @@ export function registerCore(s: MockServer): void {
     return null;
   });
 
-  r.public('POST', '/auth/forgot-password', () => ({ sent: true }));
+  r.public('POST', '/auth/forgot-password', (ctx) => {
+    ctx.parse(forgotPasswordInput);
+    return { sent: true };
+  });
+
+  r.public('POST', '/auth/reset-password', (ctx) => {
+    ctx.parse(resetPasswordInput);
+    return { reset: true };
+  });
 
   r.public('POST', '/auth/register', (ctx) => {
     const input = ctx.parse(registerInput);
@@ -169,15 +177,19 @@ export function registerCore(s: MockServer): void {
 
   r.get('/invitations', (ctx) => {
     ctx.admin();
-    return ctx.db.invitations.map((i) => ({ id: i.id, role: i.role, link: `${location.origin}/invitation/${i.token}`, expiresAt: i.expiresAt, usedAt: i.usedAt, usedBy: i.usedBy ? ctx.v.actor(i.usedBy) : null, meta: ctx.v.meta(i) }));
+    return ctx.db.invitations.map((i) => {
+      const emailStatus = i.emailStatus ?? 'NOT_REQUESTED';
+      const link = emailStatus === 'NOT_REQUESTED' || emailStatus === 'FAILED' ? `${location.origin}/invitation/${i.token}` : null;
+      return { id: i.id, role: i.role, link, emailStatus, expiresAt: i.expiresAt, usedAt: i.usedAt, usedBy: i.usedBy ? ctx.v.actor(i.usedBy) : null, meta: ctx.v.meta(i) };
+    });
   });
   r.post('/invitations', (ctx) => {
     const input = ctx.parse(inviteInput);
     const token = newId().replace(/-/g, '');
-    const inv = { id: newId(), ...ctx.stamp(), token, role: input.role, expiresAt: new Date(Date.parse(ctx.now) + INVITATION_TTL_HOURS * 3_600_000).toISOString(), usedAt: null, usedBy: null };
+    const inv = { id: newId(), ...ctx.stamp(), token, role: input.role, emailStatus: 'NOT_REQUESTED' as const, expiresAt: new Date(Date.parse(ctx.now) + INVITATION_TTL_HOURS * 3_600_000).toISOString(), usedAt: null, usedBy: null };
     ctx.db.invitations.push(inv);
     ctx.log('Invitation', inv.id, 'a créé une invitation', '/parametres/membres');
-    return { id: inv.id, role: inv.role, link: `${location.origin}/invitation/${token}`, expiresAt: inv.expiresAt, usedAt: null, usedBy: null, meta: ctx.v.meta(inv) };
+    return { id: inv.id, role: inv.role, link: `${location.origin}/invitation/${token}`, emailStatus: inv.emailStatus, expiresAt: inv.expiresAt, usedAt: null, usedBy: null, meta: ctx.v.meta(inv) };
   }, 'admin');
 
   r.get('/payment-methods', (ctx) => ctx.db.paymentMethods.map((p) => ({ id: p.id, code: p.code, label: p.label, requiresReference: p.requiresReference, active: p.active })));

@@ -4,12 +4,13 @@ import { STARTER_BREED_PARAMS } from '@guettgui/domain';
 import { FormsModule } from '@angular/forms';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
+import { LabelPipe } from '../../../core/i18n/i18n';
 import { Icon, PageHeader, Sheet, StateView, Stepper } from '../../../shared/ui';
 
 /** Races créées par l'éleveur, chacune avec son propre calendrier (ADR 0010). */
 @Component({
   selector: 'gg-breeds',
-  imports: [FormsModule, Icon, PageHeader, Sheet, StateView, Stepper],
+  imports: [FormsModule, Icon, LabelPipe, PageHeader, Sheet, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Races" />
@@ -28,17 +29,15 @@ import { Icon, PageHeader, Sheet, StateView, Stepper } from '../../../shared/ui'
       @if (session.canWrite()) { <button class="btn btn-outline mt-4 w-full" (click)="edit(null)"><gg-icon name="plus" [size]="20" />Nouvelle race</button> }
     </div>
     <gg-sheet [(open)]="open" [title]="editing() ? editing()!.name : 'Nouvelle race'">
-      <div class="grid grid-cols-3 gap-3">
-        <input class="field col-span-2" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" />
-        <input class="field uppercase" placeholder="Code" maxlength="5" [(ngModel)]="code" aria-label="Code court" />
-      </div>
+      <input class="field w-full" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" />
+      @if (!editing()) { <p class="hint mt-2">{{ 'breeding' | label: 'autoCode' }}</p> }
       <div class="card-flush mt-3">
         <div class="row"><span class="row-main row-title">Mirage (jour)</span><gg-stepper [(value)]="p.candlingDay" [min]="1" [max]="60" label="Jour du mirage" /></div>
         <div class="row"><span class="row-main row-title">Début d’éclosion</span><gg-stepper [(value)]="p.hatchStartDay" [min]="2" [max]="60" label="Jour d’éclosion" /></div>
         <div class="row"><span class="row-main row-title">Arrêt des retournements</span><gg-stepper [(value)]="p.turningStopDay" [min]="1" [max]="60" label="Arrêt des retournements" /></div>
         <div class="row"><span class="row-main row-title">Clôture (jour)</span><gg-stepper [(value)]="p.closeDay" [min]="2" [max]="70" label="Jour de clôture" /></div>
       </div>
-      <button class="btn btn-primary mt-4" [disabled]="!name.trim() || code.trim().length < 2" (click)="submit()">Enregistrer</button>
+      <button class="btn btn-primary mt-4" [disabled]="!name.trim()" (click)="submit()">Enregistrer</button>
     </gg-sheet>
   `,
 })
@@ -48,14 +47,12 @@ export class BreedsPage {
   protected readonly open = signal(false);
   protected readonly editing = signal<Breed | null>(null);
   protected name = '';
-  protected code = '';
   protected readonly p = { candlingDay: signal(7), hatchStartDay: signal(21), turningStopDay: signal(18), closeDay: signal(24) };
   private readonly save = command((api, x: { id: string | null; body: object; version?: number }) => (x.id ? api.patch(`/breeds/${x.id}`, x.body, x.version) : api.post('/breeds', x.body)), { success: () => 'Race enregistrée' });
 
   edit(b: Breed | null) {
     this.editing.set(b);
     this.name = b?.name ?? '';
-    this.code = b?.shortCode ?? '';
     const params = b?.params ?? { ...STARTER_BREED_PARAMS, maturityDays: 180 };
     this.p.candlingDay.set(params.candlingDay);
     this.p.hatchStartDay.set(params.hatchStartDay);
@@ -67,6 +64,6 @@ export class BreedsPage {
   submit() {
     const b = this.editing();
     const params = { ...(b?.params ?? { ...STARTER_BREED_PARAMS, maturityDays: 180 }), candlingDay: this.p.candlingDay(), hatchStartDay: this.p.hatchStartDay(), turningStopDay: this.p.turningStopDay(), closeDay: this.p.closeDay() };
-    this.save.mutate({ id: b?.id ?? null, body: { name: this.name.trim(), shortCode: this.code.trim().toUpperCase(), params }, version: b?.meta.version }, { onSuccess: () => this.open.set(false) });
+    this.save.mutate({ id: b?.id ?? null, body: { name: this.name.trim(), params }, version: b?.meta.version }, { onSuccess: () => this.open.set(false) });
   }
 }

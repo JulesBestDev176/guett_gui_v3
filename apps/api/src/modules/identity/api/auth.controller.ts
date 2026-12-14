@@ -1,15 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { acceptInvitationInput, loginInput, registerInput, type AcceptInvitationInput, type LoginInput, type RegisterInput } from '@guettgui/contracts';
+import { acceptInvitationInput, forgotPasswordInput, loginInput, registerInput, resetPasswordInput, type AcceptInvitationInput, type ForgotPasswordInput, type LoginInput, type RegisterInput, type ResetPasswordInput } from '@guettgui/contracts';
 import type { Request, Response } from 'express';
-import { z } from 'zod';
 import { loadConfig } from '../../../config';
 import { Public } from '../../../core/policies';
+import { DomainError } from '../../../core/errors';
 import { ZodPipe } from '../../../core/zod.pipe';
 import { AuthService, type Session } from '../application/auth.service';
 
 const COOKIE = 'gg_rt';
-const forgotInput = z.object({ identifier: z.string().trim().min(3).max(120) }).strict();
 
 /** Le jeton de rafraîchissement ne quitte jamais le cookie httpOnly (SEC-3) ; le corps ne porte que le jeton d'accès. */
 
@@ -54,8 +53,22 @@ export class AuthController {
   @Throttle({ auth: { limit: authLimit(5), ttl: 60_000 } })
   @HttpCode(200)
   @Post('forgot-password')
-  forgot(@Body(new ZodPipe(forgotInput)) input: z.infer<typeof forgotInput>) {
-    return this.auth.forgotPassword(input.identifier);
+  forgot(@Body(new ZodPipe(forgotPasswordInput)) input: ForgotPasswordInput) {
+    return this.auth.requestPasswordReset(input.email);
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: authLimit(5), ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('reset-password')
+  resetPassword(
+    @Body(new ZodPipe(resetPasswordInput)) input: ResetPasswordInput,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    if (!idempotencyKey || idempotencyKey.length > 100) {
+      throw new DomainError(400, 'VALIDATION_FAILED', 'En-tête Idempotency-Key manquant ou invalide');
+    }
+    return this.auth.resetPassword(input, idempotencyKey);
   }
 
   private respond(res: Response, s: Session): { accessToken: string } {

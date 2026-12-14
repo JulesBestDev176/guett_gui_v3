@@ -1,5 +1,57 @@
 {
   "role": { "ADMIN": "Administrateur", "MANAGER": "Gérant", "VIEWER": "Lecture seule" },
+  "members": {
+    "title": "Associés",
+    "inviteButton": "Inviter un associé",
+    "inviteTitle": "Inviter un associé",
+    "invitations": "Invitations",
+    "emailLabel": "Adresse e-mail (facultative)",
+    "emailPlaceholder": "exemple@domaine.com",
+    "emailHint": "Si vous indiquez une adresse, l’invitation sera envoyée par e-mail.",
+    "sendInvitation": "Envoyer l’invitation",
+    "createLink": "Créer le lien",
+    "emailQueued": "Invitation en attente d’envoi. Le lien sera disponible ici en cas d’échec.",
+    "emailDemoFallback": "Le mode démo n’envoie pas d’e-mail. Partagez ce lien manuellement.",
+    "emailStatus": {
+      "NOT_REQUESTED": "À partager manuellement",
+      "PENDING": "E-mail en attente",
+      "SENT": "E-mail envoyé",
+      "FAILED": "Échec de l’e-mail"
+    }
+  },
+  "common": { "retry": "Réessayer" },
+  "breeding": {
+    "autoCode": "Le code sera généré automatiquement.",
+    "loadingBreeds": "Chargement des races…",
+    "breedsError": "Impossible de charger les races.",
+    "noBreeds": "Créez d’abord une race pour pouvoir ajouter un groupe.",
+    "createBreed": "Créer une race"
+  },
+  "laying": {
+    "date": "Date de collecte",
+    "groupsError": "Vérifiez votre connexion puis réessayez.",
+    "noGroupsTitle": "Aucun groupe disponible pour saisir une ponte.",
+    "noGroupsMessage": "Créez un groupe avant de saisir une ponte.",
+    "createGroup": "Créer un groupe"
+  },
+  "auth": {
+    "showPassword": "Afficher",
+    "hidePassword": "Masquer",
+    "showPasswordAccessible": "Afficher le mot de passe",
+    "hidePasswordAccessible": "Masquer le mot de passe",
+    "showPasswordConfirmationAccessible": "Afficher la confirmation du mot de passe",
+    "hidePasswordConfirmationAccessible": "Masquer la confirmation du mot de passe",
+    "confirmPassword": "Confirmer le mot de passe",
+    "passwordMismatch": "Les mots de passe ne correspondent pas.",
+    "emailLabel": "Adresse e-mail",
+    "emailResetSent": "Si un compte est associé à cette adresse, un e-mail de réinitialisation sera envoyé sous peu.",
+    "demoResetSent": "Demande simulée en mode démo : aucun e-mail n’a été envoyé.",
+    "resetTitle": "Nouveau mot de passe",
+    "resetButton": "Réinitialiser le mot de passe",
+    "resetSuccess": "Votre mot de passe a été modifié. Vous pouvez vous connecter.",
+    "demoResetSuccess": "Réinitialisation simulée en mode démo. Aucun mot de passe n’a été modifié.",
+    "resetInvalid": "Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien."
+  },
   "removal": {
     "INFERTILE": "Clair (non fécondé)",
     "EARLY_DEATH": "Mort tôt",

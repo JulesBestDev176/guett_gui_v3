@@ -43,9 +43,14 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-02 — Inviter un associé
 - **Acteur :** Admin.
-- **Scénario :** 1. Paramètres › Membres › Inviter. 2. Nom, rôle (Gestionnaire par défaut). 3. Le système crée un lien à usage unique (72 h) ; bouton « Partager sur WhatsApp ». 4. L'associé ouvre le lien, crée son mot de passe ou se connecte, rejoint l'élevage.
-- **Variantes :** lien expiré/déjà utilisé → message et demande d'un nouveau lien. Gestionnaire qui tente d'inviter → bouton absent, API 403.
+- **Scénario :** 1. Paramètres › Membres › Inviter. 2. Nom, rôle (Gestionnaire par défaut) et, facultativement, adresse e-mail. 3. Le système crée un lien à usage unique (72 h), l'envoie par e-mail si une adresse est fournie et conserve le partage manuel ou WhatsApp. 4. L'associé ouvre le lien, confirme son mot de passe et rejoint l'élevage.
+- **Variantes :** échec d'envoi → l'administrateur peut partager le lien manuellement ; lien expiré/déjà utilisé → message et demande d'un nouveau lien. Gestionnaire qui tente d'inviter → bouton absent, API 403.
 - **Règles :** R-M-2, R-M-3. **Résultat :** membre actif, au journal.
+
+## Récupération du mot de passe
+- **Acteur :** utilisateur ayant associé une adresse e-mail à son compte.
+- **Scénario :** demande un lien par e-mail ; le message de confirmation est identique que le compte existe ou non. Le lien expire après 30 minutes et ne peut être consommé qu'une fois ; le formulaire exige la confirmation du nouveau mot de passe.
+- **Résultat :** nouveau mot de passe enregistré et sessions de rafraîchissement actives révoquées. La récupération automatique n'est pas disponible pour les comptes associés uniquement à un téléphone.
 
 ## UC-03 — Saisir la situation initiale
 - **Acteur :** Admin/Gest.
@@ -60,7 +65,8 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-05 — Saisir la ponte du jour
 - **Acteur :** Membre. **Préconditions :** au moins un groupe actif.
-- **Scénario :** 1. Bouton « + Ponte » (accueil). 2. Date = aujourd'hui, groupe pré-sélectionné. 3. Collectés (pavé numérique), défauts repliés sous « Des œufs abîmés ? ». 4. Enregistrer. 5. Le système rattache la collecte au lot ouvert de la race (créé si besoin, période de N jours) et affiche « 5 œufs aptes (fécondables) → L-GOL-2026-012 (23 en stock) · saisi par Awa ».
+- **Scénario :** 1. Bouton « + Ponte » (accueil). 2. Date = aujourd'hui par défaut, modifiable jusqu'à aujourd'hui incluse ; groupe pré-sélectionné. 3. Collectés (pavé numérique), défauts repliés sous « Des œufs abîmés ? ». 4. Enregistrer. 5. Le système rattache la collecte au lot ouvert de la race (créé si besoin, période de N jours) et affiche « 5 œufs aptes (fécondables) → L-GOL-2026-012 (23 en stock) · saisi par Awa ».
+- **Variante :** sans groupe, expliquer le blocage et proposer d'en créer un ; erreur de chargement des groupes avec action « Réessayer ».
 - **Variantes :** deuxième collecte du même jour → ajoutée (pas d'écrasement) ; hors ligne → en attente (UC-24).
 - **Règles :** R-P-1 → R-P-3. **Résultat :** stock d'œufs à jour.
 
@@ -175,7 +181,8 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-26 — Créer une race et ses paramètres
 - **Acteur :** Admin, Gest.
-- **Scénario :** Paramètres › Races › Nouvelle : nom (ex. Goliath, Rainbow), code court (`GOL`, `RBW`), paramètres d'incubation (valeurs de départ proposées J7 / J21 / 24 h / J24, modifiables), arrêt du retournement, maturité, notes et source. Les prix et protocoles de vaccination peuvent ensuite être définis par race.
+- **Scénario :** Paramètres › Races › Nouvelle : nom (ex. Goliath, Rainbow), code court généré depuis les trois premiers caractères alphanumériques normalisés (`GOL`, `RBW`, puis suffixe numérique en cas de doublon), paramètres d'incubation (valeurs de départ proposées J7 / J21 / 24 h / J24, modifiables), arrêt du retournement, maturité, notes et source. Une modification conserve le code existant. Les prix et protocoles de vaccination peuvent ensuite être définis par race.
+- **Variante :** Reproducteurs › Nouveau groupe : code généré (`G1`, `G2`…), sans saisie manuelle. S'il n'existe aucune race, proposer de la créer dans Paramètres › Races avant de continuer.
 - **Règles :** R-T-9 (les chargements existants gardent leurs paramètres), R-T-11.
 
 ## UC-27 — Voir qui a fait quoi

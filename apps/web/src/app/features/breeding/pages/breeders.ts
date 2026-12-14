@@ -44,12 +44,20 @@ import { Icon, PageHeader, Segmented, Sheet, StateView } from '../../../shared/u
       }
     </div>
     <gg-sheet [(open)]="adding" title="Nouveau groupe">
-      <div class="grid grid-cols-3 gap-3">
-        <input class="field" placeholder="Code" [(ngModel)]="code" aria-label="Code" maxlength="10" />
-        <input class="field col-span-2" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" />
-      </div>
-      <select class="field mt-3" [(ngModel)]="breedId" aria-label="Race">@for (b of breeds.data(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }</select>
-      <button class="btn btn-primary mt-4" [disabled]="!code.trim() || !name.trim() || !breedId" (click)="create()">Créer</button>
+      <input class="field w-full" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" />
+      <p class="hint mt-2">{{ 'breeding' | label: 'autoCode' }}</p>
+      @if (breeds.isPending()) {
+        <p class="hint mt-3">{{ 'breeding' | label: 'loadingBreeds' }}</p>
+      } @else if (breeds.isError()) {
+        <p class="alert alert-soon mt-3">{{ 'breeding' | label: 'breedsError' }}</p>
+        <button class="btn btn-outline mt-2" (click)="breeds.refetch()">{{ 'common' | label: 'retry' }}</button>
+      } @else if (!breeds.data()?.length) {
+        <p class="alert alert-info mt-3">{{ 'breeding' | label: 'noBreeds' }}</p>
+        <a class="btn btn-outline mt-2" routerLink="/parametres/races">{{ 'breeding' | label: 'createBreed' }}</a>
+      } @else {
+        <select class="field mt-3" [(ngModel)]="breedId" aria-label="Race">@for (b of breeds.data(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }</select>
+      }
+      <button class="btn btn-primary mt-4" [disabled]="!name.trim() || !breedId || breeds.isPending() || breeds.isError() || !breeds.data()?.length" (click)="create()">Créer</button>
     </gg-sheet>
   `,
 })
@@ -60,7 +68,6 @@ export class BreedersPage {
   protected readonly animals = query<Animal[]>(() => ['animals'], () => '/animals');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly adding = signal(false);
-  protected code = '';
   protected name = '';
   protected breedId = '';
   private readonly save = command((api, body: unknown) => api.post('/groups', body), { success: () => 'Groupe créé' });
@@ -79,6 +86,6 @@ export class BreedersPage {
     return this.groupById().get(id) ?? '';
   }
   create() {
-    this.save.mutate({ code: this.code.trim(), name: this.name.trim(), breedId: this.breedId }, { onSuccess: () => { this.adding.set(false); this.code = ''; this.name = ''; } });
+    this.save.mutate({ name: this.name.trim(), breedId: this.breedId }, { onSuccess: () => { this.adding.set(false); this.name = ''; } });
   }
 }

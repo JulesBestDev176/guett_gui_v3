@@ -18,6 +18,16 @@ export function isUniqueViolation(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 }
 
+function breedCodeBase(name: string): string {
+  return name.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 3);
+}
+
+function breedCodeSuffix(code: string, base: string): number {
+  if (code === base) return 1;
+  const suffix = code.startsWith(base) ? code.slice(base.length) : '';
+  return /^\d+$/.test(suffix) ? Number(suffix) : 0;
+}
+
 export interface AnimalEventInput {
   type: 'DEATH' | 'SOLD' | 'CULLED' | 'ISOLATED' | 'RESTING' | 'ACTIVE_BREEDER';
   date: string;
@@ -54,8 +64,9 @@ export class BreedingService {
     await this.meta.load();
     const farmId = Context.farmId();
     const row = await this.prisma.tx(async (db) => {
-      if (await db.breed.findFirst({ where: { farmId, shortCode: i.shortCode } })) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
-      const b = await db.breed.create({ data: { ...created(), name: i.name, shortCode: i.shortCode, params: { ...i.params }, notes: i.notes ?? null, active: true } }).catch((e: unknown) => {
+      const shortCode = i.shortCode ?? await this.generatedBreedCode(db, farmId, i.name);
+      if (await db.breed.findFirst({ where: { farmId, shortCode } })) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
+      const b = await db.breed.create({ data: { ...created(), name: i.name, shortCode, params: { ...i.params }, notes: i.notes ?? null, active: true } }).catch((e: unknown) => {
         if (isUniqueViolation(e)) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
         throw e;
       });
@@ -63,6 +74,17 @@ export class BreedingService {
       return b;
     });
     return this.view.breed(row);
+  }
+
+  private async generatedBreedCode(db: Db, farmId: string, name: string): Promise<string> {
+    const base = breedCodeBase(name);
+    if (!base) unprocessable('VALIDATION_FAILED', 'Le nom doit contenir au moins une lettre ou un chiffre');
+    const existing = await db.breed.findMany({ where: { farmId }, select: { shortCode: true } });
+    const highest = existing.reduce((max, breed) => Math.max(max, breedCodeSuffix(breed.shortCode, base)), 0);
+    const key = `breed-short-code:${base}`;
+    await this.seq.atLeast(db, key, highest, farmId);
+    const sequence = await this.seq.next(db, key, farmId);
+    return sequence === 1 ? base : `${base}${sequence}`;
   }
 
   async updateBreed(id: string, i: Partial<BreedInput>): Promise<BreedDto> {
@@ -104,11 +126,23 @@ export class BreedingService {
     const today = await this.time.today();
     return this.prisma.tx(async (db) => {
       (await db.breed.findFirst({ where: { id: i.breedId, farmId } })) ?? notFound('Race');
-      if (await db.breedingGroup.findFirst({ where: { farmId, code: i.code } })) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
-      const g = await db.breedingGroup.create({ data: { ...created(), code: i.code, name: i.name, breedId: i.breedId, status: 'ACTIVE' } });
+      const code = i.code ?? await this.generatedGroupCode(db, farmId);
+      if (await db.breedingGroup.findFirst({ where: { farmId, code } })) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
+      const g = await db.breedingGroup.create({ data: { ...created(), code, name: i.name, breedId: i.breedId, status: 'ACTIVE' } });
       await this.audit.log(db, { entityType: 'BreedingGroup', entityId: g.id, summary: `a créé ${g.name}`, route: `/groupes/${g.id}` });
       return this.view.group(db, g, today);
     });
+  }
+
+  private async generatedGroupCode(db: Db, farmId: string): Promise<string> {
+    const existing = await db.breedingGroup.findMany({ where: { farmId }, select: { code: true } });
+    const highest = existing.reduce((max, group) => {
+      const match = /^G(\d+)$/u.exec(group.code);
+      return match?.[1] ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const key = 'breeding-group-code';
+    await this.seq.atLeast(db, key, highest, farmId);
+    return `G${await this.seq.next(db, key, farmId)}`;
   }
 
   async assign(groupId: string, i: AssignInput): Promise<GroupDto> {

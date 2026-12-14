@@ -21,7 +21,7 @@ export interface Breed extends WithMeta {
 
 export const breedInput = z.object({
   name: shortText,
-  shortCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,5}$/, '2 à 5 lettres ou chiffres'),
+  shortCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,5}$/, '2 à 5 lettres ou chiffres').optional(),
   params: z.object({
     candlingDay: posInt.max(30),
     hatchStartDay: posInt.max(40),
@@ -88,7 +88,7 @@ export interface BreedingGroup extends WithMeta {
 }
 
 export const groupInput = z.object({
-  code: z.string().trim().min(1).max(10),
+  code: z.string().trim().min(1).max(10).optional(),
   name: shortText,
   breedId: z.string().uuid(),
 }).strict();

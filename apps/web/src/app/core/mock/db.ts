@@ -15,7 +15,14 @@ export interface Row extends Audit {
 
 export interface DbUser { id: string; fullName: string; email: string | null; phone: string | null; password: string; language: string | null }
 export interface DbMembership extends Row { userId: string; role: Role; status: 'ACTIVE' | 'DISABLED'; lastSeenAt: string | null }
-export interface DbInvitation extends Row { token: string; role: Role; expiresAt: string; usedAt: string | null; usedBy: string | null }
+export interface DbInvitation extends Row {
+  token: string;
+  role: Role;
+  expiresAt: string;
+  usedAt: string | null;
+  usedBy: string | null;
+  emailStatus?: 'NOT_REQUESTED' | 'PENDING' | 'SENT' | 'FAILED';
+}
 export interface DbFarm extends Row {
   name: string; countryCode: string; currencyCode: string; locale: string; timezone: string; defaultLanguage: string;
   settings: {

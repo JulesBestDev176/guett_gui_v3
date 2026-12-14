@@ -30,16 +30,18 @@ test.describe.serial('Intégration : élevage neuf sur l’API', () => {
     await page.goto('/parametres/races');
     await page.getByRole('button', { name: 'Nouvelle race' }).click();
     await page.getByLabel('Nom', { exact: true }).fill('Race E2E');
-    await page.getByLabel('Code court').fill('RE');
+    await expect(page.getByLabel('Code court')).toHaveCount(0);
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText('Race enregistrée')).toBeVisible();
+    await expect(page.getByText('RAC', { exact: true })).toBeVisible();
 
     await page.goto('/reproducteurs');
     await page.getByRole('button', { name: 'Nouveau groupe' }).click();
-    await page.getByLabel('Code').fill('A');
+    await expect(page.getByLabel('Code')).toHaveCount(0);
     await page.getByLabel('Nom').fill('Groupe A');
     await page.getByRole('button', { name: 'Créer' }).click();
     await expect(page.getByText('Groupe créé')).toBeVisible();
+    await expect(page.getByRole('link', { name: /G1.*Groupe A/ })).toBeVisible();
 
     for (const sex of ['Coq', 'Poule']) {
       await page.goto('/animaux/nouveau');

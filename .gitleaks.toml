@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules.allowlists]]
+description = "Valeurs JWT factices dans les fichiers de test (CI uniquement, pas de secret réel)"
+paths = [
+  '''apps/api/test/.*''',
+]

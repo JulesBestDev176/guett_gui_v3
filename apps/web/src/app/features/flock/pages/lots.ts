@@ -4,15 +4,16 @@ import type { Breed, Housing, RearingLot } from '@guettgui/contracts';
 import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Chips, Icon, PageHeader, StateView, type Option } from '../../../shared/ui';
+import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-lots',
-  imports: [RouterLink, Chips, Icon, PageHeader, StateView],
+  imports: [RouterLink, Chips, Icon, PageHeader, ProductionNav, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Lots" [main]="true" />
+    <gg-page-header title="Lots" kicker="Production" [main]="true" />
     <div class="page">
+      <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">
         <div class="kpi"><span class="kpi-value">{{ fmt.number(total()) }}</span><span class="kpi-label">Sujets en élevage</span></div>
         <div class="kpi"><span class="kpi-value">{{ fmt.number(reserved()) }}</span><span class="kpi-label">Réservés</span></div>

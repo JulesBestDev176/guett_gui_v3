@@ -5,15 +5,16 @@ import type { Breed, EggCollection, EggLot, EggStockSummary, LayingDay } from '@
 import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-eggs',
-  imports: [RouterLink, Icon, PageHeader, StateView],
+  imports: [RouterLink, Icon, PageHeader, ProductionNav, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Œufs" [main]="true" />
+    <gg-page-header title="Œufs" kicker="Production" [main]="true" />
     <div class="page">
+      <gg-production-nav />
       @if (stock.data(); as s) {
         <section class="grid grid-cols-2 gap-3">
           <div class="kpi"><span class="kpi-value">{{ fmt.number(s.hatchable) }}</span><span class="kpi-label">Bons à couver</span></div>
@@ -33,8 +34,8 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
         @if (laying.data()) {
           <div class="flex h-32 items-end gap-1" role="img" [attr.aria-label]="'Ponte par jour, moyenne ' + avg() + ' œufs'">
             @for (d of days(); track d.date) {
-              <div class="flex flex-1 flex-col items-center gap-1">
-                <div class="w-full rounded-t-md" [class.bg-action]="d.isToday" [class.bg-line-strong]="!d.isToday" [style.height.%]="max() ? (d.total / max()) * 100 : 0" [title]="d.total + ' œufs'"></div>
+              <div class="flex h-full flex-1 flex-col items-center justify-end">
+                <div class="w-full min-h-1 rounded-t-[7px] rounded-b-[3px]" [class.bg-income]="d.isToday" [class.bg-brand-tint-2]="!d.isToday" [style.height.%]="max() ? (d.total / max()) * 100 : 0" [title]="d.total + ' œufs'"></div>
               </div>
             }
           </div>

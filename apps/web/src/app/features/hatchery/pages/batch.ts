@@ -26,7 +26,7 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
             <span class="absolute left-[12.5%] right-[12.5%] top-[17px] h-0.5 bg-line" aria-hidden="true"></span>
             @for (s of steps(); track s.label) {
               <li class="relative flex flex-col items-center gap-1 text-center">
-                <span class="flex size-9 items-center justify-center rounded-full border-2" [class.bg-ink]="s.state === 'done'" [class.border-ink]="s.state !== 'todo'" [class.text-white]="s.state === 'done'" [class.bg-white]="s.state !== 'done'" [class.border-line-strong]="s.state === 'todo'" [class.border-dashed]="s.state === 'todo'">
+                <span class="flex size-9 items-center justify-center rounded-full border-2" [class.bg-brand-tint-2]="s.state === 'done'" [class.border-brand]="s.state !== 'todo'" [class.text-brand-text]="s.state === 'done'" [class.bg-white]="s.state !== 'done'" [class.border-line-strong]="s.state === 'todo'" [class.border-dashed]="s.state === 'todo'">
                   @if (s.state === 'done') { <gg-icon name="check" [size]="16" [stroke]="2.5" /> } @else { <gg-icon [name]="s.icon" [size]="16" /> }
                 </span>
                 <span class="text-[13px] font-medium" [class.text-detail]="s.state === 'todo'">{{ s.label }}</span>

@@ -18,7 +18,7 @@ export const appRoutes: Route[] = [
       { path: 'alertes', title: 'Alertes', loadComponent: () => import('./features/today/pages/alerts').then((m) => m.AlertsPage) },
       { path: 'activite', title: 'Activité', loadComponent: () => import('./features/today/pages/activity').then((m) => m.ActivityPage) },
       { path: 'synchronisation', title: 'Envoi des saisies', loadComponent: () => import('./features/today/pages/sync').then((m) => m.SyncPage) },
-      { path: 'plus', title: 'Plus', loadComponent: () => import('./features/today/pages/more').then((m) => m.MorePage) },
+      { path: 'plus', title: 'Menu', loadComponent: () => import('./features/today/pages/more').then((m) => m.MorePage) },
       { path: 'compte', title: 'Mon compte', loadComponent: () => import('./features/settings/pages/account').then((m) => m.AccountPage) },
 
       { path: 'oeufs', title: 'Œufs', loadComponent: () => import('./features/eggs/pages/eggs').then((m) => m.EggsPage) },
@@ -55,7 +55,7 @@ export const appRoutes: Route[] = [
       { path: 'clients', title: 'Clients', loadComponent: () => import('./features/sales/pages/customers').then((m) => m.CustomersPage) },
       { path: 'clients/:id', title: 'Client', loadComponent: () => import('./features/sales/pages/customer').then((m) => m.CustomerPage) },
 
-      { path: 'argent', title: 'Argent', loadComponent: () => import('./features/money/pages/money').then((m) => m.MoneyPage) },
+      { path: 'argent', title: 'Finances', loadComponent: () => import('./features/money/pages/money').then((m) => m.MoneyPage) },
       { path: 'argent/depense', title: 'Noter une dépense', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/money/pages/expense').then((m) => m.ExpensePage) },
       { path: 'stocks', title: 'Stocks', loadComponent: () => import('./features/money/pages/stocks').then((m) => m.StocksPage) },
       { path: 'stocks/:id', title: 'Article', loadComponent: () => import('./features/money/pages/stock-item').then((m) => m.StockItemPage) },

@@ -7,17 +7,18 @@ import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Toasts } from '../../../core/ui/toast';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
 import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
 
 /** Maquette « Couveuses » : places libres, jauge, retournements du jour, prochain évènement. */
 @Component({
   selector: 'gg-incubators',
-  imports: [RouterLink, Icon, PageHeader, StateView],
+  imports: [RouterLink, Icon, PageHeader, ProductionNav, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Couveuses" [main]="true" />
+    <gg-page-header title="Couveuses" kicker="Production" [main]="true" />
     <div class="page">
+      <gg-production-nav />
       @if (q.isPending()) { <gg-state kind="loading" /> }
       @else if (!q.data()?.length) {
         <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les paramètres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>

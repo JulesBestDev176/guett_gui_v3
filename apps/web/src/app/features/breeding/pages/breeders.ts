@@ -5,15 +5,16 @@ import type { Animal, Breed, BreedingGroup } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { Icon, PageHeader, Segmented, Sheet, StateView } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-breeders',
-  imports: [FormsModule, RouterLink, Icon, PageHeader, Segmented, Sheet, StateView, LabelPipe],
+  imports: [FormsModule, RouterLink, Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Reproducteurs" />
+    <gg-page-header title="Reproducteurs" kicker="Production" [main]="true" />
     <div class="page">
+      <gg-production-nav />
       <gg-segmented [options]="[{ value: 'groups', label: 'Groupes' }, { value: 'animals', label: 'Animaux' }]" [(value)]="tab" label="Vue" />
       @if (tab() === 'groups') {
         @if (groups.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }

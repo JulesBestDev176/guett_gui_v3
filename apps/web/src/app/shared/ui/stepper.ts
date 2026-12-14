@@ -14,9 +14,9 @@ import { Icon } from './icon';
       <div class="flex items-center justify-between gap-3">
         <button type="button" class="flex size-16 items-center justify-center rounded-full border border-line-strong bg-white text-ink disabled:opacity-40"
           [disabled]="value() <= min()" (click)="step(-1)" [attr.aria-label]="'Moins ' + label()"><gg-icon name="minus" [size]="28" [stroke]="2.25" /></button>
-        <input class="tnum w-28 border-0 bg-transparent text-center text-[64px] font-semibold leading-none text-ink outline-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-action"
+        <input class="font-display tnum w-28 border-0 bg-transparent text-center text-[64px] font-extrabold leading-none text-ink outline-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-action"
           inputmode="numeric" pattern="[0-9]*" [attr.aria-label]="label()" [value]="value()" (input)="typed($event)" (focus)="select($event)" />
-        <button type="button" class="flex size-16 items-center justify-center rounded-full bg-ink text-white disabled:opacity-40"
+        <button type="button" class="flex size-16 items-center justify-center rounded-full bg-brand-tint-2 text-brand-text disabled:opacity-40"
           [disabled]="atMax()" (click)="step(1)" [attr.aria-label]="'Plus ' + label()"><gg-icon name="plus" [size]="28" [stroke]="2.25" /></button>
       </div>
     } @else {

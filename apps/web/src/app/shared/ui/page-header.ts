@@ -59,15 +59,15 @@ export class Bell {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'sticky top-0 z-20 block bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/80' },
   template: `
-    <header class="mx-auto flex max-w-[560px] items-center gap-1 px-2 pt-[max(8px,env(safe-area-inset-top))] pb-2" [class.max-w-[960px]]="wide()">
+    <header class="mx-auto flex max-w-[560px] items-center gap-1 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2" [class.max-w-[960px]]="wide()">
       @if (!main()) {
-        <button type="button" class="flex size-12 items-center justify-center rounded-full text-ink hover:bg-tile" aria-label="Retour" (click)="back()">
+        <button type="button" class="flex size-11 items-center justify-center rounded-full bg-white text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-tile" aria-label="Retour" (click)="back()">
           <gg-icon name="back" [size]="24" [stroke]="2" />
         </button>
       }
-      <div class="min-w-0 flex-1" [class.pl-2]="main()">
-        @if (kicker()) { <p class="text-[14px] text-detail">{{ kicker() }}</p> }
-        <h1 class="truncate font-semibold text-ink" [class.text-[24px]]="main()" [class.text-[20px]]="!main()">{{ title() }}</h1>
+      <div class="min-w-0 flex-1" [class.pl-2]="main()" [class.pl-1]="!main()">
+        @if (kicker()) { <p class="text-[13px] font-medium text-detail">{{ kicker() }}</p> }
+        <h1 class="truncate text-ink" [class.text-[30px]]="main()" [class.font-extrabold]="main()" [class.leading-tight]="main()" [class.text-[18px]]="!main()" [class.font-bold]="!main()">{{ title() }}</h1>
       </div>
       <ng-content />
       <gg-sync />

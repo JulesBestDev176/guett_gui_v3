@@ -54,17 +54,29 @@ export class AuditMeta {
   selector: 'gg-avatar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex' },
-  template: `<span class="flex items-center justify-center rounded-full font-semibold text-white" [style.width.px]="size()" [style.height.px]="size()" [style.font-size.px]="size() * 0.42" [style.background]="color()" aria-hidden="true">{{ initial() }}</span>`,
+  template: `<span class="flex items-center justify-center rounded-full font-bold" [style.width.px]="size()" [style.height.px]="size()" [style.font-size.px]="size() * 0.36" [style.background]="tone()[0]" [style.color]="tone()[1]" aria-hidden="true">{{ initial() }}</span>`,
 })
 export class Avatar {
   readonly name = input.required<string>();
   readonly size = input(32);
-  protected readonly initial = computed(() => this.name().trim().charAt(0).toUpperCase());
-  protected readonly color = computed(() => {
-    const palette = ['#9a3412', '#3f6212', '#1e40af', '#6b21a8', '#0f766e', '#a16207', '#be185d'];
+  /** Deux initiales (« Awa Ndiaye » → « AN »), une seule si un seul mot. */
+  protected readonly initial = computed(() => {
+    const parts = this.name().trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.charAt(0) ?? '?') + (parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? '') : '')).toUpperCase();
+  });
+  /** Pastille douce : fond teinté à faible opacité, initiales dans la teinte foncée. */
+  protected readonly tone = computed((): [string, string] => {
+    const palette: Array<[string, string]> = [
+      ['rgb(17 152 74 / 0.12)', '#137338'],
+      ['rgb(58 110 196 / 0.12)', '#2f5ea8'],
+      ['rgb(91 75 196 / 0.12)', '#5b4bc4'],
+      ['rgb(176 112 20 / 0.13)', '#8a5a00'],
+      ['rgb(180 52 74 / 0.10)', '#a23a50'],
+      ['rgb(31 32 36 / 0.07)', '#45474d'],
+    ];
     let h = 0;
     for (const ch of this.name()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return palette[h % palette.length];
+    return palette[h % palette.length] ?? palette[0]!;
   });
 }
 

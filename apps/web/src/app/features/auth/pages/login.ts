@@ -11,7 +11,7 @@ import { AuthFrame } from './auth-frame';
   imports: [FormsModule, RouterLink, AuthFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-auth-frame title="Se connecter" subtitle="Avec votre téléphone ou votre e-mail.">
+    <gg-auth-frame title="Bon retour" subtitle="Connectez-vous pour retrouver votre élevage.">
       <form class="flex flex-col gap-4" (ngSubmit)="submit()">
         <div>
           <label class="label" for="id">Téléphone ou e-mail</label>
@@ -21,7 +21,7 @@ import { AuthFrame } from './auth-frame';
           <label class="label" for="pw">Mot de passe</label>
           <div class="relative">
             <input id="pw" class="field pr-24" name="password" [(ngModel)]="password" [type]="show() ? 'text' : 'password'" autocomplete="current-password" required [attr.aria-invalid]="!!error()" />
-            <button type="button" class="btn-ghost absolute right-1 top-1 rounded-xl text-[15px] font-semibold" (click)="show.set(!show())">{{ show() ? 'Masquer' : 'Afficher' }}</button>
+            <button type="button" class="btn btn-ghost absolute right-1 top-1 rounded-xl text-[15px] font-semibold" (click)="show.set(!show())">{{ show() ? 'Masquer' : 'Afficher' }}</button>
           </div>
         </div>
         @if (error()) { <p class="alert alert-bad" role="alert">{{ error() }}</p> }
@@ -39,7 +39,7 @@ import { AuthFrame } from './auth-frame';
           </div>
         </div>
       }
-      <p class="mt-auto pt-8 text-center text-[15px] text-text">Pas encore de compte ? <a routerLink="/inscription" class="font-semibold text-action">Créer mon élevage</a></p>
+      <p class="mt-auto pt-8 text-center text-[15px] text-text">Pas encore de compte ? <a routerLink="/inscription" class="font-semibold text-brand-text">Créer mon élevage</a></p>
     </gg-auth-frame>
   `,
 })

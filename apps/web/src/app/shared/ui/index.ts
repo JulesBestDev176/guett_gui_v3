@@ -6,3 +6,5 @@ export * from './bits';
 export * from './page-header';
 export * from './sheet';
 export * from './toast-host';
+export * from './production-nav';
+export * from './install-help';

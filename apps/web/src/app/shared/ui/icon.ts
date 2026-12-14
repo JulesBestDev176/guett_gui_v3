@@ -2,6 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { ICONS, type IconName } from './icons';
 
 /**
+ * Pictogrammes métier dessinés pour Guett Gui (plateau d'œufs, volaille, poussins), utilisés en masque :
+ * ils prennent la couleur du texte comme les autres. En dessous de 20 px, le trait simple reste plus lisible.
+ */
+const ARTWORK: Partial<Record<IconName, string>> = {
+  egg: 'icons/gg/egg.png',
+  hen: 'icons/gg/hen.png',
+  chick: 'icons/gg/chick.png',
+};
+
+/**
  * Pictogramme à trait. `badge` ajoute la pastille « + » verte ou « − » rouge
  * (convention de la maquette : ajouter / retirer ou perdre).
  */
@@ -10,10 +20,14 @@ import { ICONS, type IconName } from './icons';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'relative inline-flex shrink-0', '[attr.aria-hidden]': 'label() ? null : "true"', '[attr.role]': 'label() ? "img" : null', '[attr.aria-label]': 'label()' },
   template: `
-    <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" fill="none" [attr.stroke]="color()"
-      [attr.stroke-width]="stroke()" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path [attr.d]="d()" />
-    </svg>
+    @if (artwork(); as src) {
+      <span class="gg-art" [style.width.px]="size()" [style.height.px]="size()" [style.background]="color()" [style.--gg-art]="'url(' + src + ')'" aria-hidden="true"></span>
+    } @else {
+      <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" fill="none" [attr.stroke]="color()"
+        [attr.stroke-width]="stroke()" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path [attr.d]="d()" />
+      </svg>
+    }
     @if (badge(); as b) {
       <span class="absolute flex items-center justify-center rounded-full border-[2.5px] border-white"
         [style.width.px]="badgeSize()" [style.height.px]="badgeSize()" [style.right.px]="-badgeSize() / 3" [style.bottom.px]="-badgeSize() / 4"
@@ -34,6 +48,7 @@ export class Icon {
   readonly label = input<string | null>(null);
 
   protected readonly d = computed(() => ICONS[this.name()]);
+  protected readonly artwork = computed(() => (this.size() >= 20 ? (ARTWORK[this.name()] ?? null) : null));
   protected readonly badgeSize = computed(() => Math.round(this.size() * 0.6));
   protected readonly badgePath = computed(() => {
     switch (this.badge()) {

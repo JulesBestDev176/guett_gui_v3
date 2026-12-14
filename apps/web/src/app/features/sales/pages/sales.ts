@@ -12,7 +12,7 @@ import { Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
   imports: [RouterLink, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Ventes" />
+    <gg-page-header title="Ventes" [main]="true" />
     <div class="page">
       @if (session.canWrite()) {
         <div class="grid grid-cols-2 gap-3">

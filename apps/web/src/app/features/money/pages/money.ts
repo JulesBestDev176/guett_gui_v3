@@ -12,20 +12,29 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
   imports: [RouterLink, Avatar, Icon, PageHeader, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Argent" />
+    <gg-page-header title="Finances" [main]="true" />
     <div class="page">
       <div class="flex items-center justify-between">
         <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" aria-label="Mois précédent" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
-        <span class="chip on capitalize">{{ monthLabel() }}</span>
+        <span class="chip on !min-h-10 capitalize">{{ monthLabel() }}</span>
         <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" aria-label="Mois suivant" [disabled]="month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
       </div>
       @if (q.data(); as s) {
-        <div class="mt-4 grid grid-cols-2 gap-3">
-          <div class="kpi"><span class="kpi-label">Encaissé</span><span class="kpi-value text-good">{{ fmt.amount(s.receivedMinor) }}</span></div>
-          <div class="kpi"><span class="kpi-label">Dépensé</span><span class="kpi-value">{{ fmt.amount(s.spentMinor) }}</span></div>
-        </div>
-        <div class="card mt-3 flex items-center justify-between"><span class="text-text">Reste du mois</span><b class="tnum text-[22px]" [class.text-bad]="s.balanceMinor < 0">{{ fmt.money(s.balanceMinor) }}</b></div>
-        @if (session.canWrite()) { <a routerLink="/argent/depense" class="btn btn-outline mt-3 w-full"><gg-icon name="cash" badge="minus" [size]="22" />Noter une dépense</a> }
+        <section class="hero mt-4" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Bénéfice du mois">
+          <p class="hero-label">Bénéfice du mois</p>
+          <p class="hero-value mt-1" [class.text-bad]="s.balanceMinor < 0">{{ s.balanceMinor > 0 ? '+' : '' }}{{ fmt.money(s.balanceMinor) }}</p>
+          @if (s.receivedMinor > 0 && s.balanceMinor >= 0) { <p class="mt-1 text-[13px] text-detail">Marge de {{ fmt.percent(s.balanceMinor / s.receivedMinor) }} sur ce qui est encaissé</p> }
+          <div class="mt-4 grid grid-cols-2 border-t border-brand-line pt-3">
+            <div><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-income"></span>Encaissé</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.money(s.receivedMinor) }}</p></div>
+            <div class="border-l border-brand-line pl-4"><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-expense"></span>Dépensé</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.money(s.spentMinor) }}</p></div>
+          </div>
+          @if (s.receivedMinor + s.spentMinor > 0) {
+            <div class="mt-3 flex h-2.5 gap-1 overflow-hidden rounded-full" aria-hidden="true">
+              <span class="rounded-full bg-income" [style.flex]="s.receivedMinor"></span><span class="rounded-full bg-expense" [style.flex]="s.spentMinor"></span>
+            </div>
+          }
+        </section>
+        @if (session.canWrite()) { <div class="mt-3 grid grid-cols-2 gap-3"><a routerLink="/ventes/rapide" class="btn btn-soft"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Vente</a><a routerLink="/argent/depense" class="btn btn-outline"><gg-icon name="minus" [size]="20" [stroke]="2.25" />Dépense</a></div> }
 
         @if (s.pendingRecurring.length) {
           <h2 class="section-title">À confirmer</h2>
@@ -62,12 +71,12 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
         }
 
         @if (s.byCategory.length) {
-          <h2 class="section-title">Dépenses par poste</h2>
+          <h2 class="section-title">Où va l’argent <small>{{ fmt.money(s.spentMinor) }}</small></h2>
           <div class="card">
             @for (c of s.byCategory; track c.category) {
               <div class="mb-3 last:mb-0">
                 <div class="mb-1 flex justify-between text-[15px]"><span>{{ 'expense' | label: c.category }}</span><b class="tnum">{{ fmt.money(c.amountMinor) }}</b></div>
-                <div class="gauge"><span [style.width.%]="s.spentMinor ? (c.amountMinor / s.spentMinor) * 100 : 0"></span></div>
+                <div class="gauge gauge-expense"><span [style.width.%]="s.spentMinor ? (c.amountMinor / s.spentMinor) * 100 : 0"></span></div>
               </div>
             }
           </div>

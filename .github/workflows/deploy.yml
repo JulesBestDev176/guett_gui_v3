@@ -75,6 +75,8 @@ jobs:
           set -euo pipefail
           url=$(echo "${COOLIFY_WEBHOOK}" | tr -d '[:space:]')
           token=$(echo "${COOLIFY_TOKEN}" | tr -d '[:space:]')
+          echo "UUID utilisé: $(echo "${url}" | grep -oP 'uuid=\K[^&]+')"
+          echo "Host: $(echo "${url}" | grep -oP 'https?://[^/]+')"
           reponse=$(curl --fail --silent --show-error -L \
             --request POST \
             --header "Authorization: Bearer ${token}" \

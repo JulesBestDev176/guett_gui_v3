@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Session } from '../core/auth/session';
+import { PwaInstall } from '../core/pwa/install';
 import { Avatar, Icon, Sheet, type IconName } from '../shared/ui';
 
 interface Tab { path: string; label: string; icon: IconName; exact?: boolean }
@@ -48,6 +49,11 @@ const QUICK: QuickAdd[] = [
         @if (session.canWrite()) {
           <button type="button" class="btn btn-primary mt-4 !min-h-12 !text-[15px]" (click)="addOpen.set(true)"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Ajouter</button>
         }
+        @if (pwa.canInstall()) {
+          <button type="button" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] text-action hover:bg-tile-2" (click)="pwa.prompt()">
+            <gg-icon name="download" [size]="22" />Installer l'application
+          </button>
+        }
         <a routerLink="/compte" class="mt-auto flex items-center gap-3 rounded-xl p-2 hover:bg-tile-2">
           <gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="36" />
           <div class="min-w-0"><p class="truncate text-[15px] font-medium">{{ session.me()?.user?.fullName }}</p><p class="text-[13px] text-detail">{{ roleLabel() }}</p></div>
@@ -60,8 +66,17 @@ const QUICK: QuickAdd[] = [
     </div>
 
     @if (chrome()) {
+      @if (pwa.canInstall()) {
+        <div class="fixed bottom-[78px] inset-x-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-white px-4 py-3 lg:hidden">
+          <div class="min-w-0">
+            <p class="text-[14px] font-semibold">Installer Guett Gui</p>
+            <p class="text-[12px] text-detail">Accès rapide depuis votre écran d'accueil</p>
+          </div>
+          <button type="button" class="btn btn-primary shrink-0 !min-h-9 !px-4 !text-[13px]" (click)="pwa.prompt()">Installer</button>
+        </div>
+      }
       @if (session.canWrite()) {
-        <button type="button" class="fixed bottom-[96px] right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden"
+        <button type="button" [class]="pwa.canInstall() ? 'fixed bottom-[172px] right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden' : 'fixed bottom-[96px] right-4 z-30 flex size-16 items-center justify-center rounded-full bg-action text-white shadow-fab hover:bg-action-hover lg:hidden'"
           aria-label="Ajouter" (click)="addOpen.set(true)"><gg-icon name="plus" [size]="30" [stroke]="2.25" /></button>
       }
       <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Navigation principale">
@@ -93,6 +108,7 @@ const QUICK: QuickAdd[] = [
 })
 export class Shell {
   protected readonly session = inject(Session);
+  protected readonly pwa = inject(PwaInstall);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly tabs = TABS;

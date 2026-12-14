@@ -58,6 +58,7 @@ export const ICONS = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   wifiOff: 'M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M12 20h.01M2 8.8a15 15 0 0 1 4.2-2.6M18 13a10 10 0 0 0-1.6-1.2M22 8.8A15 15 0 0 0 11 5',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+  download: 'M12 3v13M7 12l5 5 5-5M4 20h16',
 } as const;
 
 export type IconName = keyof typeof ICONS;

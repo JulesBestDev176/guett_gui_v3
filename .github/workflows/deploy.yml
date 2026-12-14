@@ -19,6 +19,8 @@ jobs:
     name: Image ${{ matrix.app }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    environment:
+      name: production
     strategy:
       fail-fast: true
       matrix:

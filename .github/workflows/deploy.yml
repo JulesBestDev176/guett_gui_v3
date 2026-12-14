@@ -65,6 +65,12 @@ jobs:
     environment:
       name: production
     steps:
+      - name: Connexion Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          tags: tag:ci
+
       - name: Déclencher Coolify API
         run: |
           http_code=$(curl --location --request POST \
@@ -86,6 +92,12 @@ jobs:
     environment:
       name: production
     steps:
+      - name: Connexion Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          tags: tag:ci
+
       - name: Déclencher Coolify Web
         run: |
           http_code=$(curl --location --request POST \

@@ -73,7 +73,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -euo pipefail
-          reponse=$(curl --fail --silent --show-error \
+          reponse=$(curl --fail --silent --show-error -L \
             --request POST \
             --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
             "${COOLIFY_WEBHOOK}")
@@ -117,7 +117,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -euo pipefail
-          reponse=$(curl --fail --silent --show-error \
+          reponse=$(curl --fail --silent --show-error -L \
             --request POST \
             --header "Authorization: Bearer ${COOLIFY_TOKEN}" \
             "${COOLIFY_WEBHOOK}")

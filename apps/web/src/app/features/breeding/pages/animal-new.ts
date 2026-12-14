@@ -21,11 +21,11 @@ import { Chips, PageHeader, Segmented, type Option } from '../../../shared/ui';
         <div class="mt-4 grid grid-cols-2 gap-3">
           <div>
             <label class="label" for="females">Poules (femelles)</label>
-            <input id="females" class="field text-center text-[18px] font-semibold" inputmode="numeric" [(ngModel)]="females" min="0" max="9999" placeholder="0" />
+            <input id="females" class="field text-center text-[18px] font-semibold" inputmode="numeric" [ngModel]="females()" (ngModelChange)="females.set($event)" min="0" max="9999" placeholder="0" />
           </div>
           <div>
             <label class="label" for="males">Coqs (mâles)</label>
-            <input id="males" class="field text-center text-[18px] font-semibold" inputmode="numeric" [(ngModel)]="males" min="0" max="9999" placeholder="0" />
+            <input id="males" class="field text-center text-[18px] font-semibold" inputmode="numeric" [ngModel]="males()" (ngModelChange)="males.set($event)" min="0" max="9999" placeholder="0" />
           </div>
         </div>
         @if (totalBatch() > 0) {
@@ -81,14 +81,14 @@ export class AnimalNewPage {
   protected price = '';
   protected date = this.fmt.today();
   protected groupId: string | null = null;
-  protected females = '';
-  protected males = '';
+  protected readonly females = signal('');
+  protected readonly males = signal('');
   private readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   private readonly groups = query<BreedingGroup[]>(() => ['groups'], () => '/groups');
   protected readonly breedOptions = computed<Option<string | null>[]>(() => (this.breeds.data() ?? []).map((b) => ({ value: b.id, label: b.name })));
   protected readonly groupsOfBreed = computed(() => (this.groups.data() ?? []).filter((g) => g.breedId === this.breedId()));
   protected readonly origins: Option<string>[] = [{ value: 'PURCHASED', label: 'Acheté' }, { value: 'BORN_ON_FARM', label: 'Né ici' }, { value: 'INITIAL_IMPORT', label: 'Déjà là' }];
-  protected readonly totalBatch = computed(() => (+this.females || 0) + (+this.males || 0));
+  protected readonly totalBatch = computed(() => (+this.females() || 0) + (+this.males() || 0));
   protected readonly canSubmit = computed(() => {
     if (!this.breedId()) return false;
     if (this.mode() === 'batch') return this.totalBatch() > 0;
@@ -108,7 +108,7 @@ export class AnimalNewPage {
     if (this.mode() === 'batch') {
       this.saveBatch.mutate(
         {
-          females: +this.females || 0, males: +this.males || 0,
+          females: +this.females() || 0, males: +this.males() || 0,
           breedId: this.breedId(), origin: this.origin(),
           hatchedOn: this.origin() !== 'PURCHASED' ? this.date : undefined,
           acquiredOn: this.origin() === 'PURCHASED' ? this.date : undefined,

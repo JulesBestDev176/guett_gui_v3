@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { PwaUpdate } from './core/pwa/update';
 import { ToastHost } from './shared/ui';
 
 @Component({
@@ -8,4 +9,8 @@ import { ToastHost } from './shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<router-outlet /><gg-toast-host />`,
 })
-export class App {}
+export class App {
+  constructor() {
+    inject(PwaUpdate).init();
+  }
+}

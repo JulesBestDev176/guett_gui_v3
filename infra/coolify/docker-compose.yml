@@ -40,7 +40,8 @@ services:
     environment:
       # Coolify (Traefik) termine le TLS : Caddy sert en HTTP sur le port 80.
       SITE_ADDRESS: ':80'
-      API_UPSTREAM: ${API_URL:?}
+      # api:3000 = réseau interne Docker Compose (même stack, pas besoin d'URL publique).
+      API_UPSTREAM: api:3000
     expose:
       - '80'
     healthcheck:

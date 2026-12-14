@@ -304,7 +304,7 @@ export class BreedingService {
       const total = createdIds.length;
       await this.audit.log(db, { entityType: 'Animal', entityId: farmId, summary: `a importé ${total} animal${total > 1 ? 'x' : ''} en lot (${i.females} F · ${i.males} M)`, action: 'CREATE' });
       return { females: i.females, males: i.males, total };
-    }, { timeout: 120_000 });
+    });
   }
 
   async animalEvent(id: string, i: AnimalEventInput): Promise<AnimalDto> {

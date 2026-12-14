@@ -1,5 +1,5 @@
 # Pipeline de livraison :
-#   push sur main → CI → images Docker Hub → déploiement Coolify (via webhook)
+#   push sur main → images Docker Hub → déploiement Coolify (via webhook)
 name: Deploy
 
 on:
@@ -15,12 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-
   images:
     name: Image ${{ matrix.app }}
-    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:

@@ -60,9 +60,6 @@
     "webpack-cli": "^7.0.0",
     "webpack-dev-server": "^5.2.1"
   },
-  "overrides": {
-    "effect": ">=3.23.0"
-  },
   "packageManager": "npm@11.12.1",
   "dependencies": {
     "@angular/cdk": "22.2.7",

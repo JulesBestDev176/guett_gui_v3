@@ -29,7 +29,7 @@ import { Chips, PageHeader, Segmented, type Option } from '../../../shared/ui';
           </div>
         </div>
         @if (totalBatch() > 0) {
-          <p class="hint mt-2 px-1 text-center">{{ totalBatch() }} animal{{ totalBatch() > 1 ? 'x' : '' }} à créer — numéros générés automatiquement.</p>
+          <p class="hint mt-2 px-1 text-center">{{ totalBatch() }} {{ totalBatch() > 1 ? 'animaux' : 'animal' }} à créer — numéros générés automatiquement.</p>
         }
       }
 
@@ -64,7 +64,7 @@ import { Chips, PageHeader, Segmented, type Option } from '../../../shared/ui';
     </div>
     <div class="bottom-bar">
       <button class="btn btn-primary" [disabled]="!canSubmit() || save.isPending() || saveBatch.isPending()" (click)="submit()">
-        {{ (save.isPending() || saveBatch.isPending()) ? 'Ajout…' : mode() === 'batch' ? 'Ajouter ' + totalBatch() + ' animal' + (totalBatch() > 1 ? 'x' : '') : 'Ajouter' }}
+        {{ (save.isPending() || saveBatch.isPending()) ? 'Ajout…' : mode() === 'batch' ? 'Ajouter ' + totalBatch() + ' ' + (totalBatch() > 1 ? 'animaux' : 'animal') : 'Ajouter' }}
       </button>
     </div>
   `,
@@ -97,7 +97,7 @@ export class AnimalNewPage {
   protected readonly save = command((api, body: unknown) => api.post<Animal>('/animals', body), { success: (a) => `${a.tag} ajouté` });
   protected readonly saveBatch = command(
     (api, body: unknown) => api.post<{ females: number; males: number; total: number }>('/animals/batch', body),
-    { success: (r) => `${r.total} animal${r.total > 1 ? 'x' : ''} ajouté${r.total > 1 ? 's' : ''}` },
+    { success: (r) => `${r.total} ${r.total > 1 ? 'animaux' : 'animal'} ajouté${r.total > 1 ? 's' : ''}` },
   );
 
   constructor() {

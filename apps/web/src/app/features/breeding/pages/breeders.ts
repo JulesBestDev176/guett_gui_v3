@@ -1,4 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+
+function gcd(a: number, b: number): number { return b === 0 ? a : gcd(b, a % b); }
+function ratioText(males: number, females: number): string {
+  if (males === 0 || females === 0) return '';
+  const g = gcd(males, females);
+  const m = males / g;
+  const f = females / g;
+  return (m === 1 ? '1 coq' : `${m} coqs`) + ' pour ' + (f === 1 ? '1 poule' : `${f} poules`);
+}
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Breed, BreederPool } from '@guettgui/contracts';
@@ -24,7 +33,7 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
               <span class="flex-1">
                 <b class="block">{{ breed(p.breedId)?.name ?? '' }}</b>
                 <span class="text-[14px]" [class.text-soon]="p.noMale" [class.text-text]="!p.noMale">
-                  {{ p.males }} coq{{ p.males !== 1 ? 's' : '' }} · {{ p.females }} poule{{ p.females !== 1 ? 's' : '' }}{{ p.noMale ? ' · sans coq' : p.femalesPerMale ? ' · ' + p.femalesPerMale + ' poules/coq' : '' }}
+                  {{ p.males }} coq{{ p.males !== 1 ? 's' : '' }} · {{ p.females }} poule{{ p.females !== 1 ? 's' : '' }}{{ p.noMale ? ' · sans coq' : ratio(p) ? ' · ' + ratio(p) : '' }}
                 </span>
               </span>
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
@@ -81,6 +90,8 @@ export class BreedersPage {
     (api, body: { date: string; type: 'PURCHASE' | 'BORN'; males: number; females: number }) => api.post(`/breeder-pools/${this.poolId}/add`, body),
     { success: () => 'Ajoute' },
   );
+
+  ratio(p: BreederPool): string { return ratioText(p.males, p.females); }
 
   breed(id: string): Breed | undefined {
     return this.breeds.data()?.find((b) => b.id === id);

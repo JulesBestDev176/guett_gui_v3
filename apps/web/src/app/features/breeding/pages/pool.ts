@@ -9,6 +9,19 @@ import { AuditMeta, Icon, PageHeader, Sheet, StateView, Stepper } from '../../..
 type ExitSex = 'MALE' | 'FEMALE' | 'MIXED';
 type ExitType = 'DEATH' | 'SALE' | 'CULLED';
 
+function gcd(a: number, b: number): number { return b === 0 ? a : gcd(b, a % b); }
+
+/** "1 coq pour 4 poules" — ratio simplifié, lisible sans décimale. */
+function ratioText(males: number, females: number): string {
+  if (males === 0 || females === 0) return '';
+  const g = gcd(males, females);
+  const m = males / g;
+  const f = females / g;
+  const coqs = m === 1 ? '1 coq' : `${m} coqs`;
+  const poules = f === 1 ? '1 poule' : `${f} poules`;
+  return `${coqs} pour ${poules}`;
+}
+
 @Component({
   selector: 'gg-pool',
   imports: [FormsModule, Icon, PageHeader, Sheet, StateView, Stepper, AuditMeta],
@@ -25,7 +38,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
           <dl class="dl mt-3">
             <dt>Coqs</dt><dd>{{ p.males }}</dd>
             <dt>Poules</dt><dd>{{ p.females }}</dd>
-            @if (p.femalesPerMale) { <dt>Ratio</dt><dd>{{ p.femalesPerMale }} poules/coq</dd> }
+            @if (ratio(p)) { <dt>Ratio</dt><dd>{{ ratio(p) }}</dd> }
           </dl>
           @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les oeufs ne seront pas fecondables.</p> }
           @if (session.canWrite()) {
@@ -124,6 +137,8 @@ export class PoolPage {
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/exits`, body),
     { success: () => 'Sortie enregistree' },
   );
+
+  ratio(p: BreederPool): string { return ratioText(p.males, p.females); }
 
   breedName(): string {
     const p = this.q.data();

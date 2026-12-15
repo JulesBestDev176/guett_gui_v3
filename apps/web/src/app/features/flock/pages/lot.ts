@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { BreedingGroup, Housing, RearingLot } from '@guettgui/contracts';
+import type { Housing, RearingLot } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
@@ -86,12 +86,12 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
           <button class="btn btn-primary mt-4" [disabled]="!males() && !females()" (click)="run('split', { males: males(), females: females() })">Séparer</button>
         }
         @case ('promote') {
-          <p class="hint mb-3">Ces sujets deviennent des reproducteurs nés ici et quittent le lot.</p>
-          <gg-segmented [options]="[{ value: 'FEMALE', label: 'Poules' }, { value: 'MALE', label: 'Coqs' }]" [(value)]="sex" label="Sexe" />
-          <div class="mt-4 flex justify-center"><gg-stepper size="lg" [(value)]="count" [min]="1" [max]="q.data()?.current ?? 1" label="Nombre" /></div>
-          <label class="label mt-4" for="g">Groupe (facultatif)</label>
-          <select id="g" class="field" [(ngModel)]="groupId"><option [ngValue]="null">Plus tard</option>@for (g of groups.data(); track g.id) { @if (g.breedId === q.data()?.breedId) { <option [ngValue]="g.id">{{ g.name }}</option> } }</select>
-          <button class="btn btn-primary mt-4" (click)="run('promote', { count: count(), sex: sex(), groupId: groupId ?? undefined })">Garder {{ count() }}</button>
+          <p class="hint mb-3">Ces sujets deviennent des reproducteurs dans le pool de leur race et quittent le lot.</p>
+          <div class="card-flush">
+            <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="males" [max]="q.data()?.current ?? 0" label="Coqs" /></div>
+            <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="females" [max]="q.data()?.current ?? 0" label="Poules" /></div>
+          </div>
+          <button class="btn btn-primary mt-4" [disabled]="!males() && !females()" (click)="run('promote', { males: males(), females: females() })">Garder {{ males() + females() }}</button>
         }
         @case ('weigh') {
           <div class="card-flush">
@@ -112,16 +112,12 @@ export class LotPage {
   readonly id = input.required<string>();
   protected readonly q = query<RearingLot>(() => ['rearing-lot', this.id()], () => `/rearing-lots/${this.id()}`);
   protected readonly housings = query<Housing[]>(() => ['housings'], () => '/housings');
-  protected readonly groups = query<BreedingGroup[]>(() => ['groups'], () => '/groups');
   protected readonly action = signal<Action>(null);
   protected readonly housingId = signal<string | null>(null);
   protected readonly realCount = signal(0);
   protected readonly males = signal(0);
   protected readonly females = signal(0);
-  protected readonly count = signal(1);
-  protected readonly sex = signal<'MALE' | 'FEMALE' | null>('FEMALE');
   protected readonly sample = signal(5);
-  protected groupId: string | null = null;
   protected grams = '';
   protected reason = '';
   protected readonly titles: Record<NonNullable<Action>, string> = { move: 'Déplacer le lot', adjust: 'Corriger l’effectif', split: 'Séparer par sexe', promote: 'Garder comme reproducteurs', weigh: 'Pesée' };

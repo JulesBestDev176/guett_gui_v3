@@ -54,9 +54,8 @@ export function seedDb(today: LocalDate): Db {
     ],
     invitations: [],
     breeds: [],
-    groups: [],
-    animals: [],
-    assignments: [],
+    breederPools: [],
+    breederPoolEvents: [],
     eggLots: [],
     collections: [],
     eggMovements: [],
@@ -100,32 +99,23 @@ export function seedDb(today: LocalDate): Db {
   const rbw = { id: newId(), ...audit(M, start), name: 'Rainbow', shortCode: 'RBW', params: { ...STARTER_BREED_PARAMS, maturityDays: 150 }, notes: null, active: true };
   db.breeds.push(gol, rbw);
 
-  // Groupes et reproducteurs.
-  const groups = [
-    { id: newId(), ...audit(M, start), code: 'A', name: 'Groupe A', breedId: gol.id, status: 'ACTIVE' as const, males: 1, females: 4, perDay: [4, 5, 5, 6, 5] },
-    { id: newId(), ...audit(M, start), code: 'B', name: 'Groupe B', breedId: rbw.id, status: 'ACTIVE' as const, males: 1, females: 4, perDay: [4, 4, 3, 5, 4] },
-    { id: newId(), ...audit(M, start), code: 'C', name: 'Groupe C', breedId: gol.id, status: 'ACTIVE' as const, males: 0, females: 3, perDay: [2, 3, 3, 2, 3] },
+  // Pools de reproducteurs (un par race).
+  const poolGol = { id: newId(), ...audit(M, start), breedId: gol.id, maleCount: 2, femaleCount: 7, status: 'ACTIVE' as const };
+  const poolRbw = { id: newId(), ...audit(M, start), breedId: rbw.id, maleCount: 1, femaleCount: 4, status: 'ACTIVE' as const };
+  db.breederPools.push(poolGol, poolRbw);
+  db.breederPoolEvents.push(
+    { id: newId(), ...audit(M, start), poolId: poolGol.id, date: start, type: 'PURCHASE' as const, sex: 'MALE' as const, quantity: 2, subGroup: null, reason: null },
+    { id: newId(), ...audit(M, start), poolId: poolGol.id, date: start, type: 'PURCHASE' as const, sex: 'FEMALE' as const, quantity: 7, subGroup: null, reason: null },
+    { id: newId(), ...audit(M, start), poolId: poolRbw.id, date: start, type: 'PURCHASE' as const, sex: 'MALE' as const, quantity: 1, subGroup: null, reason: null },
+    { id: newId(), ...audit(M, start), poolId: poolRbw.id, date: start, type: 'PURCHASE' as const, sex: 'FEMALE' as const, quantity: 4, subGroup: null, reason: null },
+  );
+
+  // Collectes de ponte : on simule les anciens groupes A/B/C via des tranches de perDay.
+  const colGroups = [
+    { poolId: poolGol.id, breedId: gol.id, males: 2, perDay: [4, 5, 5, 6, 5], alwaysActive: true, code: 'A' },
+    { poolId: poolRbw.id, breedId: rbw.id, males: 1, perDay: [4, 4, 3, 5, 4], alwaysActive: true, code: 'B' },
+    { poolId: poolGol.id, breedId: gol.id, males: 0, perDay: [2, 3, 3, 2, 3], alwaysActive: false, code: 'C' },
   ];
-  let tagM = 1;
-  let tagF = 1;
-  for (const g of groups) {
-    const { males, females, perDay: _p, ...row } = g;
-    db.groups.push(row);
-    for (let i = 0; i < males + females; i++) {
-      const sex = i < males ? 'MALE' : 'FEMALE';
-      const tag = sex === 'MALE' ? `M-${String(tagM++).padStart(3, '0')}` : `F-${String(tagF++).padStart(3, '0')}`;
-      const animal = {
-        id: newId(), ...audit(M, start), tag, sex: sex as 'MALE' | 'FEMALE', breedId: g.breedId, status: 'ACTIVE_BREEDER' as const,
-        origin: sex === 'MALE' ? ('PURCHASED' as const) : ('BORN_ON_FARM' as const), generation: sex === 'MALE' ? 0 : 1,
-        hatchedOn: addDays(start, -200), acquiredOn: sex === 'MALE' ? addDays(start, -10) : null,
-        supplierName: sex === 'MALE' ? 'Élevage Ba, Thiès' : null, lotId: null, notes: null,
-      };
-      db.animals.push(animal);
-      db.assignments.push({ id: newId(), ...audit(M, start), animalId: animal.id, groupId: g.id, from: start, to: null });
-    }
-  }
-  // Un jeune coq en croissance, pas encore affecté.
-  db.animals.push({ id: newId(), ...audit(A, addDays(today, -12)), tag: `M-${String(tagM++).padStart(3, '0')}`, sex: 'MALE', breedId: gol.id, status: 'GROWING', origin: 'PURCHASED', generation: 0, hatchedOn: addDays(today, -120), acquiredOn: addDays(today, -12), supplierName: 'Marché de Thiaroye', lotId: null, notes: null });
 
   // Ponte quotidienne sur 75 jours (groupe C sans coq depuis 10 jours → œufs non fécondés).
   const lotSeq: Record<string, number> = {};
@@ -133,9 +123,9 @@ export function seedDb(today: LocalDate): Db {
   const settings = db.farm.settings;
   for (let back = 75; back >= 0; back--) {
     const d = addDays(today, -back);
-    for (const [gi, g] of groups.entries()) {
-      if (back === 0 && g.code !== 'B') continue; // aujourd'hui : seul le groupe B est saisi
-      if (g.code === 'C' && back > 10) continue;
+    for (const [gi, g] of colGroups.entries()) {
+      if (back === 0 && g.code !== 'B') continue; // aujourd'hui : seul le pool Rainbow est saisi
+      if (!g.alwaysActive && back > 10) continue;
       const collected = g.perDay[(back + gi) % g.perDay.length] ?? 4;
       const damaged = (back + gi) % 9 === 0 ? 1 : 0;
       const key = `${g.breedId}`;
@@ -144,15 +134,15 @@ export function seedDb(today: LocalDate): Db {
         const year = Number(d.slice(0, 4));
         const breed = g.breedId === gol.id ? gol : rbw;
         lotSeq[key] = (lotSeq[key] ?? 0) + 1;
-        const lot = { id: newId(), ...audit(A, d, '07:40'), code: eggLotCode(breed.shortCode, year, lotSeq[key]!), breedId: g.breedId, groupId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
+        const lot = { id: newId(), ...audit(A, d, '07:40'), code: eggLotCode(breed.shortCode, year, lotSeq[key]!), breedId: g.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
         db.eggLots.push(lot);
         openLots[key] = { id: lot.id, ...period };
       }
       const by = back % 3 === 0 ? I : A;
       const hm = back === 0 ? '07:42' : '07:45';
-      const c: DbCollection = { id: newId(), ...audit(by, d, hm), date: d, groupId: g.id, breedId: g.breedId, collected, damaged, fertility: g.males > 0 ? 'FERTILE_EXPECTED' : 'NON_FERTILE', lotId: openLots[key]!.id, notes: null };
+      const c: DbCollection = { id: newId(), ...audit(by, d, hm), date: d, poolId: g.poolId, breedId: g.breedId, collected, damaged, fertility: g.males > 0 ? 'FERTILE_EXPECTED' : 'NON_FERTILE', lotId: openLots[key]!.id, notes: null };
       db.collections.push(c);
-      if (back <= 1) log(by, d, hm, 'EggCollection', c.id, `a saisi la ponte du groupe ${g.code} (${collected} œufs)`, '/oeufs');
+      if (back <= 1) log(by, d, hm, 'EggCollection', c.id, `a saisi la ponte du pool ${g.code} (${collected} oeufs)`, '/oeufs');
     }
   }
   db.seq['eggLot'] = Math.max(...Object.values(lotSeq));
@@ -298,21 +288,11 @@ export function seedDb(today: LocalDate): Db {
   const om = pm('ORANGE_MONEY', 'Orange Money', true);
   db.paymentMethods.push(cash, wave, om, pm('FREE_MONEY', 'Free Money', true), pm('BANK_TRANSFER', 'Virement', true), pm('OTHER', 'Autre', false));
   const br = (code: string, label: string, minDays: number, maxDays: number | null) => ({ id: newId(), code, label, minDays, maxDays });
-  const b1j = br('1J', '1 jour', 0, 3);
-  const b1s = br('1S', '1 semaine', 4, 13);
-  const b1m = br('1M', '1 mois', 14, 59);
-  const bad = br('AD', 'Adulte', 60, null);
+  const b1j = br('1D', '1 jour', 1, null);
+  const b1s = br('1W', '1 semaine', 7, null);
+  const b1m = br('1M', '1 mois', 30, null);
+  const bad = br('AD', 'Adulte', 365, null);
   db.brackets.push(b1j, b1s, b1m, bad);
-  const price = (breedId: string, product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG', ageBracketId: string | null, unit: number) =>
-    db.prices.push({ id: newId(), ...audit(M, start), breedId, product, ageBracketId, sex: 'MIXED', unitPriceMinor: unit, validFrom: start, validTo: null });
-  for (const [breed, p] of [[gol, [150, 500, 2000, 2500, 5000, 25000]], [rbw, [150, 400, 1500, 2000, 4000, 15000]]] as const) {
-    price(breed.id, 'TABLE_EGG', null, p[0]);
-    price(breed.id, 'HATCHING_EGG', null, p[1]);
-    price(breed.id, 'BIRD', b1j.id, p[2]);
-    price(breed.id, 'BIRD', b1s.id, p[3]);
-    price(breed.id, 'BIRD', b1m.id, p[4]);
-    price(breed.id, 'BIRD', bad.id, p[5]);
-  }
 
   const cust = (name: string, phone: string, zone: string, channelId: string, by: string, d: LocalDate) => {
     const c = { id: newId(), ...audit(by, d), name, phone, zone, channelId, notes: null, anonymized: false };

@@ -1,12 +1,12 @@
 import type {
-  ActorRef, Animal, Breed, BreedingGroup, Customer, EggCollection, EggLot, Expense, Farm, HealthEpisode,
+  ActorRef, Breed, BreederPool, Customer, EggCollection, EggLot, Expense, Farm, HealthEpisode,
   Housing, IncubationBatch, Incubator, Member, Meta, Order, PriceItemDto, RearingLot, StockItem, Vaccination,
 } from '@guettgui/contracts';
 import {
   addDays, aggregateRates, batchCalendar, bracketFor, diffDays, eggAge, eggFreshness, expectedChicks,
   incubationDay, rate, ratioCheck, turningSlots, needsTurning, type LocalDate,
 } from '@guettgui/domain';
-import type { Audit, Db, DbBatch, DbCollection, DbRearingLot } from './db';
+import type { Audit, Db, DbBatch, DbCollection, DbRearingLot, DbBreederPool } from './db';
 import { currencyInfo, STARTER_FARM_EXTRA } from './reference';
 
 export { currencyInfo };
@@ -40,49 +40,16 @@ export class Views {
   }
 
   // ---------- Reproducteurs ----------
-  groupMembers(groupId: string, on: LocalDate = this.today()) {
-    return this.db.assignments
-      .filter((a) => a.groupId === groupId && a.from <= on && (a.to === null || a.to >= on))
-      .map((a) => ({ a, animal: this.db.animals.find((x) => x.id === a.animalId)! }))
-      .filter((x) => x.animal && ['ACTIVE_BREEDER', 'RESTING', 'SICK', 'ISOLATED'].includes(x.animal.status));
-  }
-
-  activeMales(groupId: string, on: LocalDate): number {
-    return this.groupMembers(groupId, on).filter((x) => x.animal.sex === 'MALE' && x.animal.status === 'ACTIVE_BREEDER').length;
-  }
-
-  group(g: Db['groups'][number]): BreedingGroup {
-    const members = this.groupMembers(g.id);
-    const males = members.filter((m) => m.animal.sex === 'MALE').length;
-    const females = members.length - males;
-    const r = ratioCheck(males, females, this.db.farm.settings.femalesPerMaleTarget);
+  breederPool(p: DbBreederPool): BreederPool {
+    const r = ratioCheck(p.maleCount, p.femaleCount, this.db.farm.settings.femalesPerMaleTarget);
+    const events = this.db.breederPoolEvents.filter((e) => e.poolId === p.id);
     return {
-      id: g.id, code: g.code, name: g.name, breedId: g.breedId, status: g.status, males, females,
-      femalesPerMale: r.femalesPerMale, noMale: r.noMale,
-      members: members.map((m) => ({ animalId: m.animal.id, tag: m.animal.tag, sex: m.animal.sex, since: m.a.from })),
-      meta: this.meta(g),
+      id: p.id, breedId: p.breedId, males: p.maleCount, females: p.femaleCount,
+      total: p.maleCount + p.femaleCount, femalesPerMale: r.femalesPerMale, noMale: r.noMale,
+      status: p.status,
+      events: events.map((e) => ({ id: e.id, date: e.date, type: e.type, sex: e.sex, quantity: e.quantity, subGroup: e.subGroup, reason: e.reason, by: this.actor(e.createdBy), at: e.createdAt })),
+      meta: this.meta(p),
     };
-  }
-
-  animal(a: Db['animals'][number]): Animal {
-    const on = this.today();
-    const asg = this.db.assignments.find((x) => x.animalId === a.id && x.from <= on && (x.to === null || x.to >= on));
-    let probableSires: string[] = [];
-    if (a.origin === 'BORN_ON_FARM' && a.lotId) {
-      const lot = this.db.rearingLots.find((l) => l.id === a.lotId);
-      if (lot) probableSires = this.probableSiresOfLot(lot);
-    }
-    return { id: a.id, tag: a.tag, sex: a.sex, breedId: a.breedId, status: a.status, origin: a.origin, generation: a.generation, hatchedOn: a.hatchedOn, acquiredOn: a.acquiredOn, groupId: asg?.groupId ?? null, supplierName: a.supplierName, probableSires, notes: a.notes, meta: this.meta(a) };
-  }
-
-  probableSiresOfLot(lot: DbRearingLot): string[] {
-    const batchIds = this.db.lotEvents.filter((e) => e.lotId === lot.id && e.type === 'TRANSFER_IN' && e.batchId).map((e) => e.batchId!);
-    const collIds = this.db.batchSources.filter((s) => batchIds.includes(s.batchId)).map((s) => s.collectionId);
-    const sires = new Set<string>();
-    for (const c of this.db.collections.filter((x) => collIds.includes(x.id))) {
-      this.groupMembers(c.groupId, c.date).filter((m) => m.animal.sex === 'MALE').forEach((m) => sires.add(m.animal.tag));
-    }
-    return [...sires];
   }
 
   // ---------- Œufs ----------
@@ -95,11 +62,11 @@ export class Views {
   }
 
   collection(c: DbCollection): EggCollection {
-    const g = this.db.groups.find((x) => x.id === c.groupId);
+    const breed = this.db.breeds.find((b) => b.id === c.breedId);
     const lot = this.db.eggLots.find((x) => x.id === c.lotId);
     const age = eggAge(c.date, this.today());
     return {
-      id: c.id, date: c.date, groupId: c.groupId, groupCode: g?.code ?? '?', breedId: c.breedId, collected: c.collected, damaged: c.damaged,
+      id: c.id, date: c.date, poolId: c.poolId, poolCode: breed?.name ?? '?', breedId: c.breedId, collected: c.collected, damaged: c.damaged,
       usable: this.usable(c), available: this.available(c), fertility: c.fertility, lotId: c.lotId, lotCode: lot?.code ?? '—',
       ageDays: age, freshness: eggFreshness(age, this.db.farm.settings), meta: this.meta(c),
     };
@@ -271,7 +238,7 @@ export class Views {
 
   housing(h: Db['housings'][number]): Housing {
     const occupied = this.db.rearingLots.filter((l) => l.housingId === h.id && l.status === 'ACTIVE').reduce((a, l) => a + this.lotCounts(l).current, 0);
-    return { id: h.id, name: h.name, kind: h.kind, capacity: h.capacity, occupied, free: Math.max(0, h.capacity - occupied), meta: this.meta(h) };
+    return { id: h.id, name: h.name, kind: h.kind, capacity: h.capacity, occupied, free: Math.max(0, h.capacity - occupied), inMaintenance: h.inMaintenance ?? false, meta: this.meta(h) };
   }
 
   // ---------- Ventes ----------
@@ -335,12 +302,13 @@ export class Views {
 
   episode(e: Db['episodes'][number]): HealthEpisode {
     const lot = e.targetKind === 'LOT' ? this.db.rearingLots.find((l) => l.id === e.targetRef) : null;
-    const animal = e.targetKind === 'ANIMAL' ? this.db.animals.find((a) => a.id === e.targetRef) : null;
-    const group = e.targetKind === 'GROUP' ? this.db.groups.find((g) => g.id === e.targetRef) : null;
+    const pool = e.targetKind === 'BREEDER_POOL' ? this.db.breederPools.find((p) => p.id === e.targetRef) : null;
+    const poolBreed = pool ? this.db.breeds.find((b) => b.id === pool.breedId) : null;
     const deaths = lot ? this.db.lotEvents.filter((x) => x.lotId === lot.id && x.type === 'DEATH' && x.date >= e.startedOn && (!e.endedOn || x.date <= e.endedOn)).reduce((a, x) => a + x.quantity, 0) : 0;
+    const poolLabel = pool ? `Reproducteurs ${poolBreed?.name ?? ''} (${pool.maleCount}♂ ${pool.femaleCount}♀)`.trim() : '—';
     const severe = ['Mortalité brutale', 'Difficulté à respirer', 'Torticolis', 'Paralysie'].some((s) => e.symptoms.includes(s));
     return {
-      id: e.id, target: { kind: e.targetKind, ref: e.targetRef, label: lot?.code ?? animal?.tag ?? group?.name ?? '—' }, startedOn: e.startedOn, endedOn: e.endedOn,
+      id: e.id, target: { kind: e.targetKind, ref: e.targetRef, label: lot?.code ?? poolLabel }, startedOn: e.startedOn, endedOn: e.endedOn,
       status: e.endedOn ? 'CLOSED' : 'ONGOING', symptoms: e.symptoms, suspicion: e.suspicion, diagnosis: e.diagnosis, deaths, severe,
       treatments: this.db.treatments.filter((t) => t.episodeId === e.id).map((t) => ({ id: t.id, date: t.date, productName: t.productName, dose: t.dose, adviceSource: t.adviceSource, durationDays: t.durationDays, withdrawalDays: t.withdrawalDays, by: this.actor(t.createdBy) })),
       meta: this.meta(e),

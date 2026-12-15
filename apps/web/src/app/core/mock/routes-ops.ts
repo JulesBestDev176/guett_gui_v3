@@ -1,14 +1,14 @@
 import {
-  adjustLotInput, animalEventInput, animalInput, assignInput, breedInput, candlingInput, closeBatchInput, deathInput,
-  eggCollectionInput, eggExitInput, groupInput, hatchInput, housingInput, incubatorInput, loadBatchInput, moveLotInput,
+  addBreedersInput, adjustLotInput, breedInput, breederExitInput, candlingInput, closeBatchInput, deathInput,
+  eggCollectionInput, eggExitInput, hatchInput, housingInput, incubatorInput, loadBatchInput, moveLotInput,
   promoteInput, removalInput, splitLotInput, transferInput, turningInput, weighingInput,
   type EggStockSummary, type LayingDay, type LoadProposal,
 } from '@guettgui/contracts';
 import {
   addDays, batchCalendar, checkCandling, checkLoad, diffDays, eggAge, eggFreshness, eggLotCode, fertilityOf,
-  inbreedingRisk, isValidForIncubation, lotPeriodFor, placesFreedByCandling, proposeFifo, type LocalDate,
+  isValidForIncubation, lotPeriodFor, placesFreedByCandling, proposeFifo, type LocalDate,
 } from '@guettgui/domain';
-import { newId, type DbBatch, type DbCollection, type DbRearingLot } from './db';
+import { newId, type DbBatch, type DbBreederPool, type DbCollection, type DbRearingLot } from './db';
 import { ApiProblem, notFound, versionCheck, type Ctx, type MockServer } from './server';
 
 const by = <T extends { id: string }>(list: T[], id: string | undefined, what: string): T => list.find((x) => x.id === id) ?? notFound(what);
@@ -49,82 +49,42 @@ export function registerOps(s: MockServer): void {
   }, 'admin');
 
   // ---------------- Reproducteurs ----------------
-  r.get('/groups', (ctx) => ctx.db.groups.filter((g) => g.status !== 'CLOSED').map((g) => ctx.v.group(g)));
-  r.get('/groups/:id', (ctx) => ctx.v.group(by(ctx.db.groups, ctx.params['id'], 'Groupe')));
-  r.post('/groups', (ctx) => {
-    const i = ctx.parse(groupInput);
-    let code = i.code;
-    if (!code) {
-      const highest = ctx.db.groups.reduce((max, group) => {
-        const match = /^G(\d+)$/u.exec(group.code);
-        return match?.[1] ? Math.max(max, Number(match[1])) : max;
-      }, 0);
-      const sequence = Math.max(ctx.seq('breeding-group-code'), highest + 1);
-      code = `G${sequence}`;
-    }
-    if (ctx.db.groups.some((group) => group.code === code)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce code est déjà utilisé');
-    const g = { id: newId(), ...ctx.stamp(), code, name: i.name, breedId: i.breedId, status: 'ACTIVE' as const };
-    ctx.db.groups.push(g);
-    ctx.log('BreedingGroup', g.id, `a créé ${g.name}`, `/groupes/${g.id}`);
-    return ctx.v.group(g);
-  });
-  r.post('/groups/:id/assign', (ctx) => {
-    const g = by(ctx.db.groups, ctx.params['id'], 'Groupe');
-    const i = ctx.parse(assignInput);
-    const a = by(ctx.db.animals, i.animalId, 'Animal');
-    if (a.breedId !== g.breedId) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Cet animal n’est pas de la race du groupe');
-    if (a.sex === 'MALE' && !i.confirmInbreeding) {
-      const females = ctx.v.groupMembers(g.id).filter((m) => m.animal.sex === 'FEMALE').map((m) => ctx.v.animal(m.animal));
-      const risky = inbreedingRisk(a.tag, new Map(females.map((f) => [f.tag, f.probableSires])));
-      if (risky.length > 0) throw new ApiProblem(409, 'INBREEDING_RISK', 'Risque de consanguinité avec une poule du groupe');
-    }
-    for (const x of ctx.db.assignments.filter((y) => y.animalId === a.id && y.to === null)) x.to = addDays(i.from, -1);
-    ctx.db.assignments.push({ id: newId(), ...ctx.stamp(), animalId: a.id, groupId: g.id, from: i.from, to: null });
-    if (a.status === 'GROWING') a.status = 'ACTIVE_BREEDER';
-    ctx.touch(a);
-    ctx.log('BreedingGroup', g.id, `a mis ${a.tag} dans ${g.name}`, `/groupes/${g.id}`, 'ACTION');
-    return ctx.v.group(g);
-  });
-  r.post('/groups/:id/remove/:animalId', (ctx) => {
-    const g = by(ctx.db.groups, ctx.params['id'], 'Groupe');
-    const asg = ctx.db.assignments.find((x) => x.groupId === g.id && x.animalId === ctx.params['animalId'] && x.to === null) ?? notFound('Affectation');
-    asg.to = ctx.today;
-    ctx.log('BreedingGroup', g.id, `a retiré un animal de ${g.name}`, `/groupes/${g.id}`, 'ACTION');
-    return ctx.v.group(g);
-  });
+  const poolOf = (ctx: Ctx): DbBreederPool =>
+    ctx.db.breederPools.find((p) => p.id === ctx.params['id']) ?? notFound('Pool');
 
-  r.get('/animals', (ctx) => {
-    const status = ctx.req.query.get('status');
-    return ctx.db.animals.filter((a) => (status === 'out' ? ['SOLD', 'DEAD', 'CULLED'].includes(a.status) : !['SOLD', 'DEAD', 'CULLED'].includes(a.status))).map((a) => ctx.v.animal(a));
+  r.get('/breeder-pools', (ctx) => ctx.db.breederPools.map((p) => ctx.v.breederPool(p)));
+  r.get('/breeder-pools/:id', (ctx) => ctx.v.breederPool(poolOf(ctx)));
+  r.post('/breeder-pools/:id/add', (ctx) => {
+    const p = poolOf(ctx);
+    const i = ctx.parse(addBreedersInput);
+    p.maleCount += i.males;
+    p.femaleCount += i.females;
+    ctx.touch(p);
+    if (i.males > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
+    if (i.females > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
+    ctx.log('BreederPool', p.id, `a ajoute ${i.males} males et ${i.females} femelles au pool`, `/reproducteurs/${p.id}`, 'ACTION');
+    return ctx.v.breederPool(p);
   });
-  r.get('/animals/:id', (ctx) => ctx.v.animal(by(ctx.db.animals, ctx.params['id'], 'Animal')));
-  r.post('/animals', (ctx) => {
-    const i = ctx.parse(animalInput);
-    const prefix = i.sex === 'MALE' ? 'M' : 'F';
-    const tag = i.tag || `${prefix}-${String(ctx.seq(`animal:${prefix}`) + ctx.db.animals.filter((a) => a.sex === i.sex).length).padStart(3, '0')}`;
-    if (ctx.db.animals.some((a) => a.tag === tag)) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce numéro existe déjà');
-    const a = { id: newId(), ...ctx.stamp(), tag, sex: i.sex, breedId: i.breedId, status: 'GROWING' as const, origin: i.origin, generation: i.origin === 'BORN_ON_FARM' ? 1 : 0, hatchedOn: i.hatchedOn ?? null, acquiredOn: i.acquiredOn ?? null, supplierName: i.supplierName ?? null, lotId: null, notes: i.notes ?? null };
-    ctx.db.animals.push(a);
-    if (i.groupId) {
-      ctx.db.assignments.push({ id: newId(), ...ctx.stamp(), animalId: a.id, groupId: i.groupId, from: i.acquiredOn ?? ctx.today, to: null });
-      a.status = 'ACTIVE_BREEDER' as never;
+  r.post('/breeder-pools/:id/exits', (ctx) => {
+    const p = poolOf(ctx);
+    const i = ctx.parse(breederExitInput);
+    if (i.sex === 'MALE') {
+      if (i.quantity > p.maleCount) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Seulement ${p.maleCount} males disponibles`);
+      p.maleCount -= i.quantity;
+    } else if (i.sex === 'FEMALE') {
+      if (i.quantity > p.femaleCount) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Seulement ${p.femaleCount} femelles disponibles`);
+      p.femaleCount -= i.quantity;
+    } else {
+      const males = Math.round(i.quantity / 2);
+      const females = i.quantity - males;
+      if (males > p.maleCount || females > p.femaleCount) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Effectif insuffisant pour cette sortie mixte");
+      p.maleCount -= males;
+      p.femaleCount -= females;
     }
-    if (i.priceMinor && i.origin === 'PURCHASED') {
-      ctx.db.expenses.push({ id: newId(), ...ctx.stamp(), date: i.acquiredOn ?? ctx.today, category: 'BREEDERS', amountMinor: i.priceMinor, description: `Achat ${tag}`, supplierName: i.supplierName ?? null, paidBy: ctx.userId, status: 'CONFIRMED', recurringId: null, allocationKind: 'BREED', allocationRef: i.breedId, stockItemId: null });
-    }
-    ctx.log('Animal', a.id, `a ajouté ${tag}`, `/animaux/${a.id}`);
-    return ctx.v.animal(a);
-  });
-  r.post('/animals/:id/events', (ctx) => {
-    const a = by(ctx.db.animals, ctx.params['id'], 'Animal');
-    const i = ctx.parse(animalEventInput);
-    const status = i.type === 'DEATH' ? 'DEAD' : i.type;
-    const before = a.status;
-    a.status = status as typeof a.status;
-    if (['DEAD', 'SOLD', 'CULLED'].includes(status)) for (const x of ctx.db.assignments.filter((y) => y.animalId === a.id && y.to === null)) x.to = i.date;
-    ctx.touch(a);
-    ctx.log('Animal', a.id, `a changé l’état de ${a.tag}`, `/animaux/${a.id}`, 'UPDATE', i.reason ?? null, [{ field: 'status', before, after: status }]);
-    return ctx.v.animal(a);
+    ctx.touch(p);
+    ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, type: i.type, sex: i.sex, quantity: i.quantity, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
+    ctx.log('BreederPool', p.id, `a enregistre une sortie de ${i.quantity} sujets`, `/reproducteurs/${p.id}`, 'ACTION');
+    return ctx.v.breederPool(p);
   });
 
   // ---------------- Œufs ----------------
@@ -139,34 +99,35 @@ export function registerOps(s: MockServer): void {
   r.post('/egg-collections', (ctx) => {
     const i = ctx.parse(eggCollectionInput);
     if (i.date > ctx.today) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La date ne peut pas être dans le futur');
-    if (i.damaged > i.collected) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Plus d’abîmés que d’œufs ramassés');
-    const g = by(ctx.db.groups, i.groupId, 'Groupe');
-    const existing = ctx.db.collections.find((c) => c.groupId === g.id && c.date === i.date);
+    if (i.damaged > i.collected) throw new ApiProblem(422, 'VALIDATION_FAILED', "Plus d'abîmés que d'œufs ramassés");
+    const pool = ctx.db.breederPools.find((p) => p.id === i.poolId);
+    if (!pool) throw new ApiProblem(404, 'NOT_FOUND', 'Pool non trouve');
+    const existing = ctx.db.collections.find((c) => c.poolId === pool.id && c.date === i.date);
     if (existing) {
-      // R-P-1 : une seule saisie par groupe et par jour ; on la corrige.
+      // R-P-1 : une seule saisie par pool et par jour ; on la corrige.
       const used = existing.collected - existing.damaged - ctx.v.available(existing);
       if (i.collected - i.damaged < used) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `${used} œufs de cette collecte sont déjà utilisés`);
       const changes = [{ field: 'collected', before: existing.collected, after: i.collected }, { field: 'damaged', before: existing.damaged, after: i.damaged }];
       existing.collected = i.collected;
       existing.damaged = i.damaged;
       ctx.touch(existing);
-      ctx.log('EggCollection', existing.id, `a corrigé la ponte du groupe ${g.code}`, '/oeufs', 'UPDATE', null, changes);
+      ctx.log('EggCollection', existing.id, `a corrigé la ponte du pool`, '/oeufs', 'UPDATE', null, changes);
       return ctx.v.collection(existing);
     }
     const settings = ctx.db.farm.settings;
-    const breed = by(ctx.db.breeds, g.breedId, 'Race');
-    const open = ctx.db.eggLots.filter((l) => l.breedId === g.breedId).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
+    const breed = by(ctx.db.breeds, pool.breedId, 'Race');
+    const open = ctx.db.eggLots.filter((l) => l.breedId === pool.breedId).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
     const { period, isNew } = lotPeriodFor(i.date, settings.eggLotDays, open ? { startDate: open.startDate, endDate: open.endDate, lotDays: open.lotDays } : null);
     let lotId = open?.id;
     if (isNew || !open || i.date < open.startDate) {
-      const seq = ctx.seq(`eggLot:${g.breedId}`);
-      const lot = { id: newId(), ...ctx.stamp(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), seq), breedId: g.breedId, groupId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
+      const seq = ctx.seq(`eggLot:${pool.breedId}`);
+      const lot = { id: newId(), ...ctx.stamp(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), seq), breedId: pool.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
       ctx.db.eggLots.push(lot);
       lotId = lot.id;
     }
-    const c: DbCollection = { id: newId(), ...ctx.stamp(), date: i.date, groupId: g.id, breedId: g.breedId, collected: i.collected, damaged: i.damaged, fertility: fertilityOf(ctx.v.activeMales(g.id, i.date)), lotId: lotId!, notes: i.notes ?? null };
+    const c: DbCollection = { id: newId(), ...ctx.stamp(), date: i.date, poolId: pool.id, breedId: pool.breedId, collected: i.collected, damaged: i.damaged, fertility: fertilityOf(pool.maleCount), lotId: lotId!, notes: i.notes ?? null };
     ctx.db.collections.push(c);
-    ctx.log('EggCollection', c.id, `a saisi la ponte du groupe ${g.code} (${i.collected} œufs)`, '/oeufs');
+    ctx.log('EggCollection', c.id, `a saisi la ponte du pool (${i.collected} œufs)`, '/oeufs');
     return ctx.v.collection(c);
   });
   r.get('/eggs/stock', (ctx): EggStockSummary => {
@@ -192,14 +153,14 @@ export function registerOps(s: MockServer): void {
   });
   r.get('/egg-lots', (ctx) => ctx.db.eggLots.slice().sort((a, b) => (a.startDate < b.startDate ? 1 : -1)).map((l) => ctx.v.eggLot(l)));
   r.get('/egg-lots/:id', (ctx) => {
-    const l = by(ctx.db.eggLots, ctx.params['id'], 'Lot d’œufs');
+    const l = by(ctx.db.eggLots, ctx.params['id'], "Lot d'oeufs");
     return { ...ctx.v.eggLot(l), collections: ctx.db.collections.filter((c) => c.lotId === l.id).map((c) => ctx.v.collection(c)), movements: ctx.db.eggMovements.filter((m) => ctx.db.collections.some((c) => c.id === m.collectionId && c.lotId === l.id)).map((m) => ({ id: m.id, date: m.date, type: m.type, quantity: m.quantity, by: ctx.v.actor(m.createdBy) })) };
   });
   r.post('/egg-exits', (ctx) => {
     const i = ctx.parse(eggExitInput);
     for (const it of i.items) {
       const c = by(ctx.db.collections, it.collectionId, 'Collecte');
-      if (ctx.v.available(c) < it.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Plus assez d’œufs dans cette collecte');
+      if (ctx.v.available(c) < it.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Plus assez d'œufs dans cette collecte");
       ctx.db.eggMovements.push({ id: newId(), ...ctx.stamp(), collectionId: c.id, date: i.date, type: i.type, quantity: it.quantity, refId: null, reason: i.reason ?? null });
     }
     const n = i.items.reduce((a, x) => a + x.quantity, 0);
@@ -278,10 +239,10 @@ export function registerOps(s: MockServer): void {
     ctx.db.batches.push(b);
     for (const src of i.sources) {
       const c = by(ctx.db.collections, src.collectionId, 'Collecte');
-      if (c.breedId !== breed.id) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Œufs d’une autre race');
+      if (c.breedId !== breed.id) throw new ApiProblem(422, 'VALIDATION_FAILED', "Oeufs d'une autre race");
       if (!isValidForIncubation(c.date, i.date, c.fertility, ctx.db.farm.settings)) throw new ApiProblem(409, 'EGG_EXPIRED', `Les œufs du ${c.date} ne peuvent plus être couvés`);
       // Écriture conditionnelle : on refuse si le stock a bougé entre-temps.
-      if (ctx.v.available(c) < src.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Quelqu’un a déjà utilisé ces œufs');
+      if (ctx.v.available(c) < src.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Quelqu'un a déjà utilisé ces oeufs");
       ctx.db.eggMovements.push({ id: newId(), ...ctx.stamp(), collectionId: c.id, date: i.date, type: 'INCUBATION', quantity: src.quantity, refId: b.id, reason: null });
       ctx.db.batchSources.push({ id: newId(), batchId: b.id, collectionId: c.id, quantity: src.quantity, ageDays: diffDays(i.date, c.date) });
     }
@@ -305,7 +266,7 @@ export function registerOps(s: MockServer): void {
     const i = ctx.parse(candlingInput);
     const present = ctx.v.batchCounts(b).present;
     const err = checkCandling(i, present);
-    if (err) throw new ApiProblem(422, 'VALIDATION_FAILED', err === 'SUM_MISMATCH' ? 'Le total ne correspond pas' : `Il n’y a que ${present} œufs`);
+    if (err) throw new ApiProblem(422, 'VALIDATION_FAILED', err === 'SUM_MISMATCH' ? 'Le total ne correspond pas' : `Il n'y a que ${present} œufs`);
     const c = { id: newId(), ...ctx.stamp(), batchId: b.id, ...i };
     ctx.db.candlings.push(c);
     const day = diffDays(i.date, b.loadedOn);
@@ -317,7 +278,7 @@ export function registerOps(s: MockServer): void {
   r.post('/batches/:id/removals', (ctx) => {
     const b = openBatch(ctx);
     const i = ctx.parse(removalInput);
-    if (ctx.v.batchCounts(b).present < i.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Pas autant d’œufs dans ce chargement');
+    if (ctx.v.batchCounts(b).present < i.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Pas autant d'oeufs dans ce chargement");
     ctx.db.removals.push({ id: newId(), ...ctx.stamp(), batchId: b.id, date: i.date, day: diffDays(i.date, b.loadedOn), quantity: i.quantity, reason: i.reason, note: null, atClose: false });
     ctx.log('IncubationRemoval', b.id, `a retiré ${i.quantity} œufs du n° ${b.number}`, `/chargements/${b.id}`, 'ACTION');
     return ctx.v.batch(b);
@@ -327,7 +288,7 @@ export function registerOps(s: MockServer): void {
     const i = ctx.parse(hatchInput);
     const total = i.alive + i.weak + i.deadAtHatch;
     if (total === 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Indiquez au moins un poussin');
-    if (ctx.v.batchCounts(b).present < total) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Plus d’éclosions que d’œufs présents');
+    if (ctx.v.batchCounts(b).present < total) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Plus d'eclosions que d'oeufs présents");
     ctx.db.hatches.push({ id: newId(), ...ctx.stamp(), batchId: b.id, ...i });
     b.status = 'HATCHING';
     ctx.touch(b);
@@ -340,7 +301,7 @@ export function registerOps(s: MockServer): void {
     const k = ctx.v.batchCounts(b);
     const assigned = i.breakdown.reduce((a, x) => a + x.quantity, 0);
     if (assigned !== k.present) throw new ApiProblem(422, 'VALIDATION_FAILED', `Répartissez les ${k.present} œufs restants`);
-    if (k.ready > 0) throw new ApiProblem(409, 'VALIDATION_FAILED', `Sortez d’abord les ${k.ready} poussins`);
+    if (k.ready > 0) throw new ApiProblem(409, 'VALIDATION_FAILED', `Sortez d'abord les ${k.ready} poussins`);
     if (i.date < batchCalendar(b.loadedOn, b.params).closeOn && !i.earlyReason) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Indiquez pourquoi vous clôturez plus tôt');
     for (const x of i.breakdown) ctx.db.removals.push({ id: newId(), ...ctx.stamp(), batchId: b.id, date: i.date, day: diffDays(i.date, b.loadedOn), quantity: x.quantity, reason: x.reason, note: null, atClose: true });
     b.status = 'CLOSED';
@@ -363,7 +324,7 @@ export function registerOps(s: MockServer): void {
     let lot: DbRearingLot;
     if (i.target.kind === 'NEW') {
       const housing = by(ctx.db.housings, i.target.housingId, 'Bâtiment');
-      if (ctx.v.housing(housing).free < qty) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${housing.name} n’a que ${ctx.v.housing(housing).free} places`);
+      if (ctx.v.housing(housing).free < qty) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${housing.name} n'a que ${ctx.v.housing(housing).free} places`);
       const breed = by(ctx.db.breeds, breedId, 'Race');
       // R-L-3 : date d'éclosion la plus ancienne de toutes les origines.
       const ids = new Set(i.sources.map((s) => s.batchId));
@@ -372,11 +333,11 @@ export function registerOps(s: MockServer): void {
       ctx.db.rearingLots.push(lot);
     } else {
       lot = by(ctx.db.rearingLots, i.target.lotId, 'Lot');
-      if (lot.breedId !== breedId) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Ce lot est d’une autre race');
+      if (lot.breedId !== breedId) throw new ApiProblem(422, 'VALIDATION_FAILED', "Ce lot est d'une autre race");
       if (lot.status !== 'ACTIVE') throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce lot est terminé');
       // R-L-2 : un lot ne reçoit que des sorties du même jour ; sinon, nouveau lot.
-      if (!ctx.db.lotEvents.some((e) => e.lotId === lot.id && e.type === 'TRANSFER_IN' && e.date === i.date)) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Ce lot n’a pas été formé ce jour-là : créez un nouveau lot');
-      if (lot.housingId) { const h = by(ctx.db.housings, lot.housingId, 'Bâtiment'); if (ctx.v.housing(h).free < qty) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${h.name} n’a que ${ctx.v.housing(h).free} places`); }
+      if (!ctx.db.lotEvents.some((e) => e.lotId === lot.id && e.type === 'TRANSFER_IN' && e.date === i.date)) throw new ApiProblem(422, 'VALIDATION_FAILED', "Ce lot n'a pas été formé ce jour-là : créez un nouveau lot");
+      if (lot.housingId) { const h = by(ctx.db.housings, lot.housingId, 'Bâtiment'); if (ctx.v.housing(h).free < qty) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${h.name} n'a que ${ctx.v.housing(h).free} places`); }
       const earliest = ctx.db.hatches.filter((h) => i.sources.some((s) => s.batchId === h.batchId)).map((h) => h.date).sort()[0];
       if (earliest && earliest < lot.hatchedOn) lot.hatchedOn = earliest;
     }
@@ -419,10 +380,23 @@ export function registerOps(s: MockServer): void {
   };
   const decrement = (ctx: Ctx, l: DbRearingLot, q: number, date: LocalDate, type: 'DEATH' | 'CULL' | 'SALE' | 'SPLIT_OUT' | 'PROMOTION', detail: string | null) => {
     const k = ctx.v.lotCounts(l);
-    if (k.current < q) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Il n’y a que ${k.current} sujets dans ce lot`);
+    if (k.current < q) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Il n'y a que ${k.current} sujets dans ce lot`);
     ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: l.id, date, type, quantity: q, detail, batchId: null });
     if (k.current - q === 0) l.status = 'CLOSED';
   };
+  r.post('/rearing-lots/:id/close', (ctx) => {
+    const l = lotOf(ctx);
+    const i = ctx.req.body as { date: string; reason?: string; remainderFate: 'SOLD' | 'DEAD' | 'CULLED' };
+    const k = ctx.v.lotCounts(l);
+    if (k.current > 0) {
+      const type = i.remainderFate === 'SOLD' ? 'SALE' : i.remainderFate === 'DEAD' ? 'DEATH' : 'CULL';
+      decrement(ctx, l, k.current, i.date as LocalDate, type, i.reason ?? null);
+    } else {
+      l.status = 'CLOSED';
+    }
+    ctx.log('RearingLot', l.id, `a clôturé ${l.code}`, `/lots/${l.id}`, 'ACTION', i.reason ?? null);
+    return ctx.v.rearingLot(l);
+  });
   r.post('/rearing-lots/:id/deaths', (ctx) => {
     const l = lotOf(ctx);
     const i = ctx.parse(deathInput);
@@ -435,7 +409,7 @@ export function registerOps(s: MockServer): void {
     const i = ctx.parse(moveLotInput);
     const h = by(ctx.db.housings, i.housingId, 'Bâtiment');
     const n = ctx.v.lotCounts(l).current;
-    if (ctx.v.housing(h).free < n) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${h.name} n’a que ${ctx.v.housing(h).free} places`);
+    if (ctx.v.housing(h).free < n) throw new ApiProblem(409, 'CAPACITY_EXCEEDED', `${h.name} n'a que ${ctx.v.housing(h).free} places`);
     l.housingId = h.id;
     ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: l.id, date: i.date, type: 'MOVE', quantity: 0, detail: h.name, batchId: null });
     ctx.log('RearingLot', l.id, `a déplacé ${l.code} vers ${h.name}`, `/lots/${l.id}`, 'ACTION');
@@ -444,16 +418,16 @@ export function registerOps(s: MockServer): void {
   r.post('/rearing-lots/:id/adjust', (ctx) => {
     const l = lotOf(ctx);
     const i = ctx.parse(adjustLotInput);
-    if (ctx.v.lotCounts(l).current + i.delta < 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'L’effectif ne peut pas être négatif');
+    if (ctx.v.lotCounts(l).current + i.delta < 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "L'effectif ne peut pas être négatif");
     ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: l.id, date: i.date, type: 'ADJUSTMENT', quantity: i.delta, detail: i.reason, batchId: null });
-    ctx.log('RearingLot', l.id, `a corrigé l’effectif de ${l.code} (${i.delta > 0 ? '+' : ''}${i.delta})`, `/lots/${l.id}`, 'UPDATE', i.reason);
+    ctx.log('RearingLot', l.id, `a corrigé l'effectif de ${l.code} (${i.delta > 0 ? '+' : ''}${i.delta})`, `/lots/${l.id}`, 'UPDATE', i.reason);
     return ctx.v.rearingLot(l);
   });
   r.post('/rearing-lots/:id/split', (ctx) => {
     const l = lotOf(ctx);
     const i = ctx.parse(splitLotInput);
     const n = ctx.v.lotCounts(l).current;
-    if (i.males + i.females > n) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Le lot n’a que ${n} sujets`);
+    if (i.males + i.females > n) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Le lot n'a que ${n} sujets`);
     const children: DbRearingLot[] = [];
     for (const [sex, q] of [['MALE', i.males], ['FEMALE', i.females]] as const) {
       if (!q) continue;
@@ -469,15 +443,22 @@ export function registerOps(s: MockServer): void {
   r.post('/rearing-lots/:id/promote', (ctx) => {
     const l = lotOf(ctx);
     const i = ctx.parse(promoteInput);
-    decrement(ctx, l, i.count, i.date, 'PROMOTION', i.sex);
-    for (let k = 0; k < i.count; k++) {
-      const prefix = i.sex === 'MALE' ? 'M' : 'F';
-      const tag = `${prefix}-${String(ctx.db.animals.filter((a) => a.sex === i.sex).length + 1).padStart(3, '0')}`;
-      const a = { id: newId(), ...ctx.stamp(), tag, sex: i.sex, breedId: l.breedId, status: (i.groupId ? 'ACTIVE_BREEDER' : 'GROWING') as 'GROWING', origin: 'BORN_ON_FARM' as const, generation: 1, hatchedOn: l.hatchedOn, acquiredOn: null, supplierName: null, lotId: l.id, notes: null };
-      ctx.db.animals.push(a);
-      if (i.groupId) ctx.db.assignments.push({ id: newId(), ...ctx.stamp(), animalId: a.id, groupId: i.groupId, from: i.date, to: null });
+    const total = i.males + i.females;
+    const n = ctx.v.lotCounts(l).current;
+    if (total > n) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `Le lot n'a que ${n} sujets`);
+    decrement(ctx, l, total, i.date, 'PROMOTION', `${i.males}M ${i.females}F`);
+    // Ajouter au pool de reproducteurs de la race (créer si absent).
+    let pool = ctx.db.breederPools.find((p) => p.breedId === l.breedId);
+    if (!pool) {
+      pool = { id: newId(), ...ctx.stamp(), breedId: l.breedId, maleCount: 0, femaleCount: 0, status: 'ACTIVE' };
+      ctx.db.breederPools.push(pool);
     }
-    ctx.log('RearingLot', l.id, `a gardé ${i.count} sujets de ${l.code} comme reproducteurs`, `/lots/${l.id}`, 'ACTION');
+    pool.maleCount += i.males;
+    pool.femaleCount += i.females;
+    ctx.touch(pool);
+    if (i.males > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: pool.id, date: i.date, type: 'BORN', sex: 'MALE', quantity: i.males, subGroup: l.code, reason: null });
+    if (i.females > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: pool.id, date: i.date, type: 'BORN', sex: 'FEMALE', quantity: i.females, subGroup: l.code, reason: null });
+    ctx.log('RearingLot', l.id, `a garde ${total} sujets de ${l.code} comme reproducteurs`, `/lots/${l.id}`, 'ACTION');
     return ctx.v.rearingLot(l);
   });
   r.post('/rearing-lots/:id/weighings', (ctx) => {

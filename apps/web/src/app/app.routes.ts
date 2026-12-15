@@ -42,6 +42,7 @@ export const appRoutes: Route[] = [
       { path: 'lots/:id', title: 'Lot', loadComponent: () => import('./features/flock/pages/lot').then((m) => m.LotPage) },
 
       { path: 'reproducteurs', title: 'Reproducteurs', loadComponent: () => import('./features/breeding/pages/breeders').then((m) => m.BreedersPage) },
+      { path: 'reproducteurs/:id', title: 'Pool de reproducteurs', loadComponent: () => import('./features/breeding/pages/pool').then((m) => m.PoolPage) },
       { path: 'groupes/:id', title: 'Groupe', loadComponent: () => import('./features/breeding/pages/group').then((m) => m.GroupPage) },
       { path: 'animaux/nouveau', title: 'Ajouter un animal', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/breeding/pages/animal-new').then((m) => m.AnimalNewPage) },
       { path: 'animaux/:id', title: 'Animal', loadComponent: () => import('./features/breeding/pages/animal').then((m) => m.AnimalPage) },

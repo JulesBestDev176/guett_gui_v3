@@ -71,10 +71,10 @@ export class EggsService implements OnModuleInit {
     if (i.damaged > i.collected) unprocessable('VALIDATION_FAILED', 'Plus d’abîmés que d’œufs ramassés');
     return this.prisma.tx(async (db) => {
       const settings = await this.breeding.settings(db);
-      const g = await this.breeding.group(db, i.groupId);
-      const existing = await db.eggCollection.findFirst({ where: { farmId, groupId: g.id, collectedOn: fromLocal(i.date) } });
+      const p = (await db.breederPool.findFirst({ where: { id: i.poolId, farmId } })) ?? notFound('Pool');
+      const existing = await db.eggCollection.findFirst({ where: { farmId, poolId: p.id, collectedOn: fromLocal(i.date) } });
       if (existing) {
-        // R-P-1 : une seule saisie par groupe et par jour ; on la corrige (écriture conditionnelle).
+        // R-P-1 : une seule saisie par pool et par jour ; on la corrige (écriture conditionnelle).
         const used = existing.collected - existing.damaged - existing.available;
         const usable = i.collected - i.damaged;
         const n = await db.$executeRaw`
@@ -84,34 +84,34 @@ export class EggsService implements OnModuleInit {
            WHERE id = ${existing.id}::uuid AND farm_id = ${farmId}::uuid AND (collected - damaged - available) <= ${usable}::int`;
         if (n !== 1) conflict('INSUFFICIENT_AVAILABLE', `${used} œufs de cette collecte sont déjà utilisés`);
         await this.audit.log(db, {
-          entityType: 'EggCollection', entityId: existing.id, summary: `a corrigé la ponte du groupe ${g.code}`, route: '/oeufs', action: 'UPDATE',
+          entityType: 'EggCollection', entityId: existing.id, summary: `a corrigé la ponte du pool ${p.breedId}`, route: '/oeufs', action: 'UPDATE',
           changes: [{ field: 'collected', before: existing.collected, after: i.collected }, { field: 'damaged', before: existing.damaged, after: i.damaged }],
         });
         const row = await db.eggCollection.findUniqueOrThrow({ where: { id: existing.id } });
         return (await this.view.collections(db, [row], today, settings))[0]!;
       }
-      const breed = await this.breeding.breed(db, g.breedId);
-      const open = await db.eggLot.findFirst({ where: { farmId, breedId: g.breedId }, orderBy: { startDate: 'desc' } });
+      const breed = await this.breeding.breed(db, p.breedId);
+      const open = await db.eggLot.findFirst({ where: { farmId, breedId: p.breedId }, orderBy: { startDate: 'desc' } });
       const openPeriod = open ? { startDate: toLocal(open.startDate), endDate: toLocal(open.endDate), lotDays: open.lotDays } : null;
       const { period, isNew } = lotPeriodFor(i.date, settings.eggLotDays, openPeriod);
       let lotId = open?.id;
       if (isNew || !open || (openPeriod && i.date < openPeriod.startDate)) {
-        const n = await this.seq.next(db, `eggLot:${g.breedId}`);
+        const n = await this.seq.next(db, `eggLot:${p.breedId}`);
         const lot = await db.eggLot.create({
-          data: { ...created(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), n), breedId: g.breedId, groupId: null, startDate: fromLocal(period.startDate), endDate: fromLocal(period.endDate), lotDays: period.lotDays },
+          data: { ...created(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), n), breedId: p.breedId, poolId: null, startDate: fromLocal(period.startDate), endDate: fromLocal(period.endDate), lotDays: period.lotDays },
         });
         lotId = lot.id;
       }
-      const males = await this.breeding.activeMales(db, g.id, i.date as LocalDate);
+      const males = p.maleCount;
       const c = await db.eggCollection
         .create({
-          data: { ...created(), collectedOn: fromLocal(i.date), groupId: g.id, breedId: g.breedId, eggLotId: lotId!, collected: i.collected, damaged: i.damaged, available: i.collected - i.damaged, fertility: fertilityOf(males), notes: i.notes ?? null },
+          data: { ...created(), collectedOn: fromLocal(i.date), poolId: p.id, breedId: p.breedId, eggLotId: lotId!, collected: i.collected, damaged: i.damaged, available: i.collected - i.damaged, fertility: fertilityOf(males), notes: i.notes ?? null },
         })
         .catch((e: unknown) => {
-          if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') conflict('DUPLICATE_COLLECTION', 'La ponte de ce groupe est déjà saisie pour ce jour');
+          if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') conflict('DUPLICATE_COLLECTION', 'La ponte de ce pool est déjà saisie pour ce jour');
           throw e;
         });
-      await this.audit.log(db, { entityType: 'EggCollection', entityId: c.id, summary: `a saisi la ponte du groupe ${g.code} (${i.collected} œufs)`, route: '/oeufs' });
+      await this.audit.log(db, { entityType: 'EggCollection', entityId: c.id, summary: `a saisi la ponte du pool ${p.breedId} (${i.collected} œufs)`, route: '/oeufs' });
       return (await this.view.collections(db, [c], today, settings))[0]!;
     });
   }

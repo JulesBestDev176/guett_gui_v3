@@ -3,7 +3,7 @@ import { localDate, note, posInt, shortText, type ActorRef, type WithMeta } from
 
 export interface HealthEpisode extends WithMeta {
   id: string;
-  target: { kind: 'LOT' | 'ANIMAL' | 'GROUP'; ref: string; label: string };
+  target: { kind: 'LOT' | 'BREEDER_POOL'; ref: string; label: string };
   startedOn: string;
   endedOn: string | null;
   status: 'ONGOING' | 'CLOSED';
@@ -27,7 +27,7 @@ export interface Treatment {
 }
 
 export const episodeInput = z.object({
-  target: z.object({ kind: z.enum(['LOT', 'ANIMAL', 'GROUP']), ref: z.string().uuid() }),
+  target: z.object({ kind: z.enum(['LOT', 'BREEDER_POOL']), ref: z.string().uuid() }),
   startedOn: localDate,
   symptoms: z.array(z.string().max(80)).min(1),
   suspicion: z.string().max(120).optional(),

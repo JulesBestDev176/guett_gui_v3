@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import type { DeathInput, Housing as HousingDto, RearingLot as LotDto, TransferInput } from '@guettgui/contracts';
+import type { CloseLotInput, DeathInput, Housing as HousingDto, RearingLot as LotDto, TransferInput, UpdateHousingInput } from '@guettgui/contracts';
 import type { LocalDate } from '@guettgui/domain';
 import { AuditService, created, touched } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
@@ -13,11 +13,10 @@ import { PrismaService, type Db } from '../../../core/prisma.service';
 import { SequenceService } from '../../../core/sequence.service';
 import type { LotEventType, RearingLot } from '../../../generated/prisma/client';
 import { BreedingFacade } from '../../breeding/facade';
-import { EggsFacade } from '../../eggs/facade';
 import { HatcheryFacade } from '../../hatchery/facade';
 import { HealthFacade } from '../../health/facade';
 import { FlockPorts } from './flock.ports';
-import { FlockView, lotLineage } from './flock.view';
+import { FlockView } from './flock.view';
 
 export interface HousingInput {
   name: string;
@@ -40,7 +39,6 @@ export class FlockService implements OnModuleInit {
     private readonly seq: SequenceService,
     private readonly breeding: BreedingFacade,
     private readonly hatchery: HatcheryFacade,
-    private readonly eggs: EggsFacade,
     private readonly moduleRef: ModuleRef,
   ) {}
 
@@ -49,26 +47,6 @@ export class FlockService implements OnModuleInit {
     this.hatchery.registerTransferredCounter(async (db, batchIds) => {
       const rows = await db.lotEvent.groupBy({ by: ['batchId'], where: { farmId: Context.farmId(), type: 'TRANSFER_IN', batchId: { in: batchIds } }, _sum: { quantity: true } });
       return new Map(rows.map((r) => [r.batchId!, r._sum.quantity ?? 0]));
-    });
-    // Origine des lots (groupe + jour de ponte) pour les pères probables des reproducteurs nés ici.
-    // Un sous-lot trié hérite des origines de son parent (R-L-5) : on remonte la lignée.
-    this.breeding.registerSireSources(async (db, lotIds) => {
-      const lines = await lotLineage(db, lotIds);
-      const all = [...new Set([...lines.values()].flat())];
-      const ev = await db.lotEvent.findMany({ where: { farmId: Context.farmId(), lotId: { in: all }, type: 'TRANSFER_IN', batchId: { not: null } }, select: { lotId: true, batchId: true } });
-      const sources = await this.hatchery.sourceCollections([...new Set(ev.map((e) => e.batchId!))], db);
-      const info = await this.eggs.collectionsInfo([...new Set([...sources.values()].flat())], db);
-      const out = new Map<string, Array<{ groupId: string; date: LocalDate }>>();
-      for (const lotId of lotIds) {
-        const own = lines.get(lotId) ?? [lotId];
-        for (const e of ev.filter((x) => own.includes(x.lotId))) {
-          for (const cid of sources.get(e.batchId!) ?? []) {
-            const c = info.get(cid);
-            if (c) out.set(lotId, [...(out.get(lotId) ?? []), { groupId: c.groupId, date: c.date }]);
-          }
-        }
-      }
-      return out;
     });
     // Épisodes de santé en cours : lus par la façade santé si le module est chargé (pas d'import de module = pas de cycle).
     try {
@@ -94,7 +72,7 @@ export class FlockService implements OnModuleInit {
     await db.$queryRaw`SELECT id FROM housings WHERE id = ${id}::uuid AND farm_id = ${farmId}::uuid FOR UPDATE`;
     const h = (await db.housing.findFirst({ where: { id, farmId } })) ?? notFound('Bâtiment');
     const occupied = (await this.view.occupancy(db, [h.id])).get(h.id) ?? 0;
-    return { ...h, free: Math.max(0, h.capacity - occupied) };
+    return { ...h, occupied, free: Math.max(0, h.capacity - occupied) };
   }
 
   // ---------------- Bâtiments ----------------
@@ -111,6 +89,31 @@ export class FlockService implements OnModuleInit {
       const h = await db.housing.create({ data: { ...created(), name: i.name, kind: i.kind, capacity: i.capacity } });
       await this.audit.log(db, { entityType: 'Housing', entityId: h.id, summary: `a ajouté ${h.name}`, route: '/parametres/batiments' });
       return (await this.view.housings(db, [h]))[0]!;
+    });
+  }
+
+  async updateHousing(id: string, i: UpdateHousingInput): Promise<HousingDto> {
+    await this.meta.load();
+    return this.prisma.tx(async (db) => {
+      const h = await this.lockHousing(db, id);
+      if (i.capacity !== undefined && i.capacity < h.occupied) {
+        conflict('CAPACITY_TOO_SMALL', `Capacité inférieure aux ${h.occupied} animaux présents`);
+      }
+      const updated = await db.housing.update({
+        where: { id: h.id },
+        data: { ...touched(), ...(i.name && { name: i.name }), ...(i.kind && { kind: i.kind }), ...(i.capacity !== undefined && { capacity: i.capacity }), ...(i.inMaintenance !== undefined && { inMaintenance: i.inMaintenance }) },
+      });
+      await this.audit.log(db, { entityType: 'Housing', entityId: h.id, summary: `a modifié ${updated.name}`, route: '/parametres/batiments' });
+      return (await this.view.housings(db, [updated]))[0]!;
+    });
+  }
+
+  async deleteHousing(id: string): Promise<void> {
+    return this.prisma.tx(async (db) => {
+      const h = await this.lockHousing(db, id);
+      if (h.occupied > 0) conflict('HOUSING_OCCUPIED', `${h.name} contient encore ${h.occupied} animaux`);
+      await db.housing.delete({ where: { id: h.id } });
+      await this.audit.log(db, { entityType: 'Housing', entityId: h.id, summary: `a supprimé ${h.name}`, route: '/parametres/batiments' });
     });
   }
 
@@ -199,6 +202,22 @@ export class FlockService implements OnModuleInit {
     await db.rearingLot.updateMany({ where: { id: lotId, farmId, status: 'ACTIVE', currentCount: 0 }, data: { status: 'CLOSED' } });
   }
 
+  async closeLot(id: string, i: CloseLotInput): Promise<LotDto> {
+    await this.meta.load();
+    const farmId = Context.farmId();
+    return this.prisma.tx(async (db) => {
+      const l = await this.activeLot(db, id);
+      if (l.currentCount > 0) {
+        const type = i.remainderFate === 'SOLD' ? 'SALE' : i.remainderFate === 'DEAD' ? 'DEATH' : 'CULL';
+        await this.decrement(db, l.id, l.currentCount, i.date, type, i.reason ?? null);
+      } else {
+        await db.rearingLot.updateMany({ where: { id: l.id, farmId }, data: { status: 'CLOSED', ...touched() } });
+      }
+      await this.audit.log(db, { entityType: 'RearingLot', entityId: l.id, summary: `a clôturé ${l.code}`, route: `/lots/${l.id}`, action: 'ACTION', reason: i.reason ?? null });
+      return this.lotDto(db, l.id);
+    });
+  }
+
   async death(id: string, i: DeathInput): Promise<LotDto> {
     await this.meta.load();
     return this.prisma.tx(async (db) => {
@@ -263,13 +282,15 @@ export class FlockService implements OnModuleInit {
     });
   }
 
-  async promote(id: string, i: { date: string; count: number; sex: 'MALE' | 'FEMALE'; groupId?: string }): Promise<LotDto> {
+  async promote(id: string, i: { date: string; males: number; females: number }): Promise<LotDto> {
     await this.meta.load();
     return this.prisma.tx(async (db) => {
       const l = await this.activeLot(db, id);
-      await this.decrement(db, l.id, i.count, i.date, 'PROMOTION', i.sex);
-      await this.breeding.createBornAnimals(db, { count: i.count, sex: i.sex, breedId: l.breedId, hatchedOn: toLocal(l.hatchedOn), lotId: l.id, groupId: i.groupId, date: i.date as LocalDate });
-      await this.audit.log(db, { entityType: 'RearingLot', entityId: l.id, summary: `a gardé ${i.count} sujets de ${l.code} comme reproducteurs`, route: `/lots/${l.id}`, action: 'ACTION' });
+      const total = i.males + i.females;
+      if (total > l.currentCount) conflict('INSUFFICIENT_AVAILABLE', `Le lot n'a que ${l.currentCount} sujets`);
+      await this.decrement(db, l.id, total, i.date, 'PROMOTION', `${i.males}♂ ${i.females}♀`);
+      await this.breeding.addToPool(db, l.breedId, i.males, i.females, i.date as LocalDate, l.id);
+      await this.audit.log(db, { entityType: 'RearingLot', entityId: l.id, summary: `a promu ${total} sujets de ${l.code} vers les reproducteurs (${i.males}♂ ${i.females}♀)`, route: `/lots/${l.id}`, action: 'ACTION' });
       return this.lotDto(db, l.id);
     });
   }

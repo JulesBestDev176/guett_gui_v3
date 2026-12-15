@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
-  adjustLotInput, deathInput, housingInput, moveLotInput, promoteInput, splitLotInput, transferInput, weighingInput, type DeathInput, type TransferInput,
+  adjustLotInput, closeLotInput, deathInput, housingInput, moveLotInput, promoteInput, splitLotInput, transferInput, updateHousingInput, weighingInput, type CloseLotInput, type DeathInput, type TransferInput, type UpdateHousingInput,
 } from '@guettgui/contracts';
 import type { z } from 'zod';
 import { CheckPolicies } from '../../../core/policies';
@@ -24,6 +24,19 @@ export class FlockController {
     return this.svc.createHousing(i);
   }
 
+  @CheckPolicies('update', 'Referential')
+  @Patch('housings/:id')
+  updateHousing(@Param('id') id: string, @Body(new ZodPipe(updateHousingInput)) i: UpdateHousingInput) {
+    return this.svc.updateHousing(id, i);
+  }
+
+  @CheckPolicies('manage', 'Referential')
+  @Delete('housings/:id')
+  @HttpCode(204)
+  deleteHousing(@Param('id') id: string) {
+    return this.svc.deleteHousing(id);
+  }
+
   // ---------------- Sortie des poussins ----------------
   @CheckPolicies('create', 'Flock')
   @Post('transfers')
@@ -42,6 +55,12 @@ export class FlockController {
   @Get('rearing-lots/:id')
   lot(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.lot(id);
+  }
+
+  @CheckPolicies('update', 'Flock')
+  @Post('rearing-lots/:id/close')
+  closeLot(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(closeLotInput)) i: CloseLotInput) {
+    return this.svc.closeLot(id, i);
   }
 
   @CheckPolicies('update', 'Flock')

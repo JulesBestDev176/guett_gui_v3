@@ -19,14 +19,8 @@ export class FlockTargets implements TargetLabels {
     return new Map(rows.map((l) => [l.id, { code: l.code, current: l.currentCount, active: l.status === 'ACTIVE' }]));
   }
 
-  async animals(ids: string[]): Promise<Map<string, { tag: string }>> {
-    const m = await this.breeding.animalLabels(ids);
-    return new Map([...m].map(([id, tag]) => [id, { tag }]));
-  }
-
-  async groups(ids: string[]): Promise<Map<string, { name: string }>> {
-    const m = await this.breeding.groupLabels(ids);
-    return new Map([...m].map(([id, name]) => [id, { name }]));
+  async pools(ids: string[]): Promise<Map<string, { breedName: string; males: number; females: number }>> {
+    return this.breeding.pools(ids);
   }
 
   async lotDeaths(windows: Array<{ lotId: string; from: LocalDate; to: LocalDate | null }>): Promise<number[]> {

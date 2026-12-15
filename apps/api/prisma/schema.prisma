@@ -30,6 +30,7 @@ enum MembershipStatus {
 enum Sex {
   MALE
   FEMALE
+  MIXED
 }
 
 enum LotSex {

@@ -185,15 +185,13 @@ export class HealthService implements OnModuleInit {
     const out = new Map<string, string>();
     if (!this.targets) return out;
     const ids = (k: EpisodeRow['targetKind']) => [...new Set(rows.filter((r) => r.targetKind === k).map((r) => r.targetRef))];
-    const [lotIds, animalIds, groupIds] = [ids('LOT'), ids('ANIMAL'), ids('GROUP')];
-    const [lots, animals, groups] = await Promise.all([
+    const [lotIds, poolIds] = [ids('LOT'), ids('BREEDER_POOL')];
+    const [lots, pools] = await Promise.all([
       lotIds.length ? this.targets.lots(lotIds) : new Map<string, { code: string }>(),
-      animalIds.length ? this.targets.animals(animalIds) : new Map<string, { tag: string }>(),
-      groupIds.length ? this.targets.groups(groupIds) : new Map<string, { name: string }>(),
+      poolIds.length ? this.targets.pools(poolIds) : new Map<string, { breedName: string; males: number; females: number }>(),
     ]);
     lots.forEach((v, k) => out.set(k, v.code));
-    animals.forEach((v, k) => out.set(k, v.tag));
-    groups.forEach((v, k) => out.set(k, v.name));
+    pools.forEach((v, k) => out.set(k, `Reproducteurs ${v.breedName} (${v.males}♂ ${v.females}♀)`));
     return out;
   }
 

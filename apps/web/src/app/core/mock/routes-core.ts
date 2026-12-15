@@ -242,9 +242,10 @@ export function alerts(ctx: Ctx): Alert[] {
   if (expiringTomorrow > 0) push('EGGS_EXPIRING', t, 'WARNING', `${expiringTomorrow} œufs ne seront plus bons à couver demain`, '/couveuses');
   const expired = stock.filter((c) => c.fertility === 'FERTILE_EXPECTED' && eggAge(c.date, t) > s.hatchingMaxAgeDays).reduce((a, c) => a + v.available(c), 0);
   if (expired > 0) push('EGGS_EXPIRED', t, 'INFO', `${expired} œufs trop vieux pour couver : à vendre ou consommer`, '/oeufs');
-  for (const g of db.groups.filter((x) => x.status === 'ACTIVE')) {
-    const dto = v.group(g);
-    if (dto.noMale) push('GROUP_NO_MALE', g.id, 'INFO', `${g.name} sans coq : œufs non fécondés`, `/groupes/${g.id}`);
+  for (const p of db.breederPools.filter((x) => x.status === 'ACTIVE')) {
+    const dto = v.breederPool(p);
+    const breed = db.breeds.find((b) => b.id === p.breedId);
+    if (dto.noMale) push('GROUP_NO_MALE', p.id, 'INFO', `Reproducteurs ${breed?.name ?? ''} sans coq : oeufs non fecondés`, `/reproducteurs/${p.id}`);
   }
   for (const it of db.stockItems) {
     const dto = v.stockItem(it);
@@ -263,9 +264,10 @@ export function alerts(ctx: Ctx): Alert[] {
 export function tasks(ctx: Ctx): TodayTask[] {
   const { db, v, today: t } = ctx;
   const out: TodayTask[] = [];
-  const active = db.groups.filter((g) => g.status === 'ACTIVE');
-  const done = active.filter((g) => db.collections.some((c) => c.groupId === g.id && c.date === t));
-  out.push({ id: `LAYING:${t}`, kind: 'LAYING', label: 'Ponte', detail: `${done.length} / ${active.length} groupes`, route: '/oeufs/ponte', status: done.length === active.length ? 'DONE' : 'TODO', time: null });
+  const activePools = (db as typeof db & { pools?: { id: string; status?: string }[] }).pools?.filter((p) => !p.status || p.status === 'ACTIVE') ?? [];
+  const collectedPoolIds = new Set(db.collections.filter((c) => c.date === t).map((c) => c.poolId));
+  const done = activePools.filter((p) => collectedPoolIds.has(p.id));
+  out.push({ id: `LAYING:${t}`, kind: 'LAYING', label: 'Ponte', detail: `${done.length} / ${activePools.length} pools`, route: '/oeufs/ponte', status: done.length === activePools.length ? 'DONE' : 'TODO', time: null });
   for (const b of db.batches.filter((x) => x.status !== 'CLOSED' && x.status !== 'CANCELLED')) {
     const cal = batchCalendar(b.loadedOn, b.params);
     const k = v.batchCounts(b);

@@ -126,7 +126,7 @@ export class FlockView {
     const occ = await this.occupancy(db, rows.map((h) => h.id));
     return rows.map((h) => {
       const occupied = occ.get(h.id) ?? 0;
-      return { id: h.id, name: h.name, kind: h.kind, capacity: h.capacity, occupied, free: Math.max(0, h.capacity - occupied), meta: this.meta.meta(h) };
+      return { id: h.id, name: h.name, kind: h.kind, capacity: h.capacity, occupied, free: Math.max(0, h.capacity - occupied), inMaintenance: h.inMaintenance, meta: this.meta.meta(h) };
     });
   }
 }

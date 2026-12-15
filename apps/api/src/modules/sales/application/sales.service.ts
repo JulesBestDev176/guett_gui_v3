@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
-  AgeBracketDto, AvailabilityRow, Customer as CustomerDto, CustomerInput, DeliveryInput, Order as OrderDto, OrderInput, PaymentInput, PriceInput, PriceItemDto, ProductKind, QuickSaleInput,
+  AgeBracketDto, AgeBracketInput, AvailabilityRow, Customer as CustomerDto, CustomerInput, DeliveryInput, Order as OrderDto, OrderInput, PaymentInput, PriceInput, PriceItemDto, ProductKind, QuickSaleInput,
 } from '@guettgui/contracts';
 import { addDays, bracketFor, orderStatusFromDeliveries, type LocalDate } from '@guettgui/domain';
 import { AuditService, created, touched, type Change } from '../../../core/audit.service';
@@ -128,6 +128,36 @@ export class SalesService implements OnModuleInit {
 
   async brackets(): Promise<AgeBracketDto[]> {
     return (await this.flock.brackets()).map((b) => ({ id: b.id, code: b.code, label: b.label, minDays: b.minDays, maxDays: b.maxDays }));
+  }
+
+  async createAgeBracket(i: AgeBracketInput): Promise<AgeBracketDto> {
+    const farmId = Context.farmId();
+    return this.prisma.tx(async (db) => {
+      const existing = await db.ageBracket.findFirst({ where: { farmId, code: i.code } });
+      if (existing) conflict('DUPLICATE_BRACKET', `La tranche « ${i.label} » existe déjà.`);
+      const b = await db.ageBracket.create({
+        data: { ...created(), farmId, code: i.code, label: i.label, minDays: i.minDays, maxDays: i.maxDays, sort: i.minDays },
+      });
+      return { id: b.id, code: b.code, label: b.label, minDays: b.minDays, maxDays: b.maxDays };
+    });
+  }
+
+  async deleteAgeBracket(id: string): Promise<void> {
+    const farmId = Context.farmId();
+    await this.prisma.tx(async (db) => {
+      const b = await db.ageBracket.findFirst({ where: { id, farmId } });
+      if (!b) notFound('Tranche d\u2019\u00e2ge');
+      await db.ageBracket.delete({ where: { id } });
+    });
+  }
+
+  async deletePrice(id: string): Promise<void> {
+    const farmId = Context.farmId();
+    await this.prisma.tx(async (db) => {
+      const p = await db.priceListItem.findFirst({ where: { id, farmId } });
+      if (!p) notFound('Prix');
+      await db.priceListItem.delete({ where: { id } });
+    });
   }
 
   async prices(): Promise<PriceItemDto[]> {

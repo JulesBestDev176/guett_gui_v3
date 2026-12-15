@@ -55,10 +55,10 @@ export class DashboardService {
     const farmId = Context.farmId();
     const t = await this.time.today();
     const now = this.time.now().toISOString();
-    const [states, expiring, groups, low, episodes, lots, withEpisode] = await Promise.all([
+    const [states, expiring, pools, low, episodes, lots, withEpisode] = await Promise.all([
       this.prisma.alertState.findMany({ where: { farmId } }),
       this.eggs.expiringCounts(),
-      this.breeding.activeGroups(),
+      this.breeding.activePools(),
       this.inventory.lowStock(),
       this.health.openEpisodes(),
       this.flock.activeLots(),
@@ -74,7 +74,7 @@ export class DashboardService {
     };
     if (expiring.expiringTomorrow > 0) push('EGGS_EXPIRING', t, 'WARNING', `${expiring.expiringTomorrow} œufs ne seront plus bons à couver demain`, '/couveuses');
     if (expiring.expired > 0) push('EGGS_EXPIRED', t, 'INFO', `${expiring.expired} œufs trop vieux pour couver : à vendre ou consommer`, '/oeufs');
-    for (const g of groups) if (g.noMale) push('GROUP_NO_MALE', g.id, 'INFO', `${g.name} sans coq : œufs non fécondés`, `/groupes/${g.id}`);
+    for (const p of pools) if (p.noMale) push('POOL_NO_MALE', p.id, 'INFO', `Pool de reproducteurs sans coq : œufs non fécondés`, `/groupes/${p.id}`);
     for (const it of low) push('STOCK_LOW', it.id, 'WARNING', `Stock bas : ${it.name}`, '/stocks');
     for (const e of episodes) if (e.severe) push('HEALTH_SEVERE', e.id, 'CRITICAL', `Signes graves sur ${e.target.label} : appeler un vétérinaire`, `/sante/episodes/${e.id}`);
     for (const l of lots) if (l.healthAlert && !withEpisode.has(l.id)) push('MORTALITY', l.id, 'WARNING', `Mortalité élevée sur ${l.code}`, `/lots/${l.id}`);
@@ -103,9 +103,9 @@ export class DashboardService {
 
   async tasks(): Promise<TodayTask[]> {
     const t = await this.time.today();
-    const [groups, collected, batches, incubators, orders, vaccinations, pending] = await Promise.all([
-      this.breeding.activeGroups(),
-      this.eggs.groupsCollectedOn(t),
+    const [activePools, collected, batches, incubators, orders, vaccinations, pending] = await Promise.all([
+      this.breeding.activePools(),
+      this.eggs.poolsCollectedOn(t),
       this.hatchery.openBatches(),
       this.hatchery.incubators(),
       this.sales.ordersToDeliver(t),
@@ -113,8 +113,8 @@ export class DashboardService {
       this.finance.pendingConfirmation(),
     ]);
     const out: TodayTask[] = [];
-    const done = groups.filter((g) => collected.has(g.id));
-    out.push({ id: `LAYING:${t}`, kind: 'LAYING', label: 'Ponte', detail: `${done.length} / ${groups.length} groupes`, route: '/oeufs/ponte', status: done.length === groups.length ? 'DONE' : 'TODO', time: null });
+    const done = activePools.filter((p) => collected.has(p.id));
+    out.push({ id: `LAYING:${t}`, kind: 'LAYING', label: 'Ponte', detail: `${done.length} / ${activePools.length} pools`, route: '/oeufs/ponte', status: done.length === activePools.length ? 'DONE' : 'TODO', time: null });
     for (const b of batches) {
       const cal = b.calendar;
       const inc = b.incubatorName;

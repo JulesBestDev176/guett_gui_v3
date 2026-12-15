@@ -19,16 +19,17 @@ export class EggsView {
 
   async collections(db: Db, rows: EggCollection[], today: LocalDate, settings: FarmSettings): Promise<CollectionDto[]> {
     if (rows.length === 0) return [];
-    const [groups, lots] = await Promise.all([
-      this.breeding.groupsByIds([...new Set(rows.map((c) => c.groupId))], db),
+    const [pools, lots] = await Promise.all([
+      this.breeding.pools([...new Set(rows.map((c) => c.poolId))]),
       db.eggLot.findMany({ where: { farmId: Context.farmId(), id: { in: [...new Set(rows.map((c) => c.eggLotId))] } }, select: { id: true, code: true } }),
     ]);
     const lotCode = new Map(lots.map((l) => [l.id, l.code]));
     return rows.map((c) => {
       const date = toLocal(c.collectedOn);
       const age = eggAge(date, today);
+      const pool = pools.get(c.poolId);
       return {
-        id: c.id, date, groupId: c.groupId, groupCode: groups.get(c.groupId)?.code ?? '?', breedId: c.breedId, collected: c.collected, damaged: c.damaged,
+        id: c.id, date, poolId: c.poolId, poolCode: pool ? pool.breedName : '?', breedId: c.breedId, collected: c.collected, damaged: c.damaged,
         usable: this.usable(c), available: c.available, fertility: c.fertility, lotId: c.eggLotId, lotCode: lotCode.get(c.eggLotId) ?? '—',
         ageDays: age, freshness: eggFreshness(age, settings), meta: this.meta.meta(c),
       };

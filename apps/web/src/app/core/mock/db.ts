@@ -32,11 +32,10 @@ export interface DbFarm extends Row {
   };
 }
 export interface DbBreed extends Row { name: string; shortCode: string; params: { candlingDay: number; hatchStartDay: number; restHours: number; closeDay: number; turningStopDay: number; maturityDays: number }; notes: string | null; active: boolean }
-export interface DbGroup extends Row { code: string; name: string; breedId: string; status: 'PREPARING' | 'ACTIVE' | 'SUSPENDED' | 'CLOSED' }
-export interface DbAnimal extends Row { tag: string; sex: 'MALE' | 'FEMALE'; breedId: string; status: 'GROWING' | 'ACTIVE_BREEDER' | 'RESTING' | 'ISOLATED' | 'SICK' | 'SOLD' | 'DEAD' | 'CULLED'; origin: 'PURCHASED' | 'BORN_ON_FARM' | 'INITIAL_IMPORT'; generation: number; hatchedOn: string | null; acquiredOn: string | null; supplierName: string | null; lotId: string | null; notes: string | null }
-export interface DbAssignment extends Row { animalId: string; groupId: string; from: string; to: string | null }
-export interface DbEggLot extends Row { code: string; breedId: string; groupId: string | null; startDate: string; endDate: string; lotDays: number }
-export interface DbCollection extends Row { date: string; groupId: string; breedId: string; collected: number; damaged: number; fertility: 'FERTILE_EXPECTED' | 'NON_FERTILE'; lotId: string; notes: string | null }
+export interface DbBreederPool extends Row { breedId: string; maleCount: number; femaleCount: number; status: 'ACTIVE' | 'CLOSED' }
+export interface DbBreederPoolEvent extends Row { poolId: string; date: string; type: 'PURCHASE' | 'BORN' | 'DEATH' | 'SALE' | 'CULLED'; sex: 'MALE' | 'FEMALE' | 'MIXED'; quantity: number; subGroup: string | null; reason: string | null }
+export interface DbEggLot extends Row { code: string; breedId: string; poolId: string | null; startDate: string; endDate: string; lotDays: number }
+export interface DbCollection extends Row { date: string; poolId: string; breedId: string; collected: number; damaged: number; fertility: 'FERTILE_EXPECTED' | 'NON_FERTILE'; lotId: string; notes: string | null }
 export interface DbEggMovement extends Row { collectionId: string; date: string; type: 'INCUBATION' | 'SALE_HATCHING' | 'SALE_TABLE' | 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'ADJUSTMENT'; quantity: number; refId: string | null; reason: string | null }
 export interface DbIncubator extends Row { name: string; type: 'AUTOMATIC' | 'MANUAL'; capacity: number; turnsPerDay: number; status: 'ACTIVE' | 'MAINTENANCE' | 'OUT_OF_SERVICE' }
 export interface DbTurning extends Row { incubatorId: string; date: string; time: string }
@@ -45,7 +44,7 @@ export interface DbBatchSource { id: string; batchId: string; collectionId: stri
 export interface DbCandling extends Row { batchId: string; date: string; examined: number; fertile: number; clear: number; dead: number; doubtful: number }
 export interface DbRemoval extends Row { batchId: string; date: string; day: number; quantity: number; reason: string; note: string | null; atClose: boolean }
 export interface DbHatch extends Row { batchId: string; date: string; alive: number; weak: number; deadAtHatch: number }
-export interface DbHousing extends Row { name: string; kind: 'BROODER' | 'GROWER' | 'BREEDERS' | 'ISOLATION'; capacity: number }
+export interface DbHousing extends Row { name: string; kind: 'BROODER' | 'GROWER' | 'BREEDERS' | 'ISOLATION'; capacity: number; inMaintenance?: boolean }
 export interface DbRearingLot extends Row { code: string; breedId: string; hatchedOn: string; housingId: string | null; sex: 'MIXED' | 'MALE' | 'FEMALE'; goal: 'SALE' | 'RENEWAL' | 'MIXED'; status: 'ACTIVE' | 'CLOSED'; parentId: string | null }
 export interface DbLotEvent extends Row { lotId: string; date: string; type: 'TRANSFER_IN' | 'DEATH' | 'SALE' | 'CULL' | 'SPLIT_OUT' | 'SPLIT_IN' | 'PROMOTION' | 'MOVE' | 'ADJUSTMENT' | 'VACCINATION'; quantity: number; detail: string | null; batchId: string | null }
 export interface DbChannel extends Row { code: string; label: string; active: boolean }
@@ -61,7 +60,7 @@ export interface DbExpense extends Row { date: string; category: string; amountM
 export interface DbRecurring extends Row { label: string; category: string; amountMinor: number; dayOfMonth: number; active: boolean }
 export interface DbStockItem extends Row { name: string; kind: 'FEED' | 'VITAMIN' | 'MEDICINE' | 'VACCINE' | 'LITTER' | 'OTHER'; unit: 'KG' | 'G' | 'L' | 'ML' | 'UNIT' | 'DOSE' | 'BAG'; threshold: number }
 export interface DbStockMovement extends Row { itemId: string; date: string; type: 'PURCHASE' | 'CONSUMPTION' | 'LOSS' | 'ADJUSTMENT'; quantity: number; costMinor: number | null; note: string | null }
-export interface DbEpisode extends Row { targetKind: 'LOT' | 'ANIMAL' | 'GROUP'; targetRef: string; startedOn: string; endedOn: string | null; symptoms: string[]; suspicion: string | null; diagnosis: string | null; note: string | null }
+export interface DbEpisode extends Row { targetKind: 'LOT' | 'BREEDER_POOL'; targetRef: string; startedOn: string; endedOn: string | null; symptoms: string[]; suspicion: string | null; diagnosis: string | null; note: string | null }
 export interface DbTreatment extends Row { episodeId: string; date: string; productName: string; dose: string; adviceSource: 'VETERINARIAN' | 'PACKAGE_LEAFLET' | 'VALIDATED_PROTOCOL' | 'INTERNAL_EXPERIENCE' | 'OTHER'; durationDays: number | null; withdrawalDays: number | null }
 export interface DbVaccination extends Row { lotId: string; vaccine: string; dueOn: string; doneOn: string | null; doneBy: string | null }
 export interface DbAlertState { id: string; status: 'DONE' | 'SNOOZED' | 'DISMISSED'; until: string | null }
@@ -75,9 +74,8 @@ export interface Db {
   memberships: DbMembership[];
   invitations: DbInvitation[];
   breeds: DbBreed[];
-  groups: DbGroup[];
-  animals: DbAnimal[];
-  assignments: DbAssignment[];
+  breederPools: DbBreederPool[];
+  breederPoolEvents: DbBreederPoolEvent[];
   eggLots: DbEggLot[];
   collections: DbCollection[];
   eggMovements: DbEggMovement[];
@@ -113,7 +111,7 @@ export interface Db {
   seq: Record<string, number>;
 }
 
-export const DB_SCHEMA = 3;
+export const DB_SCHEMA = 6;
 const KEY = 'gg.demo.db';
 
 export function loadDb(): Db | null {

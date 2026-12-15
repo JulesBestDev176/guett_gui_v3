@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
-  cancelOrderInput, customerInput, deliveryInput, orderInput, paymentInput, priceInput, quickSaleInput,
-  type CustomerInput, type DeliveryInput, type OrderInput, type PaymentInput, type PriceInput, type QuickSaleInput,
+  ageBracketInput, cancelOrderInput, customerInput, deliveryInput, orderInput, paymentInput, priceInput, quickSaleInput,
+  type AgeBracketInput, type CustomerInput, type DeliveryInput, type OrderInput, type PaymentInput, type PriceInput, type QuickSaleInput,
 } from '@guettgui/contracts';
 import { z } from 'zod';
 import { CheckPolicies } from '../../../core/policies';
@@ -55,10 +55,30 @@ export class SalesController {
     return this.svc.brackets();
   }
 
+  @Post('age-brackets')
+  @CheckPolicies('manage', 'Referential')
+  createAgeBracket(@Body(new ZodPipe(ageBracketInput)) i: AgeBracketInput) {
+    return this.svc.createAgeBracket(i);
+  }
+
+  @Delete('age-brackets/:id')
+  @HttpCode(204)
+  @CheckPolicies('manage', 'Referential')
+  deleteAgeBracket(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.deleteAgeBracket(id);
+  }
+
   @CheckPolicies('read', 'Sales')
   @Get('prices')
   prices() {
     return this.svc.prices();
+  }
+
+  @Delete('prices/:id')
+  @HttpCode(204)
+  @CheckPolicies('manage', 'Sales')
+  deletePrice(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.deletePrice(id);
   }
 
   @CheckPolicies('create', 'Sales')

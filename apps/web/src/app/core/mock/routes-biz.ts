@@ -136,6 +136,18 @@ export function registerBiz(s: MockServer): void {
 
   // ---------------- Prix et disponibilités ----------------
   r.get('/age-brackets', (ctx) => ctx.db.brackets);
+  r.post('/age-brackets', (ctx) => {
+    const i = ctx.req.body as { code: string; minDays: number; maxDays: number | null; label: string };
+    if (ctx.db.brackets.some((b) => b.code === i.code)) throw new ApiProblem(409, 'DUPLICATE_BRACKET', `La tranche « ${i.label} » existe déjà.`);
+    const b = { id: newId(), code: i.code, label: i.label, minDays: i.minDays, maxDays: i.maxDays };
+    ctx.db.brackets.push(b);
+    return b;
+  });
+  r.delete('/age-brackets/:id', (ctx) => {
+    const idx = ctx.db.brackets.findIndex((b) => b.id === ctx.params['id']);
+    if (idx === -1) notFound('Tranche d\u2019\u00e2ge');
+    ctx.db.brackets.splice(idx, 1);
+  });
   r.get('/prices', (ctx) => ctx.db.prices.filter((p) => p.validTo === null || p.validTo >= ctx.today).map((p) => ctx.v.price(p)));
   r.post('/prices', (ctx) => {
     const i = ctx.parse(priceInput);
@@ -148,6 +160,11 @@ export function registerBiz(s: MockServer): void {
     ctx.db.prices.push(p);
     ctx.log('PriceItem', p.id, 'a changé un prix', '/ventes/prix', 'UPDATE');
     return ctx.v.price(p);
+  }, 'admin');
+  r.delete('/prices/:id', (ctx) => {
+    const idx = ctx.db.prices.findIndex((p) => p.id === ctx.params['id']);
+    if (idx === -1) notFound('Prix');
+    ctx.db.prices.splice(idx, 1);
   }, 'admin');
   r.get('/availability', (ctx) => {
     const breedId = ctx.req.query.get('breedId') ?? ctx.db.breeds[0]?.id ?? '';

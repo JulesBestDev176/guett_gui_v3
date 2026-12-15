@@ -11,7 +11,7 @@ import { EggsService } from './application/eggs.service';
 export interface StockCollectionRef {
   id: string;
   breedId: string;
-  groupId: string;
+  poolId: string;
   date: LocalDate;
   available: number;
   ageDays: number;
@@ -25,12 +25,12 @@ export interface StockCollectionRef {
 export class EggsFacade {
   constructor(private readonly prisma: PrismaService, private readonly eggs: EggsService, private readonly breeding: BreedingFacade, private readonly time: FarmTime) {}
 
-  private async withLotCodes(db: Db | PrismaService, rows: Array<{ id: string; breedId: string; groupId: string; collectedOn: Date; available: number; fertility: EggFertility; eggLotId: string }>, today: LocalDate): Promise<StockCollectionRef[]> {
+  private async withLotCodes(db: Db | PrismaService, rows: Array<{ id: string; breedId: string; poolId: string; collectedOn: Date; available: number; fertility: EggFertility; eggLotId: string }>, today: LocalDate): Promise<StockCollectionRef[]> {
     const lots = rows.length ? await db.eggLot.findMany({ where: { farmId: Context.farmId(), id: { in: [...new Set(rows.map((c) => c.eggLotId))] } }, select: { id: true, code: true } }) : [];
     const code = new Map(lots.map((l) => [l.id, l.code]));
     return rows.map((c) => {
       const date = toLocal(c.collectedOn);
-      return { id: c.id, breedId: c.breedId, groupId: c.groupId, date, available: c.available, ageDays: eggAge(date, today), fertility: c.fertility, lotId: c.eggLotId, lotCode: code.get(c.eggLotId) ?? '—' };
+      return { id: c.id, breedId: c.breedId, poolId: c.poolId, date, available: c.available, ageDays: eggAge(date, today), fertility: c.fertility, lotId: c.eggLotId, lotCode: code.get(c.eggLotId) ?? '—' };
     });
   }
 
@@ -85,10 +85,10 @@ export class EggsFacade {
     };
   }
 
-  /** Groupes dont la ponte est saisie à la date donnée (tâche « Ponte »). */
-  async groupsCollectedOn(date: LocalDate): Promise<Set<string>> {
-    const rows = await this.prisma.eggCollection.findMany({ where: { farmId: Context.farmId(), collectedOn: fromLocal(date) }, select: { groupId: true } });
-    return new Set(rows.map((r) => r.groupId));
+  /** Pools dont la ponte est saisie à la date donnée (tâche « Ponte »). */
+  async poolsCollectedOn(date: LocalDate): Promise<Set<string>> {
+    const rows = await this.prisma.eggCollection.findMany({ where: { farmId: Context.farmId(), collectedOn: fromLocal(date) }, select: { poolId: true } });
+    return new Set(rows.map((r) => r.poolId));
   }
 
   /** Œufs ramassés par race depuis une date (bilans). */
@@ -97,11 +97,11 @@ export class EggsFacade {
     return new Map(rows.map((r) => [r.breedId, r._sum.collected ?? 0]));
   }
 
-  /** Date, groupe, race et code de lot des collectes par id (origine des chargements). */
-  async collectionsInfo(ids: string[], db: Db | PrismaService = this.prisma): Promise<Map<string, { date: LocalDate; groupId: string; breedId: string; lotCode: string }>> {
+  /** Date, pool, race et code de lot des collectes par id (origine des chargements). */
+  async collectionsInfo(ids: string[], db: Db | PrismaService = this.prisma): Promise<Map<string, { date: LocalDate; poolId: string; breedId: string; lotCode: string }>> {
     if (ids.length === 0) return new Map();
     const rows = await db.eggCollection.findMany({ where: { farmId: Context.farmId(), id: { in: ids } }, include: { eggLot: { select: { code: true } } } });
-    return new Map(rows.map((c) => [c.id, { date: toLocal(c.collectedOn), groupId: c.groupId, breedId: c.breedId, lotCode: c.eggLot.code }]));
+    return new Map(rows.map((c) => [c.id, { date: toLocal(c.collectedOn), poolId: c.poolId, breedId: c.breedId, lotCode: c.eggLot.code }]));
   }
 
   /** Collectes candidates à un chargement : race, fécondées, disponibles, ramassées jusqu'à aujourd'hui. */

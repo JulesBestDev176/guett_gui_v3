@@ -7,8 +7,8 @@ export type EggFreshness = 'FRESH' | 'SOON' | 'EXPIRED';
 export interface EggCollection extends WithMeta {
   id: string;
   date: string;
-  groupId: string;
-  groupCode: string;
+  poolId: string;
+  poolCode: string;
   breedId: string;
   collected: number;
   damaged: number;
@@ -51,7 +51,7 @@ export interface LayingDay {
 
 export const eggCollectionInput = z.object({
   date: localDate,
-  groupId: z.string().uuid(),
+  poolId: z.string().uuid(),
   collected: nonNegInt.max(10000),
   damaged: nonNegInt.max(10000).default(0),
   notes: note,

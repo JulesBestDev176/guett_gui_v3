@@ -54,9 +54,13 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
       </div>
       <select class="field mt-3" [(ngModel)]="addType" aria-label="Origine">
         <option value="PURCHASE">Achat</option>
-        <option value="BORN">Nes ici</option>
+        <option value="BORN">Nes ici (naissance)</option>
       </select>
-      <button class="btn btn-primary mt-4" [disabled]="!poolId || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
+      <label class="label mt-3" for="add-date-b">
+        {{ addType === 'PURCHASE' ? "Date d'achat" : 'Date de naissance / eclosion' }}
+        <input id="add-date-b" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
+      </label>
+      <button class="btn btn-primary mt-4" [disabled]="!poolId || !addDate || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>
     </gg-sheet>
@@ -64,12 +68,13 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
 })
 export class BreedersPage {
   protected readonly session = inject(Session);
-  private readonly fmt = inject(Format);
+  protected readonly fmt = inject(Format);
   protected readonly pools = query<BreederPool[]>(() => ['breeder-pools'], () => '/breeder-pools');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly adding = signal(false);
   protected poolId = '';
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';
+  protected addDate = this.fmt.today();
   protected readonly malesToAdd = signal(0);
   protected readonly femalesToAdd = signal(0);
   protected readonly addCmd = command(
@@ -85,12 +90,13 @@ export class BreedersPage {
     this.poolId = this.pools.data()?.[0]?.id ?? this.breeds.data()?.[0]?.id ?? '';
     this.malesToAdd.set(0);
     this.femalesToAdd.set(0);
+    this.addDate = this.fmt.today();
     this.adding.set(true);
   }
 
   add() {
     this.addCmd.mutate(
-      { date: this.fmt.today(), type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd() },
+      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd() },
       { onSuccess: () => { this.adding.set(false); } },
     );
   }

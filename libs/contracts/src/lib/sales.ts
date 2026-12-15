@@ -13,6 +13,14 @@ export interface Customer extends WithMeta {
   ordersCount: number;
 }
 
+export const ageBracketInput = z.object({
+  code: z.string().min(1).max(20),
+  minDays: z.number().int().min(0),
+  maxDays: z.number().int().positive().nullable(),
+  label: shortText,
+}).strict();
+export type AgeBracketInput = z.infer<typeof ageBracketInput>;
+
 export const customerInput = z.object({
   name: shortText,
   phone: z.string().trim().max(30).optional(),

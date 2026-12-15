@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localDate, note, posInt, shortText, type ActorRef, type RateValue, type WithMeta } from './common';
+import { localDate, nonNegInt, note, posInt, shortText, type ActorRef, type RateValue, type WithMeta } from './common';
 
 export interface Housing extends WithMeta {
   id: string;
@@ -8,6 +8,7 @@ export interface Housing extends WithMeta {
   capacity: number;
   occupied: number;
   free: number;
+  inMaintenance: boolean;
 }
 
 export const housingInput = z.object({
@@ -15,6 +16,14 @@ export const housingInput = z.object({
   kind: z.enum(['BROODER', 'GROWER', 'BREEDERS', 'ISOLATION']),
   capacity: posInt.max(100000),
 }).strict();
+
+export const updateHousingInput = z.object({
+  name: shortText.optional(),
+  kind: z.enum(['BROODER', 'GROWER', 'BREEDERS', 'ISOLATION']).optional(),
+  capacity: posInt.max(100000).optional(),
+  inMaintenance: z.boolean().optional(),
+}).strict();
+export type UpdateHousingInput = z.infer<typeof updateHousingInput>;
 
 export type LotEventType = 'TRANSFER_IN' | 'DEATH' | 'SALE' | 'CULL' | 'SPLIT_OUT' | 'SPLIT_IN' | 'PROMOTION' | 'MOVE' | 'ADJUSTMENT' | 'VACCINATION';
 
@@ -63,6 +72,19 @@ export type DeathInput = z.infer<typeof deathInput>;
 export const moveLotInput = z.object({ date: localDate, housingId: z.string().uuid() }).strict();
 export const adjustLotInput = z.object({ date: localDate, delta: z.number().int().refine((v) => v !== 0), reason: z.string().min(3).max(200) }).strict();
 export const splitLotInput = z.object({ date: localDate, males: z.number().int().min(0), females: z.number().int().min(0) }).strict();
-export const promoteInput = z.object({ date: localDate, count: posInt, sex: z.enum(['MALE', 'FEMALE']), groupId: z.string().uuid().optional() }).strict();
+export const promoteInput = z.object({
+  date: localDate,
+  males: nonNegInt.max(9999),
+  females: nonNegInt.max(9999),
+}).strict().refine((d) => d.males + d.females > 0, { message: 'Au moins un animal' });
+export type PromoteInput = z.infer<typeof promoteInput>;
 export const weighingInput = z.object({ date: localDate, sampleSize: posInt, totalGrams: posInt }).strict();
 export const lotNoteInput = z.object({ note }).strict();
+
+/** Fermeture manuelle d'un lot avec sort des animaux restants. */
+export const closeLotInput = z.object({
+  date: localDate,
+  reason: z.string().trim().max(500).optional(),
+  remainderFate: z.enum(['SOLD', 'DEAD', 'CULLED']),
+}).strict();
+export type CloseLotInput = z.infer<typeof closeLotInput>;

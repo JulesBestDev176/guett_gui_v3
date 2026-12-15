@@ -71,6 +71,10 @@ export const ERROR_CODES = [
   'INBREEDING_RISK',
   /** Action impossible dans l'état actuel de la ressource (ex. confirmer une dépense annulée). */
   'INVALID_STATE',
+  'CAPACITY_TOO_SMALL',
+  'HOUSING_OCCUPIED',
+  'DUPLICATE_BRACKET',
+  'GROUP_HAS_HISTORY',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

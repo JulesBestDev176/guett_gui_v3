@@ -4,11 +4,11 @@ import type { Breed, HistoricalHatch, Housing, RearingLot } from '@guettgui/cont
 import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-lots',
-  imports: [RouterLink, Chips, Icon, PageHeader, ProductionNav, StateView],
+  imports: [RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Lots" kicker="Production" [main]="true" />
@@ -18,7 +18,7 @@ import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '
         <div class="kpi"><span class="kpi-value">{{ fmt.number(total()) }}</span><span class="kpi-label">Sujets présents</span></div>
         <div class="kpi"><span class="kpi-value">{{ fmt.number(reserved()) }}</span><span class="kpi-label">Réservés</span></div>
       </div>
-      <div class="-mx-4 mt-4 overflow-x-auto px-4 pb-1"><gg-chips [options]="filters()" [(value)]="breed" label="Race" /></div>
+      <div class="mt-4"><gg-segmented [options]="filters()" [(value)]="breed" label="Race des lots" [scrollable]="true" /></div>
 
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!shown().length) { <div class="mt-3"><gg-state title="Aucun lot" message="Les poussins sortis des couveuses forment un lot." icon="chick" /></div> }

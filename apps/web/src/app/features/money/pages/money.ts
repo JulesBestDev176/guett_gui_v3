@@ -1,30 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { addDays } from '@guettgui/domain';
 import { RouterLink } from '@angular/router';
 import type { Expense, MoneySummary } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Avatar, Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-money',
-  imports: [FormsModule, RouterLink, Avatar, Icon, PageHeader, StateView, LabelPipe],
+  imports: [RouterLink, Avatar, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Finances" [main]="true" />
     <div class="page">
       <a routerLink="/argent/caisse" class="btn btn-outline mb-4 w-full">Voir la caisse</a>
-      <label class="label" for="money-period">Période du bilan</label>
-      <select id="money-period" class="field" [ngModel]="period()" (ngModelChange)="period.set($event)">
-        <option value="month">Par mois</option><option value="year">Par année</option><option value="all">Toutes périodes</option>
-      </select>
+      <gg-segmented [options]="periodOptions" [(value)]="period" label="Période du bilan" />
       @if (period() !== 'all') {
       <div class="mt-3 flex items-center justify-between">
-        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" [attr.aria-label]="period() === 'year' ? 'Année précédente' : 'Mois précédent'" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
-        <span class="chip on !min-h-10 capitalize">{{ period() === 'year' ? year() : monthLabel() }}</span>
-        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" [attr.aria-label]="period() === 'year' ? 'Année suivante' : 'Mois suivant'" [disabled]="period() === 'year' ? year() >= currentYear : month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" [attr.aria-label]="period() === 'year' ? 'Année précédente' : period() === 'day' ? 'Jour précédent' : 'Mois précédent'" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
+        <span class="chip on !min-h-10 capitalize">{{ period() === 'year' ? year() : period() === 'day' ? fmt.day(day(), { relative: false }) : monthLabel() }}</span>
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" [attr.aria-label]="period() === 'year' ? 'Année suivante' : period() === 'day' ? 'Jour suivant' : 'Mois suivant'" [disabled]="period() === 'year' ? year() >= currentYear : period() === 'day' ? day() >= fmt.today() : month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
       </div>
       }
       @if (q.data(); as s) {
@@ -108,17 +105,28 @@ export class MoneyPage {
   protected readonly session = inject(Session);
   protected readonly current = this.fmt.today().slice(0, 7);
   protected readonly month = signal(this.current);
+  protected readonly day = signal(this.fmt.today());
   protected readonly currentYear = Number(this.current.slice(0, 4));
   protected readonly year = signal(this.currentYear);
-  protected readonly period = signal<'month' | 'year' | 'all'>('all');
+  protected readonly period = signal<string | null>('all');
+  protected readonly periodOptions = [
+    { value: 'day', label: 'Jour' },
+    { value: 'month', label: 'Mois' },
+    { value: 'year', label: 'Année' },
+    { value: 'all', label: 'Tout' },
+  ];
   protected readonly periodKey = computed(() => this.period() === 'all' ? 'all'
-    : this.period() === 'year' ? String(this.year()).padStart(4, '0') : this.month());
+    : this.period() === 'year' ? String(this.year()).padStart(4, '0') : this.period() === 'day' ? this.day() : this.month());
   protected readonly q = query<MoneySummary>(() => ['money', this.periodKey()], () => '/money/summary', () => ({ month: this.periodKey() }));
   protected readonly expenses = query<Expense[]>(() => ['expenses', this.periodKey()], () => '/expenses', () => ({ month: this.periodKey() }));
   protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month()}-15T12:00:00Z`)));
   protected readonly confirm = command((api, x: { id: string; skip: boolean }) => api.post(`/expenses/${x.id}/confirm`, { skip: x.skip }), { success: (_o, x) => (x.skip ? 'Ignorée pour ce mois' : 'Dépense confirmée') });
 
   shift(d: number) {
+    if (this.period() === 'day') {
+      this.day.update((day) => addDays(day, d));
+      return;
+    }
     if (this.period() === 'year') {
       this.year.update((year) => Math.max(1, Math.min(year + d, this.currentYear)));
       return;

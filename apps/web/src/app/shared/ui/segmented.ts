@@ -11,7 +11,7 @@ export interface Option<T> {
   selector: 'gg-segmented',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="seg" role="radiogroup" [attr.aria-label]="label()">
+    <div class="seg" [class.seg-scroll]="scrollable()" role="radiogroup" [attr.aria-label]="label()">
       @for (o of options(); track o.value) {
         <button type="button" role="radio" [attr.aria-checked]="o.value === value()" [disabled]="o.disabled" (click)="value.set(o.value)">{{ o.label }}</button>
       }
@@ -22,6 +22,7 @@ export class Segmented<T> {
   readonly options = input.required<Option<T>[]>();
   readonly value = model<T | null>(null);
   readonly label = input('');
+  readonly scrollable = input(false);
 }
 
 /** Puces de choix : une seule (radio) ou plusieurs (`multiple`). */

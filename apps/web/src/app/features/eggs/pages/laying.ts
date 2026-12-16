@@ -8,24 +8,20 @@ import { query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Toasts } from '../../../core/ui/toast';
-import { Icon, PageHeader, StateView, Stepper } from '../../../shared/ui';
+import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-laying',
-  imports: [Icon, PageHeader, RouterLink, StateView, Stepper],
+  imports: [Icon, PageHeader, RouterLink, Segmented, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Saisir la ponte" backTo="/oeufs" />
     <div class="page !pb-40">
-      <div class="flex gap-2">
-        @for (d of dates(); track d.value) {
-          <button type="button" class="chip" [attr.aria-pressed]="date() === d.value" (click)="date.set(d.value)">{{ d.label }}</button>
-        }
-      </div>
-      <label class="mt-3 block text-[14px] font-medium" for="collection-date">
-        Date
-        <input id="collection-date" class="field mt-1" type="date" [value]="date()" [max]="maxDate()" (change)="setDate($event)" />
-      </label>
+      <gg-segmented [options]="dates()" [value]="dateTab()" (valueChange)="chooseDate($event)" label="Date de la ponte" />
+      @if (customDate()) {
+        <label class="sr-only" for="collection-date">Choisir une date</label>
+        <input id="collection-date" class="field mt-2 !min-h-11" type="date" [value]="date()" [max]="maxDate()" (change)="setDate($event)" />
+      }
 
       <h2 class="section-title">Groupe de reproductrices</h2>
       @if (pools.isPending()) {
@@ -39,25 +35,10 @@ import { Icon, PageHeader, StateView, Stepper } from '../../../shared/ui';
           <a class="btn btn-outline" routerLink="/reproducteurs">Voir les reproductrices</a>
         </gg-state>
       } @else {
-        <div class="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Groupe de reproductrices">
-          @for (p of pools.data() ?? []; track p.id) {
-            <button type="button" role="radio" [attr.aria-checked]="poolId() === p.id"
-                    class="chip relative !h-auto !min-h-0 !items-start !justify-start !px-3 !py-2 flex-col gap-0.5 text-left"
-                    [class.on]="poolId() === p.id"
-                    (click)="pick(p.id)">
-              @if (doneFor(p.id)) {
-                <gg-icon name="check" [size]="12" [stroke]="3" class="absolute right-1.5 top-1.5" />
-              }
-              <span class="font-semibold leading-tight">{{ breedName(p.breedId) }}</span>
-              <span class="text-[12px] leading-tight opacity-80">
-                ♀ {{ p.females }}{{ p.noMale ? '' : ' · ♂ ' + p.males }}
-              </span>
-              @if (doneFor(p.id); as c) {
-                <span class="text-[11px] leading-tight opacity-70">{{ c.collected }} œufs ✓</span>
-              }
-            </button>
-          }
-        </div>
+        <gg-segmented [options]="poolOptions()" [value]="poolId()" (valueChange)="pick($event)" label="Groupe de reproductrices" [scrollable]="true" />
+        @if (selected(); as p) {
+          <p class="hint mt-2">{{ p.females }} poule{{ p.females === 1 ? '' : 's' }} · {{ p.males }} coq{{ p.males === 1 ? '' : 's' }}</p>
+        }
       }
 
       @if (poolId()) {
@@ -97,7 +78,7 @@ import { Icon, PageHeader, StateView, Stepper } from '../../../shared/ui';
 
     @if (poolId()) {
       <div class="bottom-bar">
-        <button class="btn btn-primary" [disabled]="!poolId() || saving()" (click)="save()">
+        <button class="btn btn-primary" [disabled]="!poolId() || waitingForDay() || saving()" (click)="save()">
           {{ saving() ? 'Enregistrement...' : 'Enregistrer ' + collected() + ' œuf' + (collected() !== 1 ? 's' : '') + ' · ' + selectedBreedName() }}
         </button>
       </div>
@@ -118,10 +99,12 @@ export class LayingPage {
   protected readonly damaged = signal(0);
   protected readonly notes = signal('');
   protected readonly saving = signal(false);
+  private loadedSelection = "";
 
   protected readonly pools = query<BreederPool[]>(() => ['breeder-pools'], () => '/breeder-pools');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly done = query<EggCollection[]>(() => ['egg-collections', this.date()], () => '/egg-collections', () => ({ date: this.date() }));
+  protected readonly waitingForDay = computed(() => this.outbox.online() && this.done.isPending());
   protected readonly history = query<LayingDay[]>(() => ['eggs-laying-7'], () => '/eggs/laying', () => ({ days: 7 }));
 
   protected readonly selected = computed(() => this.pools.data()?.find((p) => p.id === this.poolId()) ?? null);
@@ -155,20 +138,48 @@ export class LayingPage {
         if (next) this.pick(next.id);
       }
     });
+    effect(() => {
+      const group = this.poolId();
+      const collections = this.done.data();
+      if (!group || !collections) return;
+      const key = `${this.date()}:${group}`;
+      if (key === this.loadedSelection) return;
+      this.loadedSelection = key;
+      const row = collections.find((entry) => entry.poolId === group);
+      this.collected.set(row?.collected ?? 0);
+      this.damaged.set(row?.damaged ?? 0);
+    });
   }
 
-  protected readonly dates = computed(() => {
-    const t = this.fmt.today();
-    return [
-      { value: t, label: "Aujourd\u2019hui" },
-      { value: addDays(t, -1), label: 'Hier' },
-      { value: addDays(t, -2), label: this.fmt.day(addDays(t, -2), { relative: false }) },
-    ];
-  });
+  protected readonly customDate = signal(false);
+  protected readonly dateTab = computed(() => this.customDate() ? 'other' : this.date());
+  protected readonly dates = computed(() => [
+    { value: this.maxDate(), label: 'Aujourd’hui' },
+    { value: addDays(this.maxDate(), -1), label: 'Hier' },
+    { value: 'other', label: 'Autre date' },
+  ]);
+  protected readonly poolOptions = computed(() => (this.pools.data() ?? []).map((p) => {
+    const name = this.breedName(p.breedId) || 'Groupe';
+    return { value: p.id, label: this.doneFor(p.id) ? name + ' ✓' : name };
+  }));
+
+  protected chooseDate(value: string | null) {
+    if (!value) return;
+    this.customDate.set(value === 'other');
+    if (value !== 'other') this.changeDate(value);
+  }
 
   setDate(event: Event) {
     const target = event.target;
-    if (target instanceof HTMLInputElement && target.value) this.date.set(target.value as LocalDate);
+    if (target instanceof HTMLInputElement && target.value && target.value <= this.maxDate()) this.changeDate(target.value);
+  }
+
+  private changeDate(date: LocalDate) {
+    if (date === this.date()) return;
+    this.date.set(date);
+    this.collected.set(0);
+    this.damaged.set(0);
+    this.notes.set('');
   }
 
   doneFor(poolId: string) {
@@ -179,7 +190,8 @@ export class LayingPage {
     return this.breeds.data()?.find((b) => b.id === id)?.name ?? '';
   }
 
-  pick(id: string) {
+  pick(id: string | null) {
+    if (!id) return;
     this.poolId.set(id);
     const existing = this.doneFor(id);
     this.collected.set(existing?.collected ?? 0);
@@ -189,7 +201,7 @@ export class LayingPage {
 
   async save() {
     const p = this.selected();
-    if (!p) return;
+    if (!p || this.waitingForDay()) return;
     const label = this.breedName(p.breedId);
     this.saving.set(true);
     try {

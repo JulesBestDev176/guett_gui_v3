@@ -8,10 +8,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <nav class="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" aria-label="Production">
+    <nav class="seg seg-scroll mb-4" aria-label="Production">
       @for (l of links; track l.path) {
         <a [routerLink]="l.path" routerLinkActive #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null"
-          class="chip !min-h-10 shrink-0 !px-3.5 !text-[14px]" [class.on]="rla.isActive">{{ l.label }}</a>
+          class="focus-visible:outline-2">{{ l.label }}</a>
       }
     </nav>
   `,

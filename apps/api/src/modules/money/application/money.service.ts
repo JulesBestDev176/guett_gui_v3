@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { cashSummary, type CashOpeningInput, type MoneySummary } from '@guettgui/contracts';
+import { isLocalDate } from '@guettgui/domain';
 import { AuditService } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
 import { fromLocal, toLocal } from '../../../core/dates';
@@ -62,12 +63,13 @@ export class MoneyService {
     const today = await this.time.today();
     const isYear = monthParam !== undefined && /^[1-9]\d{3}$/.test(monthParam);
     const isAll = monthParam === 'all';
-    const month = isYear || isAll || (monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam))
+    const isDay = !!monthParam && isLocalDate(monthParam);
+    const month = isYear || isAll || isDay || (monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam))
       ? monthParam! : today.slice(0, 7);
-    const from = isAll ? '0001-01-01' : isYear ? `${month}-01-01` : `${month}-01`;
-    const to = isAll ? '9999-12-31' : isYear ? `${month}-12-31` : lastDayOf(month);
+    const from = isDay ? month : isAll ? '0001-01-01' : isYear ? `${month}-01-01` : `${month}-01`;
+    const to = isDay ? month : isAll ? '9999-12-31' : isYear ? `${month}-12-31` : lastDayOf(month);
     // Génère les dépenses récurrentes du mois à confirmer (idempotent).
-    if (!isAll && !isYear) await this.prisma.tx((db) => this.finance.generatePendingRecurring(db, today, month));
+    if (!isAll && !isYear && !isDay) await this.prisma.tx((db) => this.finance.generatePendingRecurring(db, today, month));
     const [pays, totals, pendingRecurring, receivables, members] = await Promise.all([
       this.sales.paymentsInRange(from, to),
       this.finance.expenseTotals(from, to),

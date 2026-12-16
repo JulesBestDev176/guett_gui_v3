@@ -1,5 +1,5 @@
 import { estimateHatchDate, type PurchaseAgeUnit } from '../data-access/purchase-age';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,20 +7,23 @@ import type { Breed, BreederPool } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-breeders',
-  imports: [FormsModule, RouterLink, Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper],
+  imports: [FormsModule, RouterLink, Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Reproducteurs" kicker="Production" [main]="true" />
     <div class="page">
       <gg-production-nav />
+      @if (raceTabs().length > 1) {
+        <gg-segmented [options]="raceTabs()" [(value)]="selectedRace" label="Race des reproducteurs" [scrollable]="true" />
+      }
       @if (pools.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else {
         <div class="mt-3 flex flex-col gap-3">
-          @for (p of pools.data(); track p.id) {
+          @for (p of visiblePools(); track p.id) {
             <a [routerLink]="['/reproducteurs', p.id]" class="card flex items-center gap-3">
               <span class="row-icon text-[14px] font-semibold">{{ breed(p.breedId)?.shortCode ?? '?' }}</span>
               <span class="flex-1">
@@ -82,6 +85,11 @@ export class BreedersPage {
   protected readonly fmt = inject(Format);
   protected readonly pools = query<BreederPool[]>(() => ['breeder-pools'], () => '/breeder-pools');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
+  protected readonly selectedRace = signal<string | null>('');
+  protected readonly raceTabs = computed(() => [{ value: '', label: 'Toutes' },
+    ...(this.breeds.data() ?? []).map((breed) => ({ value: breed.id, label: breed.name }))]);
+  protected readonly visiblePools = computed(() => (this.pools.data() ?? [])
+    .filter((pool) => !this.selectedRace() || pool.breedId === this.selectedRace()));
   protected readonly adding = signal(false);
   protected breedId = '';
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';

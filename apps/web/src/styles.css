@@ -466,7 +466,30 @@
     font-size: 15px;
     font-weight: 500;
   }
-  .seg > button[aria-checked='true'] {
+  .seg-scroll {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .seg-scroll > button {
+    flex: 1 0 auto;
+    padding-inline: 0.65rem;
+    white-space: nowrap;
+  }
+  .seg > a {
+    flex: 1 0 auto;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.35rem;
+    border-radius: 12px;
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .seg > button[aria-checked='true'],
+  .seg > a[aria-current='page'] {
     background: #fff;
     color: var(--color-ink);
     font-weight: 600;

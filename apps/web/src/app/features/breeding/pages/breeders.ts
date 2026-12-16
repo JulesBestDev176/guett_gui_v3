@@ -1,3 +1,4 @@
+import { estimateHatchDate, type PurchaseAgeUnit } from '../data-access/purchase-age';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
@@ -58,11 +59,22 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
         <input id="add-date-b" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
       </label>
       @if (addType === 'PURCHASE') {
-        <label class="label mt-3" for="birth-date-b">Date de naissance ou d’éclosion (facultative)</label>
-        <input id="birth-date-b" class="field" type="date" [max]="addDate || fmt.today()" [(ngModel)]="hatchedOn" />
-        @if (hatchedOn && hatchedOn > addDate) { <p class="hint mt-1">La naissance doit précéder ou coïncider avec l’achat.</p> }
+        <div class="mt-3 grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="purchase-age-b">Âge à l’achat (facultatif)</label>
+            <input id="purchase-age-b" class="field" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
+          </div>
+          <div>
+            <label class="label" for="purchase-unit-b">Unité de l’âge</label>
+            <select id="purchase-unit-b" class="field" [(ngModel)]="purchaseAgeUnit">
+              <option value="days">Jours</option>
+              <option value="months">Mois</option>
+            </select>
+          </div>
+        </div>
+        @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
-      <button class="btn btn-primary mt-4" [disabled]="!breedId || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && hatchedOn > addDate) || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
+      <button class="btn btn-primary mt-4" [disabled]="!breedId || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && estimatedHatchDate() === null) || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>
     </gg-sheet>
@@ -76,7 +88,8 @@ export class BreedersPage {
   protected readonly adding = signal(false);
   protected breedId = '';
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';
-  protected hatchedOn = '';
+  protected purchaseAge: number | null = null;
+  protected purchaseAgeUnit: PurchaseAgeUnit = 'days';
   protected addDate = this.fmt.today();
   protected readonly malesToAdd = signal(0);
   protected readonly femalesToAdd = signal(0);
@@ -98,16 +111,20 @@ export class BreedersPage {
 
   openAdd() {
     this.breedId = this.breeds.data()?.find((breed) => breed.active)?.id ?? '';
-    this.hatchedOn = ''; this.malesToAdd.set(0);
+    this.purchaseAge = null; this.purchaseAgeUnit = 'days'; this.malesToAdd.set(0);
     this.femalesToAdd.set(0);
     this.addDate = this.fmt.today();
     this.adding.set(true);
   }
 
+  protected estimatedHatchDate() {
+    return estimateHatchDate(this.addDate, this.purchaseAge, this.purchaseAgeUnit);
+  }
+
   add() {
-    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.hatchedOn > this.addDate)) return;
+    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.estimatedHatchDate() === null)) return;
     this.addCmd.mutate(
-      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.hatchedOn || undefined : undefined },
+      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.estimatedHatchDate() ?? undefined : undefined },
       { onSuccess: () => { this.adding.set(false); } },
     );
   }

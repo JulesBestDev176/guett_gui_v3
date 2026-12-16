@@ -1,3 +1,4 @@
+import { estimateHatchDate, type PurchaseAgeUnit } from '../data-access/purchase-age';
 import { diffDays } from '@guettgui/domain';
 import { ChangeDetectionStrategy, Component, inject, input, signal, type Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -45,7 +46,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
                 <span class="block font-medium">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ' · ' + (e.sex === 'MALE' ? 'Coqs' : 'Poules') : '' }}{{ e.subGroup ? ' · ' + e.subGroup : '' }}{{ e.reason ? ' · ' + e.reason : '' }}</span>
                 <span class="row-sub block">{{ fmt.day(e.date) }} · par {{ e.by.name }}</span>
                 @if (e.hatchedOn; as birth) {
-                  <span class="row-sub block">Nés le {{ fmt.day(birth, { relative: false }) }} · {{ ageDays(birth) }} j</span>
+                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} · {{ ageDays(birth) }} j</span>
                 } @else if (e.type === 'PURCHASE' || e.type === 'BORN') {
                   <span class="row-sub block">Âge non renseigné</span>
                 }
@@ -72,15 +73,26 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         <input id="add-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
       </label>
       @if (addType === 'PURCHASE') {
-        <label class="label mt-3" for="birth-date">Date de naissance ou d’éclosion (facultative)</label>
-        <input id="birth-date" class="field" type="date" [max]="addDate || fmt.today()" [(ngModel)]="hatchedOn" />
-        @if (hatchedOn && hatchedOn > addDate) { <p class="hint mt-1">La naissance doit précéder ou coïncider avec l’achat.</p> }
+        <div class="mt-3 grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="purchase-age">Âge à l’achat (facultatif)</label>
+            <input id="purchase-age" class="field" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
+          </div>
+          <div>
+            <label class="label" for="purchase-unit">Unité de l’âge</label>
+            <select id="purchase-unit" class="field" [(ngModel)]="purchaseAgeUnit">
+              <option value="days">Jours</option>
+              <option value="months">Mois</option>
+            </select>
+          </div>
+        </div>
+        @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
       <div class="card-flush mt-4">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>
-      <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && hatchedOn > addDate) || addCmd.isPending()" (click)="add()">
+      <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && estimatedHatchDate() === null) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>
     </gg-sheet>
@@ -142,7 +154,8 @@ export class PoolPage {
   protected readonly malesToAdd = signal(0);
   protected readonly femalesToAdd = signal(0);
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';
-  protected hatchedOn = '';
+  protected purchaseAge: number | null = null;
+  protected purchaseAgeUnit: PurchaseAgeUnit = 'days';
   protected addDate = this.fmt.today();
   protected readonly exitQty = signal(1);
   protected exitSex: ExitSex = 'FEMALE';
@@ -187,7 +200,7 @@ export class PoolPage {
     return labels[type] ?? type;
   }
 
-  openAdd() { this.hatchedOn = ''; this.malesToAdd.set(0); this.femalesToAdd.set(0); this.addDate = this.fmt.today(); this.addOpen.set(true); }
+  openAdd() { this.purchaseAge = null; this.purchaseAgeUnit = 'days'; this.malesToAdd.set(0); this.femalesToAdd.set(0); this.addDate = this.fmt.today(); this.addOpen.set(true); }
   openExit() { this.exitQty.set(1); this.exitDate = this.fmt.today(); this.exitReason = ''; this.exitOpen.set(true); }
   openEdit(e: BreederPoolEventDto) {
     this.editEvent.set(e);
@@ -200,10 +213,14 @@ export class PoolPage {
 
   protected ageDays(birth: string) { return diffDays(this.fmt.today(), birth); }
 
+  protected estimatedHatchDate() {
+    return estimateHatchDate(this.addDate, this.purchaseAge, this.purchaseAgeUnit);
+  }
+
   add() {
-    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.hatchedOn > this.addDate)) return;
+    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.estimatedHatchDate() === null)) return;
     this.addCmd.mutate(
-      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.hatchedOn || undefined : undefined },
+      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.estimatedHatchDate() ?? undefined : undefined },
       { onSuccess: () => this.addOpen.set(false) },
     );
   }

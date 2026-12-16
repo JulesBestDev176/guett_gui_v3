@@ -129,12 +129,12 @@ export class BreedingService {
         const breed = (await db.breed.findFirst({ where: { id, farmId, active: true }, select: { id: true } })) ?? notFound('Race');
         poolId = (await this.findOrCreatePool(db, breed.id)).id;
       }
-      const p = (await db.breederPool.findFirst({ where: { id: poolId, farmId } })) ?? notFound('Groupe de reproducteurs');
-      if (p.status === 'CLOSED') conflict('VALIDATION_FAILED', 'Ce pool est clôturé');
-      await db.breederPool.update({
-        where: { id: p.id },
+      const changed = await db.breederPool.updateMany({
+        where: { id: poolId, farmId, status: 'ACTIVE' },
         data: { maleCount: { increment: i.males }, femaleCount: { increment: i.females }, ...touched() },
       });
+      const p = (await db.breederPool.findFirst({ where: { id: poolId, farmId } })) ?? notFound('Groupe de reproducteurs');
+      if (!changed.count) conflict('VALIDATION_FAILED', 'Ce groupe est clôturé');
       if (i.males > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), hatchedOn, type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
       if (i.females > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), hatchedOn, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
       await this.audit.log(db, { entityType: 'BreederPool', entityId: p.id, summary: `a ajouté ${i.males + i.females} reproducteur(s) (${i.males}♂ ${i.females}♀)`, route: `/reproducteurs/${p.id}`, action: 'ACTION' });

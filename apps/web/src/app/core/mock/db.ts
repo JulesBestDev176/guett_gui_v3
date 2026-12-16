@@ -119,14 +119,33 @@ export function loadDb(): Db | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const db = JSON.parse(raw) as Db;
-    return db.schema === DB_SCHEMA ? db : null;
+    if (db.schema !== DB_SCHEMA) return null;
+    if (ensureBreedPools(db)) saveDb(db);
+    return db;
   } catch {
     return null;
   }
 }
 
+export function ensureBreedPools(db: Db): boolean {
+  const existing = new Set(db.breederPools.map((pool) => pool.breedId));
+  let changed = false;
+  for (const breed of db.breeds) {
+    if (existing.has(breed.id)) continue;
+    db.breederPools.push({
+      id: newId(), breedId: breed.id, maleCount: 0, femaleCount: 0, status: 'ACTIVE',
+      createdAt: breed.createdAt, createdBy: breed.createdBy,
+      updatedAt: breed.updatedAt, updatedBy: breed.updatedBy, version: 1,
+    });
+    existing.add(breed.id);
+    changed = true;
+  }
+  return changed;
+}
+
 export function saveDb(db: Db): void {
   try {
+    ensureBreedPools(db);
     db.idempotency = db.idempotency.slice(-300);
     db.audit = db.audit.slice(-2000);
     localStorage.setItem(KEY, JSON.stringify(db));

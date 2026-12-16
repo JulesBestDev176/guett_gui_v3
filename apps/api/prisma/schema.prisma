@@ -603,6 +603,7 @@ model BreederPoolEvent {
   poolId    String               @map("pool_id") @db.Uuid
   pool      BreederPool          @relation(fields: [poolId], references: [id], onDelete: Restrict)
   date      DateTime             @db.Date
+  hatchedOn DateTime?            @map("hatched_on") @db.Date
   type      BreederPoolEventType
   sex       Sex
   quantity  Int

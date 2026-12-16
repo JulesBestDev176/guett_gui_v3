@@ -110,23 +110,33 @@ export class BreedingService {
   /** Trouve ou crée le pool de la race (upsert). Utilisé en interne et par la façade. */
   async findOrCreatePool(db: Db, breedId: string): Promise<{ id: string; maleCount: number; femaleCount: number }> {
     const farmId = Context.farmId();
-    const existing = await db.breederPool.findUnique({ where: { farmId_breedId: { farmId, breedId } } });
-    if (existing) return existing;
-    return db.breederPool.create({ data: { ...created(), farmId, breedId, maleCount: 0, femaleCount: 0, status: 'ACTIVE' } });
+    return db.breederPool.upsert({
+      where: { farmId_breedId: { farmId, breedId } },
+      create: { ...created(), farmId, breedId, maleCount: 0, femaleCount: 0, status: 'ACTIVE' },
+      update: {},
+    });
   }
 
-  async addBreeders(id: string, i: AddBreedersInput): Promise<PoolDto> {
+  async addBreeders(id: string, i: AddBreedersInput, target: 'pool' | 'breed' = 'pool'): Promise<PoolDto> {
     await this.meta.load();
     const farmId = Context.farmId();
+    if (i.date > await this.time.today()) unprocessable('VALIDATION_FAILED', 'La date d’entrée ne peut pas être dans le futur');
+    const birthDate = i.type === 'BORN' ? i.date : i.hatchedOn;
+    const hatchedOn = birthDate ? fromLocal(birthDate) : null;
     return this.prisma.tx(async (db) => {
-      const p = (await db.breederPool.findFirst({ where: { id, farmId } })) ?? notFound('Pool');
+      let poolId = id;
+      if (target === 'breed') {
+        const breed = (await db.breed.findFirst({ where: { id, farmId, active: true }, select: { id: true } })) ?? notFound('Race');
+        poolId = (await this.findOrCreatePool(db, breed.id)).id;
+      }
+      const p = (await db.breederPool.findFirst({ where: { id: poolId, farmId } })) ?? notFound('Groupe de reproducteurs');
       if (p.status === 'CLOSED') conflict('VALIDATION_FAILED', 'Ce pool est clôturé');
       await db.breederPool.update({
         where: { id: p.id },
         data: { maleCount: { increment: i.males }, femaleCount: { increment: i.females }, ...touched() },
       });
-      if (i.males > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
-      if (i.females > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
+      if (i.males > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), hatchedOn, type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
+      if (i.females > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), hatchedOn, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
       await this.audit.log(db, { entityType: 'BreederPool', entityId: p.id, summary: `a ajouté ${i.males + i.females} reproducteur(s) (${i.males}♂ ${i.females}♀)`, route: `/reproducteurs/${p.id}`, action: 'ACTION' });
       const updated = await db.breederPool.findUniqueOrThrow({ where: { id: p.id }, include: { events: { orderBy: { date: 'desc' } } } });
       return this.view.pool(db, updated, updated.events);

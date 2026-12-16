@@ -53,7 +53,7 @@ export class Views {
       total: p.maleCount + p.femaleCount, femalesPerMale: r.femalesPerMale, noMale: r.noMale,
       ratioStatus,
       status: p.status,
-      events: events.map((e) => ({ id: e.id, date: e.date, type: e.type, sex: e.sex, quantity: e.quantity, subGroup: e.subGroup, reason: e.reason, by: this.actor(e.createdBy), at: e.createdAt })),
+      events: events.map((e) => ({ id: e.id, date: e.date, type: e.type, sex: e.sex, hatchedOn: e.hatchedOn ?? null, quantity: e.quantity, subGroup: e.subGroup, reason: e.reason, by: this.actor(e.createdBy), at: e.createdAt })),
       meta: this.meta(p),
     };
   }

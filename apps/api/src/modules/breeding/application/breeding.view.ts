@@ -33,6 +33,7 @@ export class BreedingView {
       status: p.status,
       events: events.map((e) => ({
         id: e.id, date: toLocal(e.date), type: e.type, sex: e.sex,
+        hatchedOn: e.hatchedOn ? toLocal(e.hatchedOn) : e.type === 'BORN' && !e.lotId ? toLocal(e.date) : null,
         quantity: e.quantity, subGroup: e.subGroup ?? null, reason: e.reason ?? null,
         by: this.meta.actor(e.createdBy), at: e.createdAt.toISOString(),
       })),

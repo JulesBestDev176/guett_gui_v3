@@ -33,7 +33,7 @@ export interface DbFarm extends Row {
 }
 export interface DbBreed extends Row { name: string; shortCode: string; params: { candlingDay: number; hatchStartDay: number; restHours: number; closeDay: number; turningStopDay: number; maturityDays: number }; notes: string | null; active: boolean }
 export interface DbBreederPool extends Row { breedId: string; maleCount: number; femaleCount: number; status: 'ACTIVE' | 'CLOSED' }
-export interface DbBreederPoolEvent extends Row { poolId: string; date: string; type: 'PURCHASE' | 'BORN' | 'DEATH' | 'SALE' | 'CULLED'; sex: 'MALE' | 'FEMALE' | 'MIXED'; quantity: number; subGroup: string | null; reason: string | null }
+export interface DbBreederPoolEvent extends Row { hatchedOn?: string | null; poolId: string; date: string; type: 'PURCHASE' | 'BORN' | 'DEATH' | 'SALE' | 'CULLED'; sex: 'MALE' | 'FEMALE' | 'MIXED'; quantity: number; subGroup: string | null; reason: string | null }
 export interface DbEggLot extends Row { code: string; breedId: string; poolId: string | null; startDate: string; endDate: string; lotDays: number }
 export interface DbCollection extends Row { date: string; poolId: string; breedId: string; collected: number; damaged: number; fertility: 'FERTILE_EXPECTED' | 'NON_FERTILE'; lotId: string; notes: string | null }
 export interface DbEggMovement extends Row { collectionId: string; date: string; type: 'INCUBATION' | 'SALE_HATCHING' | 'SALE_TABLE' | 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'ADJUSTMENT'; quantity: number; refId: string | null; reason: string | null }

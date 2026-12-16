@@ -54,17 +54,30 @@ export function registerOps(s: MockServer): void {
 
   r.get('/breeder-pools', (ctx) => ctx.db.breederPools.map((p) => ctx.v.breederPool(p)));
   r.get('/breeder-pools/:id', (ctx) => ctx.v.breederPool(poolOf(ctx)));
-  r.post('/breeder-pools/:id/add', (ctx) => {
-    const p = poolOf(ctx);
+  const addBreeders = (ctx: Ctx, byBreed = false) => {
     const i = ctx.parse(addBreedersInput);
+    if (i.date > ctx.today) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La date d’entrée ne peut pas être dans le futur');
+    let p: DbBreederPool;
+    if (byBreed) {
+      const breed = ctx.db.breeds.find((item) => item.id === ctx.params['id'] && item.active) ?? notFound('Race');
+      const existing = ctx.db.breederPools.find((pool) => pool.breedId === breed.id);
+      p = existing ?? { id: newId(), ...ctx.stamp(), breedId: breed.id, maleCount: 0, femaleCount: 0, status: 'ACTIVE' };
+      if (!existing) ctx.db.breederPools.push(p);
+    } else {
+      p = poolOf(ctx);
+    }
+    if (p.status === 'CLOSED') throw new ApiProblem(409, 'VALIDATION_FAILED', 'Ce groupe est clôturé');
+    const hatchedOn = i.type === 'BORN' ? i.date : i.hatchedOn ?? null;
     p.maleCount += i.males;
     p.femaleCount += i.females;
     ctx.touch(p);
-    if (i.males > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
-    if (i.females > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
+    if (i.males > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, hatchedOn, type: i.type, sex: 'MALE', quantity: i.males, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
+    if (i.females > 0) ctx.db.breederPoolEvents.push({ id: newId(), ...ctx.stamp(), poolId: p.id, date: i.date, hatchedOn, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null });
     ctx.log('BreederPool', p.id, `a ajoute ${i.males} males et ${i.females} femelles au pool`, `/reproducteurs/${p.id}`, 'ACTION');
     return ctx.v.breederPool(p);
-  });
+  };
+  r.post('/breeder-pools/:id/add', (ctx) => addBreeders(ctx));
+  r.post('/breeds/:id/breeder-pool/add', (ctx) => addBreeders(ctx, true));
   r.post('/breeder-pools/:id/exits', (ctx) => {
     const p = poolOf(ctx);
     const i = ctx.parse(breederExitInput);

@@ -42,6 +42,12 @@ export class BreedingController {
   }
 
   @CheckPolicies('update', 'Breeding')
+  @Post('breeds/:id/breeder-pool/add')
+  addBreedersByBreed(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(addBreedersInput)) i: AddBreedersInput) {
+    return this.svc.addBreeders(id, i, 'breed');
+  }
+
+  @CheckPolicies('update', 'Breeding')
   @Post('breeder-pools/:id/exits')
   recordExit(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(breederExitInput)) i: BreederExitInput) {
     return this.svc.recordExit(id, i);

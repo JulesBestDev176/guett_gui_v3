@@ -1,3 +1,4 @@
+import { diffDays } from '@guettgui/domain';
 import { ChangeDetectionStrategy, Component, inject, input, signal, type Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Breed, BreederPool, BreederPoolEventDto } from '@guettgui/contracts';
@@ -43,6 +44,11 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
               <span class="row-main">
                 <span class="block font-medium">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ' · ' + (e.sex === 'MALE' ? 'Coqs' : 'Poules') : '' }}{{ e.subGroup ? ' · ' + e.subGroup : '' }}{{ e.reason ? ' · ' + e.reason : '' }}</span>
                 <span class="row-sub block">{{ fmt.day(e.date) }} · par {{ e.by.name }}</span>
+                @if (e.hatchedOn; as birth) {
+                  <span class="row-sub block">Nés le {{ fmt.day(birth, { relative: false }) }} · {{ ageDays(birth) }} j</span>
+                } @else if (e.type === 'PURCHASE' || e.type === 'BORN') {
+                  <span class="row-sub block">Âge non renseigné</span>
+                }
               </span>
               <b class="tnum" [class.text-bad]="['DEATH', 'SALE', 'CULLED'].includes(e.type)" [class.text-good]="['PURCHASE', 'BORN'].includes(e.type)">
                 {{ ['DEATH', 'SALE', 'CULLED'].includes(e.type) ? '-' : '+' }}{{ e.quantity }}
@@ -65,11 +71,16 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         {{ addType === 'PURCHASE' ? "Date d'achat" : 'Date de naissance / eclosion' }}
         <input id="add-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
       </label>
+      @if (addType === 'PURCHASE') {
+        <label class="label mt-3" for="birth-date">Date de naissance ou d’éclosion (facultative)</label>
+        <input id="birth-date" class="field" type="date" [max]="addDate || fmt.today()" [(ngModel)]="hatchedOn" />
+        @if (hatchedOn && hatchedOn > addDate) { <p class="hint mt-1">La naissance doit précéder ou coïncider avec l’achat.</p> }
+      }
       <div class="card-flush mt-4">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>
-      <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addCmd.isPending()" (click)="add()">
+      <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && hatchedOn > addDate) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>
     </gg-sheet>
@@ -131,6 +142,7 @@ export class PoolPage {
   protected readonly malesToAdd = signal(0);
   protected readonly femalesToAdd = signal(0);
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';
+  protected hatchedOn = '';
   protected addDate = this.fmt.today();
   protected readonly exitQty = signal(1);
   protected exitSex: ExitSex = 'FEMALE';
@@ -175,7 +187,7 @@ export class PoolPage {
     return labels[type] ?? type;
   }
 
-  openAdd() { this.malesToAdd.set(0); this.femalesToAdd.set(0); this.addDate = this.fmt.today(); this.addOpen.set(true); }
+  openAdd() { this.hatchedOn = ''; this.malesToAdd.set(0); this.femalesToAdd.set(0); this.addDate = this.fmt.today(); this.addOpen.set(true); }
   openExit() { this.exitQty.set(1); this.exitDate = this.fmt.today(); this.exitReason = ''; this.exitOpen.set(true); }
   openEdit(e: BreederPoolEventDto) {
     this.editEvent.set(e);
@@ -186,9 +198,12 @@ export class PoolPage {
     this.editOpen.set(true);
   }
 
+  protected ageDays(birth: string) { return diffDays(this.fmt.today(), birth); }
+
   add() {
+    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.hatchedOn > this.addDate)) return;
     this.addCmd.mutate(
-      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd() },
+      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.hatchedOn || undefined : undefined },
       { onSuccess: () => this.addOpen.set(false) },
     );
   }

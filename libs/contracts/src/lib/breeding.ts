@@ -45,6 +45,7 @@ export interface BreederPoolEventDto {
   id: string;
   date: string;
   type: BreederPoolEventType;
+  hatchedOn?: string | null;
   sex: BreederSex;
   quantity: number;
   subGroup: string | null;
@@ -71,11 +72,15 @@ export interface BreederPool extends WithMeta {
 export const addBreedersInput = z.object({
   date: localDate,
   type: z.enum(['PURCHASE', 'BORN']),
+  hatchedOn: localDate.optional(),
   males: nonNegInt.max(9999),
   females: nonNegInt.max(9999),
   subGroup: z.string().trim().max(80).optional(),
   reason: note,
-}).strict().refine((d) => d.males + d.females > 0, { message: 'Au moins un animal' });
+}).strict().refine((d) => d.males + d.females > 0, { message: 'Au moins un animal' }).refine(
+  (d) => !d.hatchedOn || d.hatchedOn <= d.date,
+  { path: ['hatchedOn'], message: 'La naissance ne peut pas être après l’entrée' },
+);
 export type AddBreedersInput = z.infer<typeof addBreedersInput>;
 
 /** Enregistrer une sortie (décès, vente, réforme). */

@@ -39,16 +39,12 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
       }
     </div>
     <gg-sheet [(open)]="adding" title="Ajouter des reproducteurs">
-      @if (pools.data()?.length) {
-        <select class="field" [(ngModel)]="poolId" aria-label="Race">
-          @for (p of pools.data(); track p.id) { <option [value]="p.id">{{ breed(p.breedId)?.name ?? p.id }}</option> }
-        </select>
-      } @else if (breeds.data()?.length) {
-        <p class="hint">Aucun pool actif. Le pool sera créé automatiquement lors du premier ajout.</p>
-        <select class="field mt-2" [(ngModel)]="poolId" aria-label="Race">
-          @for (b of breeds.data(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
-        </select>
-      }
+      <label class="label" for="breeder-race">Race</label>
+      <select id="breeder-race" class="field" [(ngModel)]="breedId">
+        @for (b of breeds.data() ?? []; track b.id) {
+          @if (b.active) { <option [value]="b.id">{{ b.name }}</option> }
+        }
+      </select>
       <div class="card-flush mt-4">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
@@ -61,7 +57,12 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
         {{ addType === 'PURCHASE' ? "Date d'achat" : 'Date de naissance / eclosion' }}
         <input id="add-date-b" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
       </label>
-      <button class="btn btn-primary mt-4" [disabled]="!poolId || !addDate || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
+      @if (addType === 'PURCHASE') {
+        <label class="label mt-3" for="birth-date-b">Date de naissance ou d’éclosion (facultative)</label>
+        <input id="birth-date-b" class="field" type="date" [max]="addDate || fmt.today()" [(ngModel)]="hatchedOn" />
+        @if (hatchedOn && hatchedOn > addDate) { <p class="hint mt-1">La naissance doit précéder ou coïncider avec l’achat.</p> }
+      }
+      <button class="btn btn-primary mt-4" [disabled]="!breedId || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && hatchedOn > addDate) || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>
     </gg-sheet>
@@ -73,13 +74,14 @@ export class BreedersPage {
   protected readonly pools = query<BreederPool[]>(() => ['breeder-pools'], () => '/breeder-pools');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly adding = signal(false);
-  protected poolId = '';
+  protected breedId = '';
   protected addType: 'PURCHASE' | 'BORN' = 'PURCHASE';
+  protected hatchedOn = '';
   protected addDate = this.fmt.today();
   protected readonly malesToAdd = signal(0);
   protected readonly femalesToAdd = signal(0);
   protected readonly addCmd = command(
-    (api, body: { date: string; type: 'PURCHASE' | 'BORN'; males: number; females: number }) => api.post(`/breeder-pools/${this.poolId}/add`, body),
+    (api, body: { date: string; type: 'PURCHASE' | 'BORN'; males: number; females: number; hatchedOn?: string }) => api.post(`/breeds/${this.breedId}/breeder-pool/add`, body),
     { success: () => 'Ajoute' },
   );
 
@@ -95,16 +97,17 @@ export class BreedersPage {
   }
 
   openAdd() {
-    this.poolId = this.pools.data()?.[0]?.id ?? this.breeds.data()?.[0]?.id ?? '';
-    this.malesToAdd.set(0);
+    this.breedId = this.breeds.data()?.find((breed) => breed.active)?.id ?? '';
+    this.hatchedOn = ''; this.malesToAdd.set(0);
     this.femalesToAdd.set(0);
     this.addDate = this.fmt.today();
     this.adding.set(true);
   }
 
   add() {
+    if (!this.addDate || this.addDate > this.fmt.today() || (this.addType === 'PURCHASE' && this.hatchedOn > this.addDate)) return;
     this.addCmd.mutate(
-      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd() },
+      { date: this.addDate, type: this.addType, males: this.malesToAdd(), females: this.femalesToAdd(), hatchedOn: this.addType === 'PURCHASE' ? this.hatchedOn || undefined : undefined },
       { onSuccess: () => { this.adding.set(false); } },
     );
   }

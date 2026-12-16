@@ -92,8 +92,8 @@ export class EggsFacade {
   }
 
   /** Œufs ramassés par race depuis une date (bilans). */
-  async collectedByBreedSince(from: LocalDate): Promise<Map<string, number>> {
-    const rows = await this.prisma.eggCollection.groupBy({ by: ['breedId'], where: { farmId: Context.farmId(), collectedOn: { gte: fromLocal(from) } }, _sum: { collected: true } });
+  async collectedByBreedSince(from: LocalDate, to?: LocalDate): Promise<Map<string, number>> {
+    const rows = await this.prisma.eggCollection.groupBy({ by: ['breedId'], where: { farmId: Context.farmId(), collectedOn: { gte: fromLocal(from), ...(to ? { lte: fromLocal(to) } : {}) } }, _sum: { collected: true } });
     return new Map(rows.map((r) => [r.breedId, r._sum.collected ?? 0]));
   }
 

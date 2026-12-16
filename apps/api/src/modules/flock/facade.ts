@@ -77,10 +77,10 @@ export class FlockFacade {
   }
 
   /** Sujets mis en lot et morts par race, pour les lots éclos depuis `from` (bilans). */
-  async mortalityByBreedSince(from: LocalDate): Promise<Map<string, { initial: number; deaths: number }>> {
+  async mortalityByBreedSince(from: LocalDate, to?: LocalDate): Promise<Map<string, { initial: number; deaths: number }>> {
     const farmId = Context.farmId();
-    const lots = await this.prisma.rearingLot.findMany({ where: { farmId, hatchedOn: { gte: fromLocal(from) } }, select: { id: true, breedId: true, initialCount: true } });
-    const deaths = await this.prisma.lotEvent.groupBy({ by: ['lotId'], where: { farmId, type: 'DEATH', lotId: { in: lots.map((l) => l.id) } }, _sum: { quantity: true } });
+    const lots = await this.prisma.rearingLot.findMany({ where: { farmId, hatchedOn: { gte: fromLocal(from), ...(to ? { lte: fromLocal(to) } : {}) } }, select: { id: true, breedId: true, initialCount: true } });
+    const deaths = await this.prisma.lotEvent.groupBy({ by: ['lotId'], where: { farmId, type: 'DEATH', lotId: { in: lots.map((l) => l.id) }, ...(to ? { date: { lte: fromLocal(to) } } : {}) }, _sum: { quantity: true } });
     const out = new Map<string, { initial: number; deaths: number }>();
     for (const l of lots) {
       const cur = out.get(l.breedId) ?? { initial: 0, deaths: 0 };

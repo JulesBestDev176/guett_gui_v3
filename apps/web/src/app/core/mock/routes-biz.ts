@@ -304,7 +304,7 @@ export function registerBiz(s: MockServer): void {
   // ---------------- Argent ----------------
   r.get('/expenses', (ctx) => {
     const month = ctx.req.query.get('month');
-    return ctx.db.expenses.filter((e) => !month || e.date.startsWith(month)).sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => ctx.v.expense(e));
+    return ctx.db.expenses.filter((e) => !month || month === 'all' || e.date.startsWith(month)).sort((a, b) => (a.date < b.date ? 1 : -1)).map((e) => ctx.v.expense(e));
   });
   r.post('/expenses', (ctx) => {
     const i = ctx.parse(expenseInput);
@@ -369,14 +369,14 @@ export function registerBiz(s: MockServer): void {
   r.get('/money/summary', (ctx): MoneySummary => {
     const month = ctx.req.query.get('month') ?? ctx.today.slice(0, 7);
     // Génère les dépenses récurrentes du mois à confirmer.
-    for (const rec of ctx.db.recurring.filter((x) => x.active)) {
+    for (const rec of ctx.db.recurring.filter((x) => x.active && /^\d{4}-\d{2}$/.test(month))) {
       const day = `${month}-${String(rec.dayOfMonth).padStart(2, '0')}`;
       if (day <= ctx.today && !ctx.db.expenses.some((e) => e.recurringId === rec.id && e.date.startsWith(month))) {
         ctx.db.expenses.push({ id: newId(), ...ctx.stamp(), createdBy: 'system', updatedBy: 'system', date: day, category: rec.category, amountMinor: rec.amountMinor, description: rec.label, supplierName: null, paidBy: null, status: 'PENDING_CONFIRMATION', recurringId: rec.id, allocationKind: 'GENERAL', allocationRef: null, stockItemId: null });
       }
     }
-    const pays = ctx.db.payments.filter((p) => !p.cancelledAt && p.date.startsWith(month));
-    const exps = ctx.db.expenses.filter((e) => e.status === 'CONFIRMED' && e.date.startsWith(month));
+    const pays = ctx.db.payments.filter((p) => !p.cancelledAt && (month === 'all' || p.date.startsWith(month)));
+    const exps = ctx.db.expenses.filter((e) => e.status === 'CONFIRMED' && (month === 'all' || e.date.startsWith(month)));
     const received = pays.reduce((a, p) => a + p.amountMinor, 0);
     const spent = exps.reduce((a, e) => a + e.amountMinor, 0);
     const cats = new Map<string, number>();
@@ -499,20 +499,32 @@ export function registerBiz(s: MockServer): void {
   // ---------------- Bilans ----------------
   r.get('/reports/overview', (ctx) => {
     const from = (ctx.req.query.get('from') ?? addDays(ctx.today, -90)) as LocalDate;
+    const to = ctx.req.query.get('to') ?? ctx.today;
     const { db, v } = ctx;
     const byBreed = db.breeds.map((b) => {
-      const rates = v.breedRates(b.id);
-      const lots = db.rearingLots.filter((l) => l.breedId === b.id && l.hatchedOn >= from);
+      const rates = v.breedRates(b.id, from, to);
+      const lots = db.rearingLots.filter((l) => l.breedId === b.id && l.hatchedOn >= from && l.hatchedOn <= to);
       const init = lots.reduce((a, l) => a + v.lotCounts(l).initial, 0);
-      const deaths = lots.reduce((a, l) => a + v.lotCounts(l).deaths, 0);
-      const collections = db.collections.filter((c) => c.breedId === b.id && c.date >= from);
-      const sold = db.orderLines.filter((l) => l.breedId === b.id).reduce((a, l) => a + v.deliveredOfLine(l.id) * l.unitPriceMinor, 0);
+      const lotIds = new Set(lots.map((lot) => lot.id));
+      const deaths = db.lotEvents.filter((e) => e.type === 'DEATH' && lotIds.has(e.lotId) && e.date <= to).reduce((a, e) => a + e.quantity, 0);
+      const collections = db.collections.filter((c) => c.breedId === b.id && c.date >= from && c.date <= to);
+      let sold = 0;
+      let birdsSold = 0;
+      for (const delivery of db.deliveries) {
+        if (delivery.date < from || delivery.date > to || db.orders.some((o) => o.id === delivery.orderId && o.status === 'CANCELLED')) continue;
+        for (const item of delivery.lines) {
+          const line = db.orderLines.find((l) => l.id === item.lineId && l.breedId === b.id);
+          if (!line) continue;
+          sold += item.quantity * line.unitPriceMinor;
+          if (line.product === 'BIRD') birdsSold += item.quantity;
+        }
+      }
       return {
         breedId: b.id, name: b.name,
         eggs: collections.reduce((a, c) => a + c.collected, 0),
         fertility: rates.fertility, hatch: rates.hatch,
         mortality: init >= 20 ? { value: deaths / init, numerator: deaths, denominator: init, reason: null } : { value: null, numerator: deaths, denominator: init, reason: 'TOO_FEW' },
-        salesMinor: sold,
+        salesMinor: sold, birdsSold,
       };
     });
     const totalPlaces = db.incubators.filter((i) => i.status === 'ACTIVE').reduce((a, i) => a + i.capacity, 0);
@@ -521,7 +533,7 @@ export function registerBiz(s: MockServer): void {
     const usablePerDay = db.breeds.reduce((a, b) => a + v.layingPerDay(b.id), 0);
     const p = db.breeds[0]?.params;
     const diag = p ? capacityDiagnostic({ totalPlaces, utilisation: ctx.v.settings().incubatorUtilisationPercent / 100, fertility: fert, hatchRate: hatch, usableEggsPerDay: usablePerDay, transferDay: p.hatchStartDay + 1, candlingDay: p.candlingDay }) : null;
-    return { from, to: ctx.today, byBreed, capacity: diag, occupancyDays: p ? placeOccupancyDays(fert, p.hatchStartDay + 1, p.candlingDay) : null, expectedNextMonth: { kind: 'forecast', value: Math.floor(usablePerDay * 30 * fert * hatch), reliability: 'WEAK_HISTORY' } };
+    return { from, to, byBreed, capacity: diag, occupancyDays: p ? placeOccupancyDays(fert, p.hatchStartDay + 1, p.candlingDay) : null, expectedNextMonth: { kind: 'forecast', value: Math.floor(usablePerDay * 30 * fert * hatch), reliability: 'WEAK_HISTORY' } };
   });
 
 }

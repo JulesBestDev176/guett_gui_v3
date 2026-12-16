@@ -23,12 +23,17 @@ export class MoneyService {
   async summary(monthParam: string | undefined): Promise<MoneySummary> {
     await this.meta.load();
     const today = await this.time.today();
-    const month = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : today.slice(0, 7);
+    const isYear = monthParam !== undefined && /^[1-9]\d{3}$/.test(monthParam);
+    const isAll = monthParam === 'all';
+    const month = isYear || isAll || (monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam))
+      ? monthParam! : today.slice(0, 7);
+    const from = isAll ? '0001-01-01' : isYear ? `${month}-01-01` : `${month}-01`;
+    const to = isAll ? '9999-12-31' : isYear ? `${month}-12-31` : lastDayOf(month);
     // Génère les dépenses récurrentes du mois à confirmer (idempotent).
-    await this.prisma.tx((db) => this.finance.generatePendingRecurring(db, today, month));
+    if (!isAll && !isYear) await this.prisma.tx((db) => this.finance.generatePendingRecurring(db, today, month));
     const [pays, totals, pendingRecurring, receivables, members] = await Promise.all([
-      this.sales.paymentsInMonth(month),
-      this.finance.expenseTotals(`${month}-01`, lastDayOf(month)),
+      this.sales.paymentsInRange(from, to),
+      this.finance.expenseTotals(from, to),
       this.finance.pendingConfirmation(),
       this.sales.receivables(),
       this.identity.memberUserIds(),

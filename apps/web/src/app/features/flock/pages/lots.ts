@@ -15,7 +15,7 @@ import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '
     <div class="page">
       <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">
-        <div class="kpi"><span class="kpi-value">{{ fmt.number(total()) }}</span><span class="kpi-label">Sujets en élevage</span></div>
+        <div class="kpi"><span class="kpi-value">{{ fmt.number(total()) }}</span><span class="kpi-label">Sujets présents</span></div>
         <div class="kpi"><span class="kpi-value">{{ fmt.number(reserved()) }}</span><span class="kpi-label">Réservés</span></div>
       </div>
       <div class="-mx-4 mt-4 overflow-x-auto px-4 pb-1"><gg-chips [options]="filters()" [(value)]="breed" label="Race" /></div>
@@ -39,8 +39,12 @@ import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '
       }
 
       <details class="card mt-4">
-        <summary class="min-h-11 cursor-pointer py-2 font-semibold">Éclosions historiques</summary>
-        <p class="hint mb-3">Ces relevés ne changent pas l’effectif actuel ni le stock à vendre.</p>
+        <summary class="min-h-11 cursor-pointer py-2 font-semibold">
+          Éclosions historiques
+          @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(historicalTotal()) }} éclos</span> }
+        </summary>
+        <p class="hint mb-3">Les éclosions retracent la production passée. Les sujets présents sont comptés séparément.</p>
+        <a routerLink="/bilans" class="btn btn-outline mb-3">Voir les ventes dans les bilans</a>
         @if (historical.isPending()) {
           <gg-state kind="loading" />
         } @else if (historical.isError()) {
@@ -85,6 +89,7 @@ export class LotsPage {
   protected readonly q = query<RearingLot[]>(() => ['rearing-lots'], () => '/rearing-lots');
   protected readonly historical = query<HistoricalHatch[]>(() => ['historical-hatches'], () => '/historical-hatches');
   protected readonly historicalShown = computed(() => (this.historical.data() ?? []).filter((row) => !this.breed() || row.breedId === this.breed()));
+  protected readonly historicalTotal = computed(() => this.historicalShown().reduce((sum, row) => sum + row.hatched, 0));
   protected readonly housings = query<Housing[]>(() => ['housings'], () => '/housings');
   private readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly breed = signal<string | null>('');

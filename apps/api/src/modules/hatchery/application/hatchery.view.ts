@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { BreedParams, IncubationBatch as BatchDto, Incubator as IncubatorDto, IncubatorNextEvent } from '@guettgui/contracts';
 import { aggregateRates, batchCalendar, expectedChicks, incubationDay, needsTurning, rate, turningSlots, type LocalDate, type Rate } from '@guettgui/domain';
 import { Context } from '../../../core/context';
-import { iso, toLocal } from '../../../core/dates';
+import { fromLocal, iso, toLocal } from '../../../core/dates';
 import { MetaService } from '../../../core/meta.service';
 import type { Db } from '../../../core/prisma.service';
 import type { BatchSource, Candling, EggRemoval, HatchRecord, IncubationBatch, Incubator } from '../../../generated/prisma/client';
@@ -65,11 +65,11 @@ export class HatcheryView {
   }
 
   /** Taux historiques par race (fécondité, éclosion) sur les chargements mirés. */
-  async breedRates(db: Db, breedIds: string[]): Promise<Map<string, { fertility: Rate; hatch: Rate }>> {
+  async breedRates(db: Db, breedIds: string[], from?: LocalDate, to?: LocalDate): Promise<Map<string, { fertility: Rate; hatch: Rate }>> {
     const out = new Map<string, { fertility: Rate; hatch: Rate }>();
     if (breedIds.length === 0) return out;
     const batches = await db.incubationBatch.findMany({
-      where: { farmId: Context.farmId(), breedId: { in: breedIds }, candlingByBatchId: { some: {} } },
+      where: { farmId: Context.farmId(), breedId: { in: breedIds }, candlingByBatchId: { some: {} }, loadedOn: { gte: from ? fromLocal(from) : undefined, lte: to ? fromLocal(to) : undefined } },
       include: { candlingByBatchId: true, hatchRecordByBatchId: true },
     });
     for (const breedId of breedIds) {

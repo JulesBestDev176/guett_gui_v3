@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ActivityItem, Alert, HistoryEntry, RateValue, TodaySummary, TodayTask } from '@guettgui/contracts';
-import { addDays, capacityDiagnostic, localDateOf, placeOccupancyDays, type LocalDate } from '@guettgui/domain';
+import { addDays, capacityDiagnostic, isLocalDate, localDateOf, placeOccupancyDays, type LocalDate } from '@guettgui/domain';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
@@ -204,18 +204,20 @@ export class DashboardService {
 
   // ---------------- Bilans ----------------
 
-  async overview(fromParam: string | undefined) {
+  async overview(fromParam?: string, toParam?: string) {
     const t = await this.time.today();
-    const from = (fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam) ? fromParam : addDays(t, -90)) as LocalDate;
+    const to = toParam && isLocalDate(toParam) && toParam < t ? toParam : t;
+    const from = fromParam && isLocalDate(fromParam) && fromParam <= to ? fromParam : addDays(to, -90);
     const breeds = await this.breeding.breeds();
     const ids = breeds.map((b) => b.id);
-    const [rates, mortality, eggs, sold, totalPlaces, laying] = await Promise.all([
-      this.hatchery.breedRates(ids),
-      this.flock.mortalityByBreedSince(from),
-      this.eggs.collectedByBreedSince(from),
-      this.sales.deliveredValueByBreed(),
+    const [rates, mortality, eggs, sold, totalPlaces, laying, calibration] = await Promise.all([
+      this.hatchery.breedRates(ids, from, to),
+      this.flock.mortalityByBreedSince(from, to),
+      this.eggs.collectedByBreedSince(from, to),
+      this.sales.deliveredByBreed(from, to),
       this.hatchery.activeCapacity(),
       Promise.all(ids.map((id) => this.eggs.layingPerDay(id))),
+      this.hatchery.breedRates(ids),
     ]);
     const byBreed = breeds.map((b) => {
       const r = rates.get(b.id)!;
@@ -223,18 +225,19 @@ export class DashboardService {
       const mort: RateValue = m.initial >= MIN_MORTALITY_DENOMINATOR
         ? ({ value: m.deaths / m.initial, numerator: m.deaths, denominator: m.initial, reason: null } as unknown as RateValue)
         : { value: null, numerator: m.deaths, denominator: m.initial, reason: 'TOO_FEW' };
-      return { breedId: b.id, name: b.name, eggs: eggs.get(b.id) ?? 0, fertility: r.fertility, hatch: r.hatch, mortality: mort, salesMinor: sold.get(b.id) ?? 0 };
+      return { breedId: b.id, name: b.name, eggs: eggs.get(b.id) ?? 0, fertility: r.fertility, hatch: r.hatch, mortality: mort, salesMinor: sold.get(b.id)?.amount ?? 0, birdsSold: sold.get(b.id)?.birds ?? 0 };
     });
     const settings = await this.breeding.settings();
-    const fert = byBreed[0]?.fertility.value ?? settings.defaultFertilityPercent / 100;
-    const hatch = byBreed[0]?.hatch.value ?? settings.defaultHatchPercent / 100;
+    const baseline = ids[0] ? calibration.get(ids[0]) : undefined;
+    const fert = baseline?.fertility.value ?? settings.defaultFertilityPercent / 100;
+    const hatch = baseline?.hatch.value ?? settings.defaultHatchPercent / 100;
     const usablePerDay = laying.reduce((a, x) => a + x, 0);
     const p = breeds[0]?.params;
     const capacity = p
       ? capacityDiagnostic({ totalPlaces, utilisation: settings.incubatorUtilisationPercent / 100, fertility: fert, hatchRate: hatch, usableEggsPerDay: usablePerDay, transferDay: p.hatchStartDay + 1, candlingDay: p.candlingDay })
       : null;
     return {
-      from, to: t, byBreed, capacity,
+      from, to, byBreed, capacity,
       occupancyDays: p ? placeOccupancyDays(fert, p.hatchStartDay + 1, p.candlingDay) : null,
       expectedNextMonth: { kind: 'forecast' as const, value: Math.floor(usablePerDay * 30 * fert * hatch), reliability: 'WEAK_HISTORY' as const },
     };

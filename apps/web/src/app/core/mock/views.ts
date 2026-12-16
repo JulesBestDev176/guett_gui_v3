@@ -111,10 +111,10 @@ export class Views {
   }
 
   /** Taux historiques par race (fécondité, éclosion) sur les chargements mirés. */
-  breedRates(breedId: string) {
+  breedRates(breedId: string, from?: string, to?: string) {
     const fert = [];
     const hatch = [];
-    for (const b of this.db.batches.filter((x) => x.breedId === breedId)) {
+    for (const b of this.db.batches.filter((x) => x.breedId === breedId && (!from || x.loadedOn >= from) && (!to || x.loadedOn <= to))) {
       const cs = this.db.candlings.filter((c) => c.batchId === b.id);
       if (cs.length === 0) continue;
       const examined = cs.reduce((a, c) => a + c.examined, 0);

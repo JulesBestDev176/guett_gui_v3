@@ -49,8 +49,8 @@ export class HatcheryFacade {
   }
 
   /** Taux historiques de fécondité et d'éclosion par race (bilans, prévisions). */
-  async breedRates(breedIds: string[]): Promise<Map<string, { fertility: Rate; hatch: Rate }>> {
-    return this.view.breedRates(this.db, breedIds);
+  async breedRates(breedIds: string[], from?: LocalDate, to?: LocalDate): Promise<Map<string, { fertility: Rate; hatch: Rate }>> {
+    return this.view.breedRates(this.db, breedIds, from, to);
   }
 
   /** Sort `quantity` poussins prêts d'un chargement (verrou + contrôle, places libérées) dans la transaction de l'appelant. */

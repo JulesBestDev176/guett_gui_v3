@@ -1,26 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import type { ForecastValue, RateValue } from '@guettgui/contracts';
+import { FormsModule } from '@angular/forms';
+import type { ForecastValue, HistoricalHatch, RateValue } from '@guettgui/contracts';
 import { addDays } from '@guettgui/domain';
 import { query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { ForecastChip, PageHeader, RateView, Segmented, StateView } from '../../../shared/ui';
+import { ForecastChip, PageHeader, RateView, StateView } from '../../../shared/ui';
 
 interface Overview {
   from: string;
   to: string;
-  byBreed: Array<{ breedId: string; name: string; eggs: number; fertility: RateValue; hatch: RateValue; mortality: RateValue; salesMinor: number }>;
+  byBreed: Array<{ breedId: string; name: string; eggs: number; fertility: RateValue; hatch: RateValue; mortality: RateValue; salesMinor: number; birdsSold: number }>;
   capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; chicksPerMonth: number; chicksPerMonthIfEnough: number }; reliability: string } | null;
   expectedNextMonth: ForecastValue;
 }
 
 @Component({
   selector: 'gg-reports',
-  imports: [ForecastChip, PageHeader, RateView, Segmented, StateView],
+  imports: [FormsModule, ForecastChip, PageHeader, RateView, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Bilans" [wide]="true" />
     <div class="page page-wide">
-      <gg-segmented [options]="[{ value: 30, label: '30 jours' }, { value: 90, label: '3 mois' }, { value: 365, label: '1 an' }]" [(value)]="days" label="Période" />
+      <label class="label" for="report-period">Période</label>
+      <select id="report-period" class="field" [ngModel]="period()" (ngModelChange)="period.set($event)">
+        <option value="30">30 jours</option><option value="90">3 mois</option>
+        <option value="year">Année civile</option><option value="all">Toutes périodes</option>
+      </select>
+      @if (period() === 'year') {
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <button type="button" class="btn btn-outline !w-auto" aria-label="Année précédente" [disabled]="year() <= 1" (click)="shiftYear(-1)">‹</button>
+          <span class="tnum">{{ year() }}</span>
+          <button type="button" class="btn btn-outline !w-auto" aria-label="Année suivante" [disabled]="year() >= currentYear" (click)="shiftYear(1)">›</button>
+        </div>
+      }
       @if (q.data(); as r) {
         <div class="mt-4 grid gap-3 md:grid-cols-2">
           @for (b of r.byBreed; track b.breedId) {
@@ -31,6 +43,10 @@ interface Overview {
                 <dt>Fécondité</dt><dd><gg-rate [rate]="b.fertility" /></dd>
                 <dt>Éclosion</dt><dd><gg-rate [rate]="b.hatch" /></dd>
                 <dt>Mortalité des lots</dt><dd><gg-rate [rate]="b.mortality" /></dd>
+                <dt>Poussins et volailles vendus</dt><dd>{{ fmt.number(b.birdsSold) }}</dd>
+                @if (historical.data()) {
+                  <dt>Éclosions du relevé historique</dt><dd>{{ fmt.number(historicalCount(b.breedId)) }}</dd>
+                }
                 <dt>Ventes livrées</dt><dd>{{ fmt.money(b.salesMinor) }}</dd>
               </dl>
             </section>
@@ -48,13 +64,30 @@ interface Overview {
         }
         <div class="card mt-3 flex items-center gap-3 !border-dashed !border-dash"><span class="flex-1 text-text">Poussins attendus le mois prochain</span><b class="tnum text-[22px]">≈ {{ r.expectedNextMonth.value }}</b><gg-forecast /></div>
         <p class="hint mt-3 px-1">Un taux s’affiche quand il y a assez de données ; sinon « Pas assez de données », jamais 0 %.</p>
+      } @else if (q.isError()) {
+        <div class="mt-4"><gg-state kind="error" message="Impossible de charger le bilan."><button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button></gg-state></div>
       } @else { <div class="mt-4"><gg-state kind="loading" /></div> }
     </div>
   `,
 })
 export class ReportsPage {
   protected readonly fmt = inject(Format);
-  protected readonly days = signal<number | null>(90);
-  protected readonly from = computed(() => addDays(this.fmt.today(), -(this.days() ?? 90)));
-  protected readonly q = query<Overview>(() => ['reports', this.from()], () => '/reports/overview', () => ({ from: this.from() }));
+  protected readonly currentYear = Number(this.fmt.today().slice(0, 4));
+  protected readonly period = signal<'30' | '90' | 'year' | 'all'>('all');
+  protected readonly year = signal(this.currentYear);
+  protected readonly selectedYear = computed(() => String(this.year()).padStart(4, '0'));
+  protected readonly from = computed(() => this.period() === 'all' ? '0001-01-01'
+    : this.period() === 'year' ? `${this.selectedYear()}-01-01`
+    : addDays(this.fmt.today(), 1 - Number(this.period())));
+  protected readonly to = computed(() => this.period() === 'year' && this.year() < this.currentYear
+    ? `${this.selectedYear()}-12-31` : this.fmt.today());
+  protected readonly q = query<Overview>(() => ['reports', this.from(), this.to()], () => '/reports/overview', () => ({ from: this.from(), to: this.to() }));
+  protected readonly historical = query<HistoricalHatch[]>(() => ['historical-hatches'], () => '/historical-hatches');
+
+  protected shiftYear(delta: number) { this.year.update((year) => year + delta); }
+
+  protected historicalCount(breedId: string): number {
+    return (this.historical.data() ?? []).filter((row) => row.breedId === breedId && row.hatchedOn >= this.from() && row.hatchedOn <= this.to())
+      .reduce((sum, row) => sum + row.hatched, 0);
+  }
 }

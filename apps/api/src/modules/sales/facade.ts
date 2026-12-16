@@ -3,8 +3,7 @@ import type { LocalDate } from '@guettgui/domain';
 import { Context } from '../../core/context';
 import { fromLocal, toLocal } from '../../core/dates';
 import { PrismaService } from '../../core/prisma.service';
-import { monthBounds } from './application/month';
-import { deliveredOfLine, ORDER_INCLUDE, orderTotals } from './application/sales.view';
+import { ORDER_INCLUDE, orderTotals } from './application/sales.view';
 
 /** Ce que les autres modules (argent, aujourd'hui, bilans) peuvent demander aux ventes. */
 @Injectable()
@@ -12,8 +11,8 @@ export class SalesFacade {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Paiements non annulés du mois `YYYY-MM` (montant, encaissé par). */
-  async paymentsInMonth(month: string): Promise<Array<{ amountMinor: number; receivedBy: string | null }>> {
-    const rows = await this.prisma.payment.findMany({ where: { farmId: Context.farmId(), cancelledAt: null, date: monthBounds(month) }, select: { amountMinor: true, createdBy: true } });
+  async paymentsInRange(from: string, to: string): Promise<Array<{ amountMinor: number; receivedBy: string | null }>> {
+    const rows = await this.prisma.payment.findMany({ where: { farmId: Context.farmId(), cancelledAt: null, date: { gte: fromLocal(from), lte: fromLocal(to) } }, select: { amountMinor: true, createdBy: true } });
     return rows.map((p) => ({ amountMinor: p.amountMinor, receivedBy: p.createdBy }));
   }
 
@@ -45,10 +44,19 @@ export class SalesFacade {
   }
 
   /** Ventes livrées valorisées par race (R-V-9), toutes commandes. */
-  async deliveredValueByBreed(): Promise<Map<string, number>> {
-    const lines = await this.prisma.orderLine.findMany({ where: { farmId: Context.farmId() }, include: { deliveryLineByOrderLineId: { select: { quantity: true } } } });
-    const out = new Map<string, number>();
-    for (const l of lines) out.set(l.breedId, (out.get(l.breedId) ?? 0) + deliveredOfLine(l) * l.unitPriceMinor);
+  async deliveredByBreed(from: LocalDate, to: LocalDate): Promise<Map<string, { amount: number; birds: number }>> {
+    const farmId = Context.farmId();
+    const lines = await this.prisma.deliveryLine.findMany({
+      where: { farmId, delivery: { date: { gte: fromLocal(from), lte: fromLocal(to) }, order: { status: { not: 'CANCELLED' } } } },
+      select: { quantity: true, orderLine: { select: { breedId: true, product: true, unitPriceMinor: true } } },
+    });
+    const out = new Map<string, { amount: number; birds: number }>();
+    for (const { orderLine, quantity } of lines) {
+      const value = out.get(orderLine.breedId) ?? { amount: 0, birds: 0 };
+      value.amount += quantity * orderLine.unitPriceMinor;
+      if (orderLine.product === 'BIRD') value.birds += quantity;
+      out.set(orderLine.breedId, value);
+    }
     return out;
   }
 }

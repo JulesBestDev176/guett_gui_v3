@@ -64,7 +64,9 @@ export class FinanceService implements OnModuleInit {
   async list(month: string | undefined): Promise<Expense[]> {
     await this.meta.load();
     const rows = await this.prisma.expense.findMany({
-      where: { farmId: Context.farmId(), ...(month && /^\d{4}-\d{2}$/.test(month) ? { date: monthRange(month) } : {}) },
+      where: { farmId: Context.farmId(), ...(month && /^\d{4}-\d{2}$/.test(month) ? { date: monthRange(month) }
+          : month && /^[1-9]\d{3}$/.test(month) ? { date: { gte: fromLocal(`${month}-01-01`), lte: fromLocal(`${month}-12-31`) } }
+          : {}) },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     });
     return rows.map((e) => this.view.expense(e));

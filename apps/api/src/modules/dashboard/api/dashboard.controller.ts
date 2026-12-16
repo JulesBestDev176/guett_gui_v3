@@ -51,7 +51,7 @@ export class DashboardController {
 
   @CheckPolicies('read', 'Report')
   @Get('reports/overview')
-  overview(@Query('from') from?: string) {
-    return this.svc.overview(from);
+  overview(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.svc.overview(from, to);
   }
 }

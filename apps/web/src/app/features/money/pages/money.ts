@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Expense, MoneySummary } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
@@ -9,19 +10,25 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-money',
-  imports: [RouterLink, Avatar, Icon, PageHeader, StateView, LabelPipe],
+  imports: [FormsModule, RouterLink, Avatar, Icon, PageHeader, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Finances" [main]="true" />
     <div class="page">
-      <div class="flex items-center justify-between">
-        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" aria-label="Mois précédent" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
-        <span class="chip on !min-h-10 capitalize">{{ monthLabel() }}</span>
-        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" aria-label="Mois suivant" [disabled]="month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
+      <label class="label" for="money-period">Période du bilan</label>
+      <select id="money-period" class="field" [ngModel]="period()" (ngModelChange)="period.set($event)">
+        <option value="month">Par mois</option><option value="year">Par année</option><option value="all">Toutes périodes</option>
+      </select>
+      @if (period() !== 'all') {
+      <div class="mt-3 flex items-center justify-between">
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white" [attr.aria-label]="period() === 'year' ? 'Année précédente' : 'Mois précédent'" (click)="shift(-1)"><gg-icon name="back" [size]="20" /></button>
+        <span class="chip on !min-h-10 capitalize">{{ period() === 'year' ? year() : monthLabel() }}</span>
+        <button class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40" [attr.aria-label]="period() === 'year' ? 'Année suivante' : 'Mois suivant'" [disabled]="period() === 'year' ? year() >= currentYear : month() >= current" (click)="shift(1)"><gg-icon name="chevron" [size]="20" /></button>
       </div>
+      }
       @if (q.data(); as s) {
-        <section class="hero mt-4" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Bénéfice du mois">
-          <p class="hero-label">Bénéfice du mois</p>
+        <section class="hero mt-4" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Solde de la période">
+          <p class="hero-label">Solde de la période</p>
           <p class="hero-value mt-1" [class.text-bad]="s.balanceMinor < 0">{{ s.balanceMinor > 0 ? '+' : '' }}{{ fmt.money(s.balanceMinor) }}</p>
           @if (s.receivedMinor > 0 && s.balanceMinor >= 0) { <p class="mt-1 text-[13px] text-detail">Marge de {{ fmt.percent(s.balanceMinor / s.receivedMinor) }} sur ce qui est encaissé</p> }
           <div class="mt-4 grid grid-cols-2 border-t border-brand-line pt-3">
@@ -89,7 +96,7 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
               <span class="row-main"><span class="row-title block">{{ e.description ?? ('expense' | label: e.category) }}</span><span class="row-sub block">{{ fmt.day(e.date) }} · {{ 'expense' | label: e.category }}{{ e.paidBy ? ' · payé par ' + e.paidBy.name : '' }}{{ e.status === 'CANCELLED' ? ' · annulée' : e.status === 'PENDING_CONFIRMATION' ? ' · à confirmer' : '' }}</span></span>
               <b class="tnum">{{ fmt.money(e.amountMinor) }}</b>
             </div>
-          } @empty { <p class="p-4 text-detail">Aucune dépense ce mois-ci</p> }
+          } @empty { <p class="p-4 text-detail">Aucune dépense pour cette période</p> }
         </div>
       } @else { <div class="mt-4"><gg-state kind="loading" /></div> }
     </div>
@@ -100,12 +107,21 @@ export class MoneyPage {
   protected readonly session = inject(Session);
   protected readonly current = this.fmt.today().slice(0, 7);
   protected readonly month = signal(this.current);
-  protected readonly q = query<MoneySummary>(() => ['money', this.month()], () => '/money/summary', () => ({ month: this.month() }));
-  protected readonly expenses = query<Expense[]>(() => ['expenses', this.month()], () => '/expenses', () => ({ month: this.month() }));
+  protected readonly currentYear = Number(this.current.slice(0, 4));
+  protected readonly year = signal(this.currentYear);
+  protected readonly period = signal<'month' | 'year' | 'all'>('all');
+  protected readonly periodKey = computed(() => this.period() === 'all' ? 'all'
+    : this.period() === 'year' ? String(this.year()).padStart(4, '0') : this.month());
+  protected readonly q = query<MoneySummary>(() => ['money', this.periodKey()], () => '/money/summary', () => ({ month: this.periodKey() }));
+  protected readonly expenses = query<Expense[]>(() => ['expenses', this.periodKey()], () => '/expenses', () => ({ month: this.periodKey() }));
   protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month()}-15T12:00:00Z`)));
   protected readonly confirm = command((api, x: { id: string; skip: boolean }) => api.post(`/expenses/${x.id}/confirm`, { skip: x.skip }), { success: (_o, x) => (x.skip ? 'Ignorée pour ce mois' : 'Dépense confirmée') });
 
   shift(d: number) {
+    if (this.period() === 'year') {
+      this.year.update((year) => Math.max(1, Math.min(year + d, this.currentYear)));
+      return;
+    }
     const [y, m] = this.month().split('-').map(Number) as [number, number];
     const dt = new Date(Date.UTC(y, m - 1 + d, 1));
     this.month.set(dt.toISOString().slice(0, 7));

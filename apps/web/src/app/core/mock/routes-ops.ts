@@ -402,6 +402,7 @@ export function registerOps(s: MockServer): void {
     ctx.log('Housing', h.id, `a ajouté ${h.name}`, '/parametres/batiments');
     return ctx.v.housing(h);
   }, 'admin');
+  r.get('/historical-hatches', () => []);
   r.get('/rearing-lots', (ctx) => {
     const closed = ctx.req.query.get('closed');
     return ctx.db.rearingLots.filter((l) => (closed ? l.status === 'CLOSED' : l.status === 'ACTIVE')).map((l) => ctx.v.rearingLot(l)).sort((a, b) => a.ageDays - b.ageDays);

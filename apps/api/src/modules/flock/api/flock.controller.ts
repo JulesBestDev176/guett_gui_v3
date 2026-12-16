@@ -44,6 +44,12 @@ export class FlockController {
     return this.svc.transfer(i);
   }
 
+  @CheckPolicies('read', 'Flock')
+  @Get('historical-hatches')
+  historicalHatches() {
+    return this.svc.historicalHatches();
+  }
+
   // ---------------- Lots d'élevage ----------------
   @CheckPolicies('read', 'Flock')
   @Get('rearing-lots')

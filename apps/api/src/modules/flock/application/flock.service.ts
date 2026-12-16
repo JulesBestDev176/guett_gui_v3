@@ -172,6 +172,15 @@ export class FlockService implements OnModuleInit {
 
   // ---------------- Lots d'élevage ----------------
 
+  async historicalHatches(): Promise<import('@guettgui/contracts').HistoricalHatch[]> {
+    const rows = await this.prisma.historicalHatch.findMany({
+      where: { farmId: Context.farmId() },
+      orderBy: [{ hatchedOn: 'desc' }, { source: 'asc' }],
+      select: { id: true, breedId: true, hatchedOn: true, source: true, hatched: true, deaths: true },
+    });
+    return rows.map((row) => ({ ...row, source: row.source || null, hatchedOn: toLocal(row.hatchedOn) }));
+  }
+
   async lots(closed: string | undefined): Promise<LotDto[]> {
     await this.meta.load();
     const rows = await this.prisma.rearingLot.findMany({ where: { farmId: Context.farmId(), status: closed ? 'CLOSED' : 'ACTIVE' } });

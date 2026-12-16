@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Breed, Housing, RearingLot } from '@guettgui/contracts';
+import type { Breed, HistoricalHatch, Housing, RearingLot } from '@guettgui/contracts';
 import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
@@ -38,6 +38,33 @@ import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '
         </div>
       }
 
+      <details class="card mt-4">
+        <summary class="min-h-11 cursor-pointer py-2 font-semibold">Éclosions historiques</summary>
+        <p class="hint mb-3">Ces relevés ne changent pas l’effectif actuel ni le stock à vendre.</p>
+        @if (historical.isPending()) {
+          <gg-state kind="loading" />
+        } @else if (historical.isError()) {
+          <gg-state kind="error" message="Impossible de charger les éclosions historiques.">
+            <button retry type="button" class="btn btn-outline" (click)="historical.refetch()">Réessayer</button>
+          </gg-state>
+        } @else {
+          <div class="card-flush">
+            @for (entry of historicalShown(); track entry.id) {
+              <div class="row">
+                <span class="row-main">
+                  <span class="row-title block">{{ fmt.day(entry.hatchedOn, { relative: false }) }} {{ entry.hatchedOn.slice(0, 4) }}</span>
+                  <span class="row-sub block">{{ breedName(entry.breedId) }}{{ entry.source ? ' · ' + entry.source : '' }}</span>
+                </span>
+                <span class="text-right tnum">
+                  <b class="block">{{ fmt.number(entry.hatched) }} éclos</b>
+                  @if (entry.deaths) { <span class="row-sub block">{{ entry.deaths }} décès</span> }
+                </span>
+              </div>
+            } @empty { <p class="p-3 text-detail">Aucune éclosion historique enregistrée.</p> }
+          </div>
+        }
+      </details>
+
       <h2 class="section-title">Bâtiments</h2>
       <div class="card-flush">
         @for (h of housings.data(); track h.id) {
@@ -56,6 +83,8 @@ export class LotsPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   protected readonly q = query<RearingLot[]>(() => ['rearing-lots'], () => '/rearing-lots');
+  protected readonly historical = query<HistoricalHatch[]>(() => ['historical-hatches'], () => '/historical-hatches');
+  protected readonly historicalShown = computed(() => (this.historical.data() ?? []).filter((row) => !this.breed() || row.breedId === this.breed()));
   protected readonly housings = query<Housing[]>(() => ['housings'], () => '/housings');
   private readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly breed = signal<string | null>('');
@@ -63,6 +92,10 @@ export class LotsPage {
   protected readonly shown = computed(() => (this.q.data() ?? []).filter((l) => !this.breed() || l.breedId === this.breed()));
   protected readonly total = computed(() => this.shown().reduce((a, l) => a + l.current, 0));
   protected readonly reserved = computed(() => this.shown().reduce((a, l) => a + l.reserved, 0));
+
+  protected breedName(id: string): string {
+    return this.breeds.data()?.find((breed) => breed.id === id)?.name ?? 'Race';
+  }
 
   ageLabel(d: number) {
     if (d < 7) return `${d} j`;

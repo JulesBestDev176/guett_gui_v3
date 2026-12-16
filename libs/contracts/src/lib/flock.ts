@@ -37,6 +37,15 @@ export interface LotEvent {
   at: string;
 }
 
+export interface HistoricalHatch {
+  id: string;
+  breedId: string;
+  hatchedOn: string;
+  source: string | null;
+  hatched: number;
+  deaths: number;
+}
+
 export interface RearingLot extends WithMeta {
   id: string;
   code: string;

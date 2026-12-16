@@ -336,6 +336,7 @@ model Farm {
   deliveryLines      DeliveryLine[]
   payments           Payment[]
   stockItems         StockItem[]
+  historicalHatches  HistoricalHatch[]
   recurringExpenses  RecurringExpense[]
   expenses           Expense[]
   stockMovements     StockMovement[]
@@ -547,6 +548,8 @@ model Breed {
   incubationBatchByBreedId IncubationBatch[] @relation("IncubationBatch_breedId")
   priceListItemByBreedId   PriceListItem[]   @relation("PriceListItem_breedId")
   orderLineByBreedId       OrderLine[]       @relation("OrderLine_breedId")
+
+  historicalHatches HistoricalHatch[]
 
   @@unique([farmId, shortCode])
   @@index([farmId])
@@ -1255,4 +1258,21 @@ model Vaccination {
 
   @@index([farmId, lotId])
   @@map("vaccinations")
+}
+
+
+model HistoricalHatch {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmId    String   @map("farm_id") @db.Uuid
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  breedId   String   @map("breed_id") @db.Uuid
+  breed     Breed    @relation(fields: [breedId], references: [id], onDelete: Restrict)
+  hatchedOn DateTime @map("hatched_on") @db.Date
+  source    String   @default("")
+  hatched   Int
+  deaths    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([farmId, breedId, hatchedOn, source])
+  @@map("historical_hatches")
 }

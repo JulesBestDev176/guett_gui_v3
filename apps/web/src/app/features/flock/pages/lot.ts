@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { BreedingGroup, Housing, RearingLot } from '@guettgui/contracts';
@@ -21,10 +21,17 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
         <div class="card">
           <div class="flex items-baseline justify-between">
             <p><span class="tnum text-[32px] font-semibold">{{ l.current }}</span> <span class="text-text">sujets</span></p>
-            <span class="badge">{{ l.bracketLabel ?? l.ageDays + ' j' }}</span>
+            <span class="badge">{{ l.ageDays }} j</span>
           </div>
           <dl class="dl mt-3">
             <dt>Nés le</dt><dd>{{ fmt.day(l.hatchedOn, { relative: false }) }}</dd>
+            @if (l.bracketLabel) { <dt>Tranche de prix</dt><dd>{{ l.bracketLabel }}</dd> }
+            <dt>{{ l.mixedOrigins ? 'Origines' : 'Lot d’éclosion' }}</dt>
+            <dd>
+              @for (origin of l.origins; track $index) {
+                <span class="block tnum">{{ origin.batchCode }} · {{ fmt.number(origin.quantity) }} {{ origin.quantity === 1 ? 'poussin' : 'poussins' }}</span>
+              } @empty { Non renseigné }
+            </dd>
             <dt>Bâtiment</dt><dd>{{ l.housingName ?? '—' }}</dd>
             <dt>Au départ</dt><dd>{{ l.initial }}</dd>
             <dt>Morts</dt><dd>{{ l.deaths }}</dd>
@@ -32,7 +39,6 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
             @if (l.reserved) { <dt>Réservés</dt><dd class="text-soon">{{ l.reserved }}</dd> }
             <dt>Mortalité</dt><dd><gg-rate [rate]="l.mortality" /></dd>
           </dl>
-          @if (l.mixedOrigins) { <p class="hint mt-3">Origines mélangées : {{ originsText() }}</p> }
         </div>
         @if (l.healthAlert) { <a routerLink="/sante/episodes/nouveau" [queryParams]="{ lot: l.id }" class="alert alert-bad mt-3"><gg-icon name="warning" [size]="20" />Mortalité anormale : signaler un problème de santé</a> }
 
@@ -125,7 +131,6 @@ export class LotPage {
   protected grams = '';
   protected reason = '';
   protected readonly titles: Record<NonNullable<Action>, string> = { move: 'Déplacer le lot', adjust: 'Corriger l’effectif', split: 'Séparer par sexe', promote: 'Garder comme reproducteurs', weigh: 'Pesée' };
-  protected readonly originsText = computed(() => (this.q.data()?.origins ?? []).map((o) => `${o.quantity} du ${o.batchCode}`).join(', '));
   avg() {
     return Math.round(Number(this.grams) / this.sample());
   }

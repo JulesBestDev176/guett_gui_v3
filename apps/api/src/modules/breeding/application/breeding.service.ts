@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { AddBreedersInput, Breed as BreedDto, BreederPool as PoolDto, BreedInput, BreederExitInput } from '@guettgui/contracts';
+import { breederEventCounts, type AddBreedersInput, type Breed as BreedDto, type BreederPool as PoolDto, type BreedInput, type BreederExitInput, type BreederEventEditInput } from '@guettgui/contracts';
 import type { LocalDate } from '@guettgui/domain';
 import { AuditService, created, touched } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
-import { fromLocal } from '../../../core/dates';
+import { fromLocal, toLocal } from '../../../core/dates';
 import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { FarmTime } from '../../../core/farm-time.service';
 import { MetaService } from '../../../core/meta.service';
@@ -139,6 +139,49 @@ export class BreedingService {
       if (i.females > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(i.date), hatchedOn, type: i.type, sex: 'FEMALE', quantity: i.females, subGroup: i.subGroup ?? null, reason: i.reason ?? null } });
       await this.audit.log(db, { entityType: 'BreederPool', entityId: p.id, summary: `a ajouté ${i.males + i.females} reproducteur(s) (${i.males}♂ ${i.females}♀)`, route: `/reproducteurs/${p.id}`, action: 'ACTION' });
       const updated = await db.breederPool.findUniqueOrThrow({ where: { id: p.id }, include: { events: { orderBy: { date: 'desc' } } } });
+      return this.view.pool(db, updated, updated.events);
+    });
+  }
+
+  async editEvent(id: string, eventId: string, input: BreederEventEditInput): Promise<PoolDto> {
+    await this.meta.load();
+    const farmId = Context.farmId();
+    if (input.date > await this.time.today()) unprocessable('VALIDATION_FAILED', 'La date ne peut pas être dans le futur');
+    return this.prisma.tx(async (db) => {
+      // Sérialise les corrections avec les ajouts et sorties qui écrivent sur ce groupe.
+      const [group] = await db.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM breeder_pools WHERE id = ${id}::uuid AND farm_id = ${farmId}::uuid FOR UPDATE
+      `;
+      if (!group) notFound('Groupe de reproducteurs');
+      const event = (await db.breederPoolEvent.findFirst({ where: { id: eventId, poolId: id, farmId } })) ?? notFound('Événement');
+      const date = fromLocal(input.date);
+      const manualBirth = event.type === 'BORN' && !event.lotId;
+      if (!manualBirth && event.hatchedOn && date < event.hatchedOn) {
+        unprocessable('VALIDATION_FAILED', 'La date ne peut pas précéder l’éclosion');
+      }
+      const before = breederEventCounts(event.type, event.sex, event.quantity);
+      const after = breederEventCounts(event.type, input.sex, input.quantity);
+      const males = after.males - before.males;
+      const females = after.females - before.females;
+      const result = await db.breederPool.updateMany({
+        where: { id, farmId, maleCount: { gte: Math.max(0, -males) }, femaleCount: { gte: Math.max(0, -females) } },
+        data: { maleCount: { increment: males }, femaleCount: { increment: females }, ...touched() },
+      });
+      if (!result.count) conflict('INSUFFICIENT_AVAILABLE', 'Cette correction rendrait un effectif négatif');
+      await db.breederPoolEvent.update({
+        where: { id: eventId },
+        data: { date, quantity: input.quantity, sex: input.sex, reason: input.reason, ...(manualBirth ? { hatchedOn: date } : {}), ...touched() },
+      });
+      await this.audit.log(db, {
+        entityType: 'BreederPool', entityId: id, summary: 'a corrigé un événement', route: `/reproducteurs/${id}`, action: 'UPDATE',
+        changes: [
+          { field: 'date', before: toLocal(event.date), after: input.date },
+          { field: 'quantity', before: event.quantity, after: input.quantity },
+          { field: 'sex', before: event.sex, after: input.sex },
+          { field: 'reason', before: event.reason, after: input.reason },
+        ],
+      });
+      const updated = await db.breederPool.findUniqueOrThrow({ where: { id }, include: { events: { orderBy: { date: 'desc' } } } });
       return this.view.pool(db, updated, updated.events);
     });
   }

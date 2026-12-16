@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { addBreedersInput, breedInput, breederExitInput, type AddBreedersInput, type BreederExitInput, type BreedInput } from '@guettgui/contracts';
+import { addBreedersInput, breederEventEditInput, type BreederEventEditInput, breedInput, breederExitInput, type AddBreedersInput, type BreederExitInput, type BreedInput } from '@guettgui/contracts';
 import type { z } from 'zod';
 import { CheckPolicies } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
@@ -45,6 +45,16 @@ export class BreedingController {
   @Post('breeds/:id/breeder-pool/add')
   addBreedersByBreed(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(addBreedersInput)) i: AddBreedersInput) {
     return this.svc.addBreeders(id, i, 'breed');
+  }
+
+  @CheckPolicies('update', 'Breeding')
+  @Patch('breeder-pools/:id/events/:eventId')
+  editEvent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body(new ZodPipe(breederEventEditInput)) input: BreederEventEditInput,
+  ) {
+    return this.svc.editEvent(id, eventId, input);
   }
 
   @CheckPolicies('update', 'Breeding')

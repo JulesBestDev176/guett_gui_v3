@@ -1,5 +1,5 @@
 import {
-  addBreedersInput, adjustLotInput, breedInput, breederExitInput, candlingInput, closeBatchInput, deathInput,
+  addBreedersInput, adjustLotInput, breedInput, breederEventEditInput, breederEventCounts, breederExitInput, candlingInput, closeBatchInput, deathInput,
   eggCollectionInput, eggExitInput, hatchInput, housingInput, incubatorInput, loadBatchInput, moveLotInput,
   promoteInput, removalInput, splitLotInput, transferInput, turningInput, weighingInput,
   type EggStockSummary, type LayingDay, type LoadProposal,
@@ -102,22 +102,19 @@ export function registerOps(s: MockServer): void {
   r.patch('/breeder-pools/:poolId/events/:id', (ctx) => {
     const p = ctx.db.breederPools.find((x) => x.id === ctx.params['poolId']) ?? notFound('Pool');
     const ev = ctx.db.breederPoolEvents.find((x) => x.id === ctx.params['id'] && x.poolId === p.id) ?? notFound('Evenement');
-    const i = ctx.req.body as { quantity?: number; date?: string; sex?: 'MALE' | 'FEMALE' | 'MIXED'; reason?: string | null };
-    if (i.quantity !== undefined && i.quantity > 0) ev.quantity = i.quantity;
-    if (i.date !== undefined) ev.date = i.date;
-    if (i.sex !== undefined) ev.sex = i.sex;
-    if ('reason' in i) ev.reason = i.reason ?? null;
+    const i = ctx.parse(breederEventEditInput);
+    if (i.date > ctx.today) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La date ne peut pas être dans le futur');
+    const manualBirth = ev.type === 'BORN' && !ev.subGroup;
+    if (!manualBirth && ev.hatchedOn && i.date < ev.hatchedOn) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La date ne peut pas précéder l’éclosion');
+    const before = breederEventCounts(ev.type, ev.sex, ev.quantity);
+    const after = breederEventCounts(ev.type, i.sex, i.quantity);
+    const males = p.maleCount + after.males - before.males;
+    const females = p.femaleCount + after.females - before.females;
+    if (males < 0 || females < 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Cette correction rendrait un effectif négatif');
+    Object.assign(ev, i, manualBirth ? { hatchedOn: i.date } : {});
     ctx.touch(ev);
-    // Recalculer les compteurs depuis les événements (robuste à tout changement).
-    let males = 0; let females = 0;
-    for (const e of ctx.db.breederPoolEvents.filter((x) => x.poolId === p.id)) {
-      const sign = ['PURCHASE', 'BORN'].includes(e.type) ? 1 : -1;
-      if (e.sex === 'MALE') males += sign * e.quantity;
-      else if (e.sex === 'FEMALE') females += sign * e.quantity;
-      else { const m = Math.round(e.quantity / 2); males += sign * m; females += sign * (e.quantity - m); }
-    }
-    p.maleCount = Math.max(0, males);
-    p.femaleCount = Math.max(0, females);
+    p.maleCount = males;
+    p.femaleCount = females;
     ctx.touch(p);
     ctx.log('BreederPool', p.id, `a corrige un evenement`, `/reproducteurs/${p.id}`, 'UPDATE');
     return ctx.v.breederPool(p);

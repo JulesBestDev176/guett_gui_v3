@@ -46,34 +46,31 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
           @if (b.active) { <option [value]="b.id">{{ b.name }}</option> }
         }
       </select>
+      <label class="label mt-3" for="add-origin-b">Origine</label>
+      <select id="add-origin-b" class="field min-w-0" [(ngModel)]="addType">
+        <option value="PURCHASE">Achat</option>
+        <option value="BORN">Nés ici</option>
+      </select>
+      <label class="label mt-3" for="add-date-b">{{ addType === 'PURCHASE' ? 'Date d’achat' : 'Date d’éclosion' }}</label>
+      <input id="add-date-b" class="field block min-w-0 max-w-full" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
+      @if (addType === 'PURCHASE') {
+        <div class="mt-3 flex flex-wrap items-baseline gap-x-2">
+          <label class="label !mb-0" for="purchase-age-b">Âge à l’achat</label>
+          <span class="hint">Facultatif</span>
+        </div>
+        <div class="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)] items-stretch gap-2">
+          <input id="purchase-age-b" class="field min-w-0" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
+          <select id="purchase-unit-b" class="field min-w-0" aria-label="Unité de l’âge" [(ngModel)]="purchaseAgeUnit">
+            <option value="days">Jours</option>
+            <option value="months">Mois</option>
+          </select>
+        </div>
+        @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
+      }
       <div class="card-flush mt-4">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>
-      <select class="field mt-3" [(ngModel)]="addType" aria-label="Origine">
-        <option value="PURCHASE">Achat</option>
-        <option value="BORN">Nes ici (naissance)</option>
-      </select>
-      <label class="label mt-3" for="add-date-b">
-        {{ addType === 'PURCHASE' ? "Date d'achat" : 'Date de naissance / eclosion' }}
-        <input id="add-date-b" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
-      </label>
-      @if (addType === 'PURCHASE') {
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <div>
-            <label class="label" for="purchase-age-b">Âge à l’achat (facultatif)</label>
-            <input id="purchase-age-b" class="field" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
-          </div>
-          <div>
-            <label class="label" for="purchase-unit-b">Unité de l’âge</label>
-            <select id="purchase-unit-b" class="field" [(ngModel)]="purchaseAgeUnit">
-              <option value="days">Jours</option>
-              <option value="months">Mois</option>
-            </select>
-          </div>
-        </div>
-        @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
-      }
       <button class="btn btn-primary mt-4" [disabled]="!breedId || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && estimatedHatchDate() === null) || (malesToAdd() + femalesToAdd() < 1) || addCmd.isPending()" (click)="add()">
         {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
       </button>

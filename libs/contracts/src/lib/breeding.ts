@@ -93,3 +93,18 @@ export const breederExitInput = z.object({
   reason: note,
 }).strict();
 export type BreederExitInput = z.infer<typeof breederExitInput>;
+
+export const breederEventEditInput = z.object({
+  quantity: posInt.max(999999),
+  date: localDate,
+  sex: z.enum(['MALE', 'FEMALE', 'MIXED']),
+  reason: z.string().trim().max(500).nullable(),
+}).strict();
+export type BreederEventEditInput = z.infer<typeof breederEventEditInput>;
+
+/** Impact signé d’une ligne d’historique sur chaque effectif. */
+export function breederEventCounts(type: BreederPoolEventType, sex: BreederEventEditInput['sex'], quantity: number) {
+  const males = sex === 'FEMALE' ? 0 : sex === 'MALE' ? quantity : Math.ceil(quantity / 2);
+  const sign = type === 'PURCHASE' || type === 'BORN' ? 1 : -1;
+  return { males: sign * males, females: sign * (quantity - males) };
+}

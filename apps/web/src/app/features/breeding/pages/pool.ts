@@ -41,12 +41,12 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         <h2 class="section-title">Historique</h2>
         <div class="card-flush">
           @for (e of p.events; track e.id) {
-            <button type="button" class="row !min-h-14 w-full text-left text-[15px]" (click)="openEdit(e)">
+            <button type="button" class="row !min-h-14 w-full text-left text-[15px]" [disabled]="!session.canWrite()" (click)="openEdit(e)">
               <span class="row-main">
                 <span class="block font-medium">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ' · ' + (e.sex === 'MALE' ? 'Coqs' : 'Poules') : '' }}{{ e.subGroup ? ' · ' + e.subGroup : '' }}{{ e.reason ? ' · ' + e.reason : '' }}</span>
                 <span class="row-sub block">{{ fmt.day(e.date) }} · par {{ e.by.name }}</span>
                 @if (e.hatchedOn; as birth) {
-                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} · {{ ageDays(birth) }} j</span>
+                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} · {{ ageLabel(birth) }}</span>
                 } @else if (e.type === 'PURCHASE' || e.type === 'BORN') {
                   <span class="row-sub block">Âge non renseigné</span>
                 }
@@ -64,27 +64,24 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
     </div>
 
     <gg-sheet [(open)]="addOpen" title="Ajouter des reproducteurs">
-      <select class="field" [(ngModel)]="addType" aria-label="Origine">
+      <label class="label" for="add-origin">Origine</label>
+      <select id="add-origin" class="field min-w-0" [(ngModel)]="addType">
         <option value="PURCHASE">Achat</option>
-        <option value="BORN">Nes ici (naissance)</option>
+        <option value="BORN">Nés ici</option>
       </select>
-      <label class="label mt-3" [for]="'add-date'">
-        {{ addType === 'PURCHASE' ? "Date d'achat" : 'Date de naissance / eclosion' }}
-        <input id="add-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
-      </label>
+      <label class="label mt-3" for="add-date">{{ addType === 'PURCHASE' ? 'Date d’achat' : 'Date d’éclosion' }}</label>
+      <input id="add-date" class="field block min-w-0 max-w-full" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
       @if (addType === 'PURCHASE') {
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <div>
-            <label class="label" for="purchase-age">Âge à l’achat (facultatif)</label>
-            <input id="purchase-age" class="field" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
-          </div>
-          <div>
-            <label class="label" for="purchase-unit">Unité de l’âge</label>
-            <select id="purchase-unit" class="field" [(ngModel)]="purchaseAgeUnit">
-              <option value="days">Jours</option>
-              <option value="months">Mois</option>
-            </select>
-          </div>
+        <div class="mt-3 flex flex-wrap items-baseline gap-x-2">
+          <label class="label !mb-0" for="purchase-age">Âge à l’achat</label>
+          <span class="hint">Facultatif</span>
+        </div>
+        <div class="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)] items-stretch gap-2">
+          <input id="purchase-age" class="field min-w-0" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
+          <select id="purchase-unit" class="field min-w-0" aria-label="Unité de l’âge" [(ngModel)]="purchaseAgeUnit">
+            <option value="days">Jours</option>
+            <option value="months">Mois</option>
+          </select>
         </div>
         @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
@@ -127,7 +124,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         <label class="label" for="edit-date">Date</label>
         <input id="edit-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="editDate" />
         <label class="label mt-3" for="edit-qty">Nombre</label>
-        <input id="edit-qty" class="field mt-1" type="number" inputmode="numeric" min="1" [(ngModel)]="editQty" />
+        <input id="edit-qty" class="field mt-1" type="number" inputmode="numeric" min="1" max="999999" step="1" [(ngModel)]="editQty" />
         <select class="field mt-2" [(ngModel)]="editSex" aria-label="Sexe">
           <option value="MALE">Coqs</option>
           <option value="FEMALE">Poules</option>
@@ -135,8 +132,8 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
             <option value="MIXED">Mixte</option>
           }
         </select>
-        <input class="field mt-3" [(ngModel)]="editReason" placeholder="Motif de la correction (facultatif)" />
-        <button class="btn btn-primary mt-4" [disabled]="editQty < 1 || !editDate || editCmd.isPending()" (click)="saveEdit()">
+        <input class="field mt-3" [(ngModel)]="editReason" maxlength="500" aria-label="Motif de la correction" placeholder="Motif de la correction (facultatif)" />
+        <button class="btn btn-primary mt-4" [disabled]="!canSaveEdit() || editCmd.isPending()" (click)="saveEdit()">
           {{ editCmd.isPending() ? 'Enregistrement...' : 'Corriger' }}
         </button>
       }
@@ -211,7 +208,13 @@ export class PoolPage {
     this.editOpen.set(true);
   }
 
-  protected ageDays(birth: string) { return diffDays(this.fmt.today(), birth); }
+  protected ageLabel(birth: string) {
+    const days = diffDays(this.fmt.today(), birth);
+    if (days <= 30) return `${days} j`;
+    if (days <= 360) return `${Math.floor(days / 30)} mois`;
+    const years = Math.floor(days / 360);
+    return `${years} ${years === 1 ? 'an' : 'ans'}`;
+  }
 
   protected estimatedHatchDate() {
     return estimateHatchDate(this.addDate, this.purchaseAge, this.purchaseAgeUnit);
@@ -232,8 +235,13 @@ export class PoolPage {
     );
   }
 
+  protected canSaveEdit(): boolean {
+    return this.session.canWrite() && !!this.editEvent() && Number.isInteger(this.editQty)
+      && this.editQty >= 1 && this.editQty <= 999999 && !!this.editDate && this.editDate <= this.fmt.today();
+  }
+
   saveEdit() {
-    const e = this.editEvent();
+    if (!this.canSaveEdit() || this.editCmd.isPending()) return;
     this.editCmd.mutate(
       { quantity: this.editQty, date: this.editDate, sex: this.editSex, reason: this.editReason || null },
       { onSuccess: () => this.editOpen.set(false) },

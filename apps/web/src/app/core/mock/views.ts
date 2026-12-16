@@ -318,7 +318,7 @@ export class Views {
 
   // ---------- Argent ----------
   expense(e: Db['expenses'][number]): Expense {
-    return { id: e.id, date: e.date, category: e.category as Expense['category'], amountMinor: e.amountMinor, description: e.description, supplierName: e.supplierName, paidBy: e.paidBy ? this.actor(e.paidBy) : null, status: e.status, recurringId: e.recurringId, allocation: { kind: e.allocationKind, ref: e.allocationRef }, addToStock: !!e.stockItemId, meta: this.meta(e) };
+    return { id: e.id, date: e.date, category: e.category as Expense['category'], amountMinor: e.amountMinor, description: e.description, supplierName: e.supplierName, paidBy: e.paidBy ? this.actor(e.paidBy) : null, status: e.status, recurringId: e.recurringId, allocation: { kind: e.allocationKind, ref: e.allocationRef }, funding: e.funding ?? null, addToStock: !!e.stockItemId, meta: this.meta(e) };
   }
 
   stockItem(s: Db['stockItems'][number]): StockItem {

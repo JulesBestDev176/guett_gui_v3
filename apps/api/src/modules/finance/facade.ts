@@ -41,6 +41,22 @@ export class FinanceFacade {
     };
   }
 
+  async cashExpenses(opening: Date, date: Date, until: Date) {
+    return this.prisma.expense.findMany({
+      where: { farmId: Context.farmId(), status: 'CONFIRMED', funding: 'CASH',
+        date: { gte: date, lte: until }, createdAt: { gt: opening } },
+      select: { id: true, date: true, createdAt: true, amountMinor: true, description: true },
+    });
+  }
+
+  async personalExpenseTotal(until: Date): Promise<number> {
+    const total = await this.prisma.expense.aggregate({
+      where: { farmId: Context.farmId(), status: 'CONFIRMED', funding: 'PERSONAL', date: { lte: until } },
+      _sum: { amountMinor: true },
+    });
+    return total._sum.amountMinor ?? 0;
+  }
+
   /** Dépenses du mois générées par les modèles et encore à confirmer (tâches, synthèse). */
   async pendingConfirmation(): Promise<Expense[]> {
     await this.meta.load();

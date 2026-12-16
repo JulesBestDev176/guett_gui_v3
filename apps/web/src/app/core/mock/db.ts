@@ -56,7 +56,7 @@ export interface DbOrder extends Row { code: string; customerId: string; status:
 export interface DbOrderLine { id: string; orderId: string; breedId: string; product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG'; ageBracketId: string | null; sex: 'MIXED' | 'MALE' | 'FEMALE'; quantity: number; unitPriceMinor: number; reservedKind: 'LOT' | 'BATCH' | 'EGGS' | 'WAITLIST' | null; reservedRef: string | null }
 export interface DbDelivery extends Row { orderId: string; date: string; lines: Array<{ lineId: string; quantity: number; lotId: string | null }> }
 export interface DbPayment extends Row { customerId: string; orderId: string | null; date: string; amountMinor: number; methodId: string; reference: string | null; cancelledAt: string | null }
-export interface DbExpense extends Row { date: string; category: string; amountMinor: number; description: string | null; supplierName: string | null; paidBy: string | null; status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED'; recurringId: string | null; allocationKind: 'GENERAL' | 'BREED' | 'LOT' | 'INCUBATOR'; allocationRef: string | null; stockItemId: string | null }
+export interface DbExpense extends Row { funding?: 'CASH' | 'PERSONAL'; date: string; category: string; amountMinor: number; description: string | null; supplierName: string | null; paidBy: string | null; status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED'; recurringId: string | null; allocationKind: 'GENERAL' | 'BREED' | 'LOT' | 'INCUBATOR'; allocationRef: string | null; stockItemId: string | null }
 export interface DbRecurring extends Row { label: string; category: string; amountMinor: number; dayOfMonth: number; active: boolean }
 export interface DbStockItem extends Row { name: string; kind: 'FEED' | 'VITAMIN' | 'MEDICINE' | 'VACCINE' | 'LITTER' | 'OTHER'; unit: 'KG' | 'G' | 'L' | 'ML' | 'UNIT' | 'DOSE' | 'BAG' }
 export interface DbStockUnit extends Row { itemId: string; addedOn: string; startedOn: string | null; closedOn: string | null; qty: number | null; remainingQty: number | null }
@@ -99,6 +99,7 @@ export interface Db {
   deliveries: DbDelivery[];
   payments: DbPayment[];
   expenses: DbExpense[];
+  cashOpening?: { amountMinor: number; date: string; recordedAt: string };
   recurring: DbRecurring[];
   stockItems: DbStockItem[];
   stockUnits: DbStockUnit[];

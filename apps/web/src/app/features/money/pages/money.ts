@@ -15,6 +15,7 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
   template: `
     <gg-page-header title="Finances" [main]="true" />
     <div class="page">
+      <a routerLink="/argent/caisse" class="btn btn-outline mb-4 w-full">Voir la caisse</a>
       <label class="label" for="money-period">Période du bilan</label>
       <select id="money-period" class="field" [ngModel]="period()" (ngModelChange)="period.set($event)">
         <option value="month">Par mois</option><option value="year">Par année</option><option value="all">Toutes périodes</option>
@@ -93,7 +94,7 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
         <div class="card-flush">
           @for (e of expenses.data(); track e.id) {
             <div class="row !min-h-14" [class.opacity-50]="e.status === 'CANCELLED'">
-              <span class="row-main"><span class="row-title block">{{ e.description ?? ('expense' | label: e.category) }}</span><span class="row-sub block">{{ fmt.day(e.date) }} · {{ 'expense' | label: e.category }}{{ e.paidBy ? ' · payé par ' + e.paidBy.name : '' }}{{ e.status === 'CANCELLED' ? ' · annulée' : e.status === 'PENDING_CONFIRMATION' ? ' · à confirmer' : '' }}</span></span>
+              <span class="row-main"><span class="row-title block">{{ e.description ?? ('expense' | label: e.category) }}</span><span class="row-sub block">{{ fmt.day(e.date) }} · {{ 'expense' | label: e.category }}{{ e.paidBy ? ' · payé par ' + e.paidBy.name : '' }} · {{ e.funding === 'CASH' ? 'Caisse' : e.funding === 'PERSONAL' ? 'Fonds personnels' : 'Origine non renseignée' }}{{ e.status === 'CANCELLED' ? ' · annulée' : e.status === 'PENDING_CONFIRMATION' ? ' · à confirmer' : '' }}</span></span>
               <b class="tnum">{{ fmt.money(e.amountMinor) }}</b>
             </div>
           } @empty { <p class="p-4 text-detail">Aucune dépense pour cette période</p> }

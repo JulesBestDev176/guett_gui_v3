@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { MoneySummary } from '@guettgui/contracts';
+import { cashSummary, type CashOpeningInput, type MoneySummary } from '@guettgui/contracts';
+import { AuditService } from '../../../core/audit.service';
+import { Context } from '../../../core/context';
+import { fromLocal, toLocal } from '../../../core/dates';
+import { conflict } from '../../../core/errors';
 import { FarmTime } from '../../../core/farm-time.service';
 import { MetaService } from '../../../core/meta.service';
 import { PrismaService } from '../../../core/prisma.service';
@@ -18,7 +22,40 @@ export class MoneyService {
     private readonly finance: FinanceFacade,
     private readonly sales: SalesFacade,
     private readonly identity: IdentityFacade,
+    private readonly audit: AuditService,
   ) {}
+
+  async openCash(input: CashOpeningInput) {
+    const farmId = Context.farmId();
+    const date = fromLocal(await this.time.today());
+    await this.prisma.tx(async (db) => {
+      const result = await db.cashOpening.createMany({
+        data: { farmId, date, amountMinor: input.amountMinor, createdBy: Context.userId() },
+        skipDuplicates: true,
+      });
+      if (!result.count) conflict('INVALID_STATE', 'La caisse a déjà un solde d’ouverture.');
+      await this.audit.log(db, { entityType: 'CashOpening', entityId: farmId, summary: 'a compté le solde d’ouverture de la caisse',
+        action: 'CREATE', route: '/argent/caisse' });
+    });
+    return this.cash();
+  }
+
+  async cash() {
+    const until = fromLocal(await this.time.today());
+    const [opening, personal] = await Promise.all([
+      this.prisma.cashOpening.findUnique({ where: { farmId: Context.farmId() } }),
+      this.finance.personalExpenseTotal(until),
+    ]);
+    if (!opening) return cashSummary(null, [], personal);
+    const [spent, received] = await Promise.all([
+      this.finance.cashExpenses(opening.createdAt, opening.date, until),
+      this.sales.cashPayments(opening.createdAt, opening.date, until),
+    ]);
+    return cashSummary({ amountMinor: opening.amountMinor, date: toLocal(opening.date), recordedAt: opening.createdAt.toISOString() }, [
+      ...spent.map((e) => ({ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(), label: e.description || 'Dépense payée en caisse', amountMinor: -e.amountMinor })),
+      ...received.map((e) => ({ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(), label: e.order ? `Encaissement · ${e.order.code}` : 'Encaissement en espèces', amountMinor: e.amountMinor })),
+    ], personal);
+  }
 
   async summary(monthParam: string | undefined): Promise<MoneySummary> {
     await this.meta.load();

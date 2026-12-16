@@ -1,5 +1,5 @@
 import {
-  cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
+  cashOpeningInput, cashSummary, cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
   quickSaleInput, recurringExpenseInput, addUnitsInput, startUnitInput, closeUnitInput, stockItemInput, treatmentInput, vaccinationDoneInput,
   type AvailabilityRow, type MoneySummary,
 } from '@guettgui/contracts';
@@ -336,7 +336,7 @@ export function registerBiz(s: MockServer): void {
       if (newItem) ctx.db.stockItems.push(newItem);
       ctx.log('StockUnit', item.id, `a ajouté ${quantity} ${item.unit} de ${item.name} suite à un achat`, `/stocks/${item.id}`, 'ACTION');
     }
-    const e = { id: newId(), ...ctx.stamp(), date: i.date, category: i.category, amountMinor: i.amountMinor, description: i.description ?? null, supplierName: i.supplierName ?? null, paidBy: i.paidById ?? ctx.userId, status: 'CONFIRMED' as const, recurringId: null, allocationKind: i.allocation.kind, allocationRef: i.allocation.ref, stockItemId: item?.id ?? null };
+    const e = { id: newId(), ...ctx.stamp(), date: i.date, category: i.category, amountMinor: i.amountMinor, description: i.description ?? null, supplierName: i.supplierName ?? null, paidBy: i.paidById ?? ctx.userId, funding: i.funding, status: 'CONFIRMED' as const, recurringId: null, allocationKind: i.allocation.kind, allocationRef: i.allocation.ref, stockItemId: item?.id ?? null };
     ctx.db.expenses.push(e);
     ctx.log('Expense', e.id, `a noté une dépense de ${i.amountMinor.toLocaleString('fr-FR')} F`, '/argent');
     return ctx.v.expense(e);
@@ -366,6 +366,28 @@ export function registerBiz(s: MockServer): void {
     ctx.log('RecurringExpense', x.id, `a ajouté la dépense du mois « ${x.label} »`, '/argent');
     return { ...x, meta: ctx.v.meta(x) };
   }, 'admin');
+  const cash = (ctx: Ctx) => {
+    const opening = ctx.db.cashOpening ?? null;
+    const personal = ctx.db.expenses.filter((e) => e.status === 'CONFIRMED' && e.funding === 'PERSONAL' && e.date <= ctx.today)
+      .reduce((sum, e) => sum + e.amountMinor, 0);
+    if (!opening) return cashSummary(null, [], personal);
+    const within = (row: { date: string; createdAt: string }) => row.date >= opening.date && row.date <= ctx.today && row.createdAt > opening.recordedAt;
+    const cashIds = new Set(ctx.db.paymentMethods.filter((m) => m.code === 'CASH').map((m) => m.id));
+    return cashSummary(opening, [
+      ...ctx.db.expenses.filter((e) => within(e) && e.status === 'CONFIRMED' && e.funding === 'CASH')
+        .map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: -e.amountMinor, label: e.description || 'Dépense payée en caisse' })),
+      ...ctx.db.payments.filter((e) => within(e) && !e.cancelledAt && cashIds.has(e.methodId))
+        .map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: e.amountMinor, label: 'Encaissement en espèces' })),
+    ], personal);
+  };
+  r.get('/money/cash', cash);
+  r.post('/money/cash/opening', (ctx) => {
+    const i = ctx.parse(cashOpeningInput);
+    if (ctx.db.cashOpening) throw new ApiProblem(409, 'INVALID_STATE', 'La caisse a déjà un solde d’ouverture.');
+    ctx.db.cashOpening = { amountMinor: i.amountMinor, date: ctx.today, recordedAt: ctx.stamp().createdAt };
+    return cash(ctx);
+  });
+
   r.get('/money/summary', (ctx): MoneySummary => {
     const month = ctx.req.query.get('month') ?? ctx.today.slice(0, 7);
     // Génère les dépenses récurrentes du mois à confirmer.

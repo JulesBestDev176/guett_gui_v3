@@ -56,6 +56,7 @@ export const appRoutes: Route[] = [
       { path: 'clients/:id', title: 'Client', loadComponent: () => import('./features/sales/pages/customer').then((m) => m.CustomerPage) },
 
       { path: 'argent', title: 'Finances', loadComponent: () => import('./features/money/pages/money').then((m) => m.MoneyPage) },
+      { path: 'argent/caisse', title: 'Caisse', loadComponent: () => import('./features/money/pages/cash').then((m) => m.CashPage) },
       { path: 'argent/depense', title: 'Noter une dépense', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/money/pages/expense').then((m) => m.ExpensePage) },
       { path: 'stocks', title: 'Stocks', loadComponent: () => import('./features/money/pages/stocks').then((m) => m.StocksPage) },
       { path: 'stocks/:id', title: 'Article', loadComponent: () => import('./features/money/pages/stock-item').then((m) => m.StockItemPage) },

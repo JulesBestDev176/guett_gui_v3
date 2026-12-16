@@ -336,6 +336,7 @@ model Farm {
   deliveryLines      DeliveryLine[]
   payments           Payment[]
   stockItems         StockItem[]
+  cashOpening        CashOpening?
   historicalHatches  HistoricalHatch[]
   recurringExpenses  RecurringExpense[]
   expenses           Expense[]
@@ -1148,6 +1149,7 @@ model Expense {
   description              String?
   supplierName             String?           @map("supplier_name")
   paidBy                   String?           @map("paid_by") @db.Uuid
+  funding                  ExpenseFunding?
   status                   ExpenseStatus
   recurringId              String?           @map("recurring_id") @db.Uuid
   recurring                RecurringExpense? @relation("Expense_recurringId", fields: [recurringId], references: [id], onDelete: Restrict)
@@ -1275,4 +1277,21 @@ model HistoricalHatch {
 
   @@unique([farmId, breedId, hatchedOn, source])
   @@map("historical_hatches")
+}
+
+
+enum ExpenseFunding {
+  CASH
+  PERSONAL
+}
+
+model CashOpening {
+  farmId      String   @id @map("farm_id") @db.Uuid
+  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  date        DateTime @db.Date
+  amountMinor Int      @map("amount_minor")
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("cash_openings")
 }

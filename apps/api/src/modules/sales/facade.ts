@@ -16,6 +16,15 @@ export class SalesFacade {
     return rows.map((p) => ({ amountMinor: p.amountMinor, receivedBy: p.createdBy }));
   }
 
+  async cashPayments(opening: Date, date: Date, until: Date) {
+    const farmId = Context.farmId();
+    return this.prisma.payment.findMany({
+      where: { farmId, cancelledAt: null, method: { farmId, code: 'CASH' },
+        date: { gte: date, lte: until }, createdAt: { gt: opening } },
+      select: { id: true, date: true, createdAt: true, amountMinor: true, order: { select: { code: true } } },
+    });
+  }
+
   /** Reste à encaisser par client (commandes non annulées), clients sans reste exclus. */
   async receivables(): Promise<Array<{ customerId: string; name: string; amountMinor: number }>> {
     const orders = await this.prisma.order.findMany({ where: { farmId: Context.farmId(), status: { not: 'CANCELLED' } }, include: ORDER_INCLUDE, orderBy: { createdAt: 'asc' } });

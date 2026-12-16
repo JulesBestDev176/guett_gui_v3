@@ -4,6 +4,37 @@ import { amountMinor, localDate, nonNegInt, note, posInt, shortText, type ActorR
 export const EXPENSE_CATEGORIES = ['FEED', 'VITAMINS', 'MEDICINE', 'VACCINES', 'VET', 'EQUIPMENT', 'ELECTRICITY', 'WATER', 'TRANSPORT', 'LABOUR', 'BREEDERS', 'OTHER'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
+export const expenseFunding = z.enum(['CASH', 'PERSONAL']);
+export type ExpenseFunding = z.infer<typeof expenseFunding>;
+export const cashOpeningInput = z.object({ amountMinor: z.number().int().min(0).max(2147483647) }).strict();
+export type CashOpeningInput = z.infer<typeof cashOpeningInput>;
+
+export interface CashMovement {
+  id: string;
+  date: string;
+  recordedAt: string;
+  label: string;
+  amountMinor: number;
+}
+
+export interface CashSummary {
+  opening: { amountMinor: number; date: string; recordedAt: string } | null;
+  balanceMinor: number | null;
+  personalSpentMinor: number;
+  movements: Array<CashMovement & { balanceMinor: number }>;
+}
+
+export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number): CashSummary {
+  if (!opening) return { opening, balanceMinor: null, personalSpentMinor, movements: [] };
+  let balanceMinor = opening.amountMinor;
+  const rows = [...movements].sort((a, b) => a.date.localeCompare(b.date)
+    || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)).map((entry) => {
+    balanceMinor += entry.amountMinor;
+    return { ...entry, balanceMinor };
+  });
+  return { opening, balanceMinor, personalSpentMinor, movements: rows.reverse() };
+}
+
 export interface Expense extends WithMeta {
   id: string;
   date: string;
@@ -16,6 +47,7 @@ export interface Expense extends WithMeta {
   recurringId: string | null;
   allocation: { kind: 'GENERAL' | 'BREED' | 'LOT' | 'INCUBATOR'; ref: string | null };
   addToStock: boolean;
+  funding?: ExpenseFunding | null;
 }
 
 export const stockItemInput = z.object({
@@ -36,12 +68,15 @@ export const expenseInput = z.object({
   description: note,
   supplierName: z.string().max(120).optional(),
   paidById: z.string().uuid().optional(),
+  funding: expenseFunding.optional(),
   allocation: z.object({ kind: z.enum(['GENERAL', 'BREED', 'LOT', 'INCUBATOR']), ref: z.string().uuid().nullable() }).default({ kind: 'GENERAL', ref: null }),
   stock: z.union([
     z.object({ stockItemId: z.string().uuid(), quantity: stockQuantity }).strict(),
     z.object({ newItem: stockItemInput, quantity: stockQuantity }).strict(),
   ]).optional(),
-}).strict();
+}).strict().refine((expense) => expense.funding !== 'PERSONAL' || !!expense.paidById, {
+  path: ['paidById'], message: 'Choisissez l’associé qui a payé avec ses fonds personnels',
+});
 export type ExpenseInput = z.infer<typeof expenseInput>;
 
 export interface RecurringExpense extends WithMeta {

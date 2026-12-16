@@ -101,6 +101,7 @@ export class FinanceService implements OnModuleInit {
           allocationKind: i.allocation.kind,
           allocationRef: i.allocation.ref,
           stockItemId: item?.id ?? null,
+          funding: i.funding ?? null,
         },
       });
       if (i.stock && item) await this.inventory.purchase(db, { stockItemId: item.id, date: i.date, quantity: i.stock.quantity, costMinor: i.amountMinor, expenseId: e.id });

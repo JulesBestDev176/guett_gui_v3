@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { CONTINUOUS_UNITS, EXPENSE_CATEGORIES, EXPENSE_STOCK_KINDS, expenseInput, stockQuantity, type ContinuousUnit, type ExpenseCategory, type Member, type StockItem } from '@guettgui/contracts';
+import { CONTINUOUS_UNITS, EXPENSE_CATEGORIES, EXPENSE_STOCK_KINDS, expenseInput, stockQuantity, type ContinuousUnit, type ExpenseCategory, type ExpenseFunding, type Member, type StockItem } from '@guettgui/contracts';
 import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
@@ -73,8 +73,15 @@ import { PageHeader } from '../../../shared/ui';
         <p class="hint mt-1" role="alert">Saisissez un montant positif au format de la devise de l’élevage.</p>
       }
 
-      <label class="label mt-4" for="payer">Payé par</label>
-      <select id="payer" class="field" [ngModel]="paidBy()" (ngModelChange)="paidBy.set($event)" name="paidBy" required>
+      <label class="label mt-4" for="expense-funding">Origine des fonds</label>
+      <select id="expense-funding" class="field" [ngModel]="funding()" (ngModelChange)="funding.set($event)" name="funding" required>
+        <option value="" disabled>Choisir l’origine des fonds</option>
+        <option value="CASH">Caisse de l’élevage</option>
+        <option value="PERSONAL">Fonds personnels d’un associé</option>
+      </select>
+      <label class="label mt-4" for="payer">{{ funding() === 'PERSONAL' ? 'Associé qui a payé' : 'Payé par' }}</label>
+      <select id="payer" class="field" [ngModel]="selectedPayer()" (ngModelChange)="selectPayer($event)" name="paidBy" required>
+        <option value="" disabled>{{ funding() === 'PERSONAL' ? 'Choisir un associé' : 'Choisir le payeur' }}</option>
         @for (member of payers(); track member.id) { <option [value]="member.id">{{ member.name }}</option> }
       </select>
       @if (members.isError()) {
@@ -104,7 +111,10 @@ export class ExpensePage {
   protected readonly units = ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE'] as const;
   protected readonly category = signal<ExpenseCategory | ''>('');
   protected readonly amount = signal('');
-  protected readonly paidBy = signal(this.session.me()?.user.id ?? '');
+  protected readonly funding = signal<ExpenseFunding | ''>('');
+  private readonly paidBy = signal(this.session.me()?.user.id ?? '');
+  private readonly personalPayer = signal('');
+  protected readonly selectedPayer = computed(() => this.funding() === 'PERSONAL' ? this.personalPayer() : this.paidBy());
   protected readonly date = signal(this.fmt.today());
   protected readonly trackStock = signal(false);
   protected readonly itemId = signal('');
@@ -119,7 +129,7 @@ export class ExpensePage {
     const active = (this.members.data() ?? []).filter((member) => member.status === 'ACTIVE')
       .map((member) => ({ id: member.userId, name: member.fullName }));
     const user = this.session.me()?.user;
-    if (user && !active.some((member) => member.id === user.id)) active.unshift({ id: user.id, name: user.fullName });
+    if (this.funding() !== 'PERSONAL' && user && !active.some((member) => member.id === user.id)) active.unshift({ id: user.id, name: user.fullName });
     return active;
   });
   protected readonly requiredKind = computed(() => EXPENSE_STOCK_KINDS[this.category() as keyof typeof EXPENSE_STOCK_KINDS]);
@@ -147,7 +157,7 @@ export class ExpensePage {
   });
 
   protected readonly draft = computed(() => {
-    if (!this.amountMinor() || this.date() > this.fmt.today() || !this.payers().some((payer) => payer.id === this.paidBy())) return null;
+    if (!this.funding() || !this.amountMinor() || this.date() > this.fmt.today() || !this.payers().some((payer) => payer.id === this.selectedPayer())) return null;
     let stock;
     if (this.usesStock()) {
       const quantity = this.quantityValue();
@@ -157,11 +167,16 @@ export class ExpensePage {
       else if (this.itemId() === 'new') stock = { newItem: { name: this.itemName().trim(), kind: this.requiredKind() ?? this.kind(), unit: this.unit() }, quantity };
       else return null;
     }
-    const result = expenseInput.safeParse({ date: this.date(), category: this.category(), amountMinor: this.amountMinor(), paidById: this.paidBy(), stock });
+    const result = expenseInput.safeParse({ date: this.date(), category: this.category(), amountMinor: this.amountMinor(), paidById: this.selectedPayer(), funding: this.funding(), stock });
     return result.success ? result.data : null;
   });
 
   protected readonly save = command((_api, body: unknown) => this.outbox.send('/expenses', body, 'Dépense'), { success: (result) => result.queued ? 'Saisie gardée en attente d’envoi' : 'Dépense enregistrée' });
+
+  protected selectPayer(id: string) {
+    if (this.funding() === 'PERSONAL') this.personalPayer.set(id);
+    else this.paidBy.set(id);
+  }
 
   changeCategory(category: ExpenseCategory | '') {
     this.category.set(category);

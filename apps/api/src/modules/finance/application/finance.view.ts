@@ -15,6 +15,7 @@ export class FinanceView {
       date: toLocal(e.date),
       category: e.category as ExpenseCategory,
       amountMinor: e.amountMinor,
+      funding: e.funding,
       description: e.description,
       supplierName: e.supplierName,
       paidBy: e.paidBy ? this.meta.actor(e.paidBy) : null,

@@ -71,7 +71,7 @@ export class FlockView {
     const [events, brackets, housings, reserved, ongoing, lineage, mortality] = await Promise.all([
       db.lotEvent.findMany({ where: { farmId, lotId: { in: ids } }, orderBy: { createdAt: 'desc' } }),
       this.brackets(db),
-      db.housing.findMany({ where: { farmId, id: { in: rows.map((l) => l.housingId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
+      db.housing.findMany({ where: { farmId, id: { in: rows.map((l) => l.housingId).filter((x): x is string => !!x) } }, select: { id: true, name: true, kind: true } }),
       this.ports.reserved(ids),
       this.ports.ongoingEpisodes(ids),
       lotLineage(db, ids),
@@ -99,10 +99,10 @@ export class FlockView {
       return {
         id: lot.id, code: lot.code, breedId: lot.breedId, hatchedOn, ageDays: age, bracketLabel: bracketFor(brackets, hatchedOn, today)?.label ?? null,
         initial: k.initial, current: k.current, deaths: k.deaths, sold: k.sold, reserved: reserved.get(lot.id) ?? 0,
-        housingId: lot.housingId, housingName: housings.find((h) => h.id === lot.housingId)?.name ?? null, sex: lot.sex, goal: lot.goal, status: lot.status,
+        housingId: lot.housingId, housingName: housings.find((h) => h.id === lot.housingId)?.name ?? null, housingKind: housings.find((h) => h.id === lot.housingId)?.kind ?? null, sex: lot.sex, goal: lot.goal, status: lot.status,
         mixedOrigins: new Set(transfers.map((e) => e.batchId)).size > 1,
         origins: [...transfers.reduce((m, e) => m.set(e.batchId!, (m.get(e.batchId!) ?? 0) + e.quantity), new Map<string, number>())]
-          .map(([batchId, quantity]) => ({ batchCode: `n° ${batches.get(batchId)?.number ?? '?'}`, quantity })),
+          .map(([batchId, quantity]) => ({ batchId, batchCode: `n° ${batches.get(batchId)?.number ?? '?'}`, quantity })),
         events: ev.map((e) => ({ id: e.id, date: toLocal(e.date), type: e.type, quantity: e.quantity, detail: e.detail, by: this.meta.actor(e.createdBy), at: iso(e.createdAt) })),
         mortality: age < mortality.minAgeDays ? { value: null, numerator: k.deaths, denominator: k.initial, reason: 'TOO_FEW' } : rate(k.deaths, k.initial),
         healthAlert: ongoing.has(lot.id) || (morning > 0 && (deathsToday * 100) / morning > mortality.alertPercent),

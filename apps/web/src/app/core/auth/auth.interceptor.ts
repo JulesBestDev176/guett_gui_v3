@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { TokenStore } from './token.store';
+import { SKIP_AUTH_REFRESH, TokenStore, signedOut } from './token.store';
 
 let refreshing: Promise<string | null> | null = null;
 
@@ -17,7 +17,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isAuth = req.url.includes('/auth/');
   return next(withToken(store.token())).pipe(
     catchError((e: unknown) => {
-      if (!(e instanceof HttpErrorResponse) || e.status !== 401 || isAuth) return throwError(() => e);
+      if (!(e instanceof HttpErrorResponse) || e.status !== 401 || isAuth || signedOut() || req.context.get(SKIP_AUTH_REFRESH)) return throwError(() => e);
       refreshing ??= new Promise<string | null>((resolve) => {
         http.post<{ accessToken: string }>(`${environment.apiBase}/auth/refresh`, {}, { withCredentials: true }).subscribe({
           next: (r) => resolve(r.accessToken),
@@ -26,6 +26,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }).finally(() => setTimeout(() => (refreshing = null)));
       return from(refreshing).pipe(
         switchMap((t) => {
+          if (signedOut()) return throwError(() => e);
           store.set(t);
           if (!t) {
             void router.navigateByUrl('/connexion');

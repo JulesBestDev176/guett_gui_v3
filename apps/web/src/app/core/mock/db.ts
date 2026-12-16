@@ -27,7 +27,7 @@ export interface DbFarm extends Row {
   name: string; countryCode: string; currencyCode: string; locale: string; timezone: string; defaultLanguage: string;
   settings: {
     eggLotDays: number; hatchingMaxAgeDays: number; expiryWarningDays: number; tableEggMaxAgeDays: number;
-    femalesPerMaleTarget: number; maleOriginPreference: 'PURCHASE' | 'IN_HOUSE' | 'BOTH'; femaleOriginPreference: 'PURCHASE' | 'IN_HOUSE' | 'BOTH'; traySize: number;
+    femalesPerMaleTarget: number; femalesPerMaleMax: number; maleOriginPreference: 'PURCHASE' | 'IN_HOUSE' | 'BOTH'; femaleOriginPreference: 'PURCHASE' | 'IN_HOUSE' | 'BOTH'; traySize: number;
     vaccinationPlan?: Array<{ vaccine: string; ageDays: number }>;
   };
 }
@@ -58,8 +58,8 @@ export interface DbDelivery extends Row { orderId: string; date: string; lines: 
 export interface DbPayment extends Row { customerId: string; orderId: string | null; date: string; amountMinor: number; methodId: string; reference: string | null; cancelledAt: string | null }
 export interface DbExpense extends Row { date: string; category: string; amountMinor: number; description: string | null; supplierName: string | null; paidBy: string | null; status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED'; recurringId: string | null; allocationKind: 'GENERAL' | 'BREED' | 'LOT' | 'INCUBATOR'; allocationRef: string | null; stockItemId: string | null }
 export interface DbRecurring extends Row { label: string; category: string; amountMinor: number; dayOfMonth: number; active: boolean }
-export interface DbStockItem extends Row { name: string; kind: 'FEED' | 'VITAMIN' | 'MEDICINE' | 'VACCINE' | 'LITTER' | 'OTHER'; unit: 'KG' | 'G' | 'L' | 'ML' | 'UNIT' | 'DOSE' | 'BAG'; threshold: number }
-export interface DbStockMovement extends Row { itemId: string; date: string; type: 'PURCHASE' | 'CONSUMPTION' | 'LOSS' | 'ADJUSTMENT'; quantity: number; costMinor: number | null; note: string | null }
+export interface DbStockItem extends Row { name: string; kind: 'FEED' | 'VITAMIN' | 'MEDICINE' | 'VACCINE' | 'LITTER' | 'OTHER'; unit: 'KG' | 'G' | 'L' | 'ML' | 'UNIT' | 'DOSE' | 'BAG' }
+export interface DbStockUnit extends Row { itemId: string; addedOn: string; startedOn: string | null; closedOn: string | null; qty: number | null; remainingQty: number | null }
 export interface DbEpisode extends Row { targetKind: 'LOT' | 'BREEDER_POOL'; targetRef: string; startedOn: string; endedOn: string | null; symptoms: string[]; suspicion: string | null; diagnosis: string | null; note: string | null }
 export interface DbTreatment extends Row { episodeId: string; date: string; productName: string; dose: string; adviceSource: 'VETERINARIAN' | 'PACKAGE_LEAFLET' | 'VALIDATED_PROTOCOL' | 'INTERNAL_EXPERIENCE' | 'OTHER'; durationDays: number | null; withdrawalDays: number | null }
 export interface DbVaccination extends Row { lotId: string; vaccine: string; dueOn: string; doneOn: string | null; doneBy: string | null }
@@ -101,7 +101,7 @@ export interface Db {
   expenses: DbExpense[];
   recurring: DbRecurring[];
   stockItems: DbStockItem[];
-  stockMovements: DbStockMovement[];
+  stockUnits: DbStockUnit[];
   episodes: DbEpisode[];
   treatments: DbTreatment[];
   vaccinations: DbVaccination[];
@@ -111,7 +111,7 @@ export interface Db {
   seq: Record<string, number>;
 }
 
-export const DB_SCHEMA = 6;
+export const DB_SCHEMA = 11;
 const KEY = 'gg.demo.db';
 
 export function loadDb(): Db | null {

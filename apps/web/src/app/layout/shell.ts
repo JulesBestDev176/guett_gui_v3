@@ -21,9 +21,8 @@ interface QuickAdd { path: string; label: string; icon: IconName; badge: 'plus' 
 /** Feuille « Ajouter », rangée comme la maquette : l'argent d'abord, puis la production. */
 const QUICK: Array<{ title: string; items: QuickAdd[] }> = [
   { title: 'Argent', items: [
-    { path: '/ventes/rapide', label: 'Vente', icon: 'cash', badge: 'plus' },
-    { path: '/argent/depense', label: 'Dépense', icon: 'wallet', badge: 'minus' },
     { path: '/ventes/commandes/nouvelle', label: 'Commande', icon: 'calendar', badge: 'plus' },
+    { path: '/argent/depense', label: 'Dépense', icon: 'wallet', badge: 'minus' },
   ] },
   { title: 'Production', items: [
     { path: '/oeufs/ponte', label: 'Ponte', icon: 'egg', badge: 'plus' },
@@ -67,7 +66,7 @@ const QUICK: Array<{ title: string; items: QuickAdd[] }> = [
         </a>
       </nav>
 
-      <main id="main" class="min-h-dvh flex-1" [class.pb-[110px]]="chrome()" tabindex="-1">
+      <main id="main" class="min-h-dvh flex-1" [class.pb-[110px]]="chrome()" [class.no-chrome]="!chrome()" tabindex="-1">
         <router-outlet />
       </main>
     </div>

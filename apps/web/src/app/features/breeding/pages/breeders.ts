@@ -1,13 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-function gcd(a: number, b: number): number { return b === 0 ? a : gcd(b, a % b); }
-function ratioText(males: number, females: number): string {
-  if (males === 0 || females === 0) return '';
-  const g = gcd(males, females);
-  const m = males / g;
-  const f = females / g;
-  return (m === 1 ? '1 coq' : `${m} coqs`) + ' pour ' + (f === 1 ? '1 poule' : `${f} poules`);
-}
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { Breed, BreederPool } from '@guettgui/contracts';
@@ -32,8 +24,8 @@ import { Icon, PageHeader, ProductionNav, Sheet, StateView, Stepper } from '../.
               <span class="row-icon text-[14px] font-semibold">{{ breed(p.breedId)?.shortCode ?? '?' }}</span>
               <span class="flex-1">
                 <b class="block">{{ breed(p.breedId)?.name ?? '' }}</b>
-                <span class="text-[14px]" [class.text-soon]="p.noMale" [class.text-text]="!p.noMale">
-                  {{ p.males }} coq{{ p.males !== 1 ? 's' : '' }} · {{ p.females }} poule{{ p.females !== 1 ? 's' : '' }}{{ p.noMale ? ' · sans coq' : ratio(p) ? ' · ' + ratio(p) : '' }}
+                <span class="text-[14px]" [class.text-soon]="p.noMale || (p.ratioStatus && p.ratioStatus !== 'OK')" [class.text-good]="!p.noMale && p.ratioStatus === 'OK'" [class.text-text]="!p.noMale && !p.ratioStatus">
+                  {{ p.males }} coq{{ p.males !== 1 ? 's' : '' }} · {{ p.females }} poule{{ p.females !== 1 ? 's' : '' }}{{ p.noMale ? ' · sans coq' : ratioLabel(p) ? ' · ' + ratioLabel(p) : '' }}
                 </span>
               </span>
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
@@ -91,7 +83,12 @@ export class BreedersPage {
     { success: () => 'Ajoute' },
   );
 
-  ratio(p: BreederPool): string { return ratioText(p.males, p.females); }
+  ratioLabel(p: BreederPool): string {
+    if (p.ratioStatus === null) return '';
+    if (p.ratioStatus === 'TOO_MANY_MALES') return 'Trop de coqs';
+    if (p.ratioStatus === 'TOO_FEW_MALES') return 'Peu de coqs';
+    return 'Bon';
+  }
 
   breed(id: string): Breed | undefined {
     return this.breeds.data()?.find((b) => b.id === id);

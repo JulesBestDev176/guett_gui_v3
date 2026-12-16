@@ -175,14 +175,14 @@ export class DashboardService {
 
   // ---------------- Journal ----------------
 
-  async activity(memberId: string | undefined, limit: string | undefined): Promise<ActivityItem[]> {
+  async activity(memberId: string | undefined, limit: string | undefined, alertsOnly = false): Promise<ActivityItem[]> {
     await this.meta.load();
     const n = Number(limit ?? 50);
     const rows = await this.prisma.auditLog.findMany({
       where: {
         farmId: Context.farmId(),
         ...(memberId && UUID.test(memberId) ? { actorId: memberId } : {}),
-        ...(Context.get().role === 'VIEWER' ? { entityType: { notIn: ADMIN_ENTITIES } } : {}),
+        ...(alertsOnly ? { entityType: 'Alert' } : Context.get().role === 'VIEWER' ? { entityType: { notIn: ADMIN_ENTITIES } } : {}),
       },
       orderBy: { at: 'desc' },
       take: Number.isFinite(n) && n > 0 ? Math.min(200, Math.floor(n)) : 50,

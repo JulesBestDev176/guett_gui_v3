@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { EggCollection as CollectionDto, EggLot as EggLotDto, FarmSettings } from '@guettgui/contracts';
-import { eggAge, eggFreshness, type LocalDate } from '@guettgui/domain';
+import { addDays, eggAge, eggFreshness, type LocalDate } from '@guettgui/domain';
 import { Context } from '../../../core/context';
-import { toLocal } from '../../../core/dates';
+import { fromLocal, toLocal } from '../../../core/dates';
 import { MetaService } from '../../../core/meta.service';
 import type { Db } from '../../../core/prisma.service';
 import type { EggCollection, EggLot } from '../../../generated/prisma/client';
@@ -36,22 +36,32 @@ export class EggsView {
     });
   }
 
-  async eggLots(db: Db, rows: EggLot[], today: LocalDate): Promise<EggLotDto[]> {
+  async eggLots(db: Db, rows: EggLot[], today: LocalDate, settings: FarmSettings): Promise<EggLotDto[]> {
     if (rows.length === 0) return [];
-    const sums = await db.eggCollection.groupBy({
-      by: ['eggLotId'],
-      where: { farmId: Context.farmId(), eggLotId: { in: rows.map((l) => l.id) } },
-      _sum: { collected: true, damaged: true, available: true },
-    });
+    const lotIds = rows.map((l) => l.id);
+    const cutoff = fromLocal(addDays(today, -settings.hatchingMaxAgeDays));
+    const [sums, hatchableSums] = await Promise.all([
+      db.eggCollection.groupBy({
+        by: ['eggLotId'],
+        where: { farmId: Context.farmId(), eggLotId: { in: lotIds } },
+        _sum: { collected: true, damaged: true, available: true },
+      }),
+      db.eggCollection.groupBy({
+        by: ['eggLotId'],
+        where: { farmId: Context.farmId(), eggLotId: { in: lotIds }, fertility: 'FERTILE_EXPECTED', collectedOn: { gte: cutoff } },
+        _sum: { available: true },
+      }),
+    ]);
     return rows.map((l) => {
       const s = sums.find((x) => x.eggLotId === l.id)?._sum;
       const collected = s?.collected ?? 0;
       const avail = s?.available ?? 0;
+      const hatchable = hatchableSums.find((x) => x.eggLotId === l.id)?._sum?.available ?? 0;
       const endDate = toLocal(l.endDate);
       return {
         id: l.id, code: l.code, breedId: l.breedId, startDate: toLocal(l.startDate), endDate, lotDays: l.lotDays,
         status: avail === 0 && endDate < today ? 'DEPLETED' : endDate >= today ? 'OPEN' : 'CLOSED',
-        collected, usable: collected - (s?.damaged ?? 0), available: avail, meta: this.meta.meta(l),
+        collected, usable: collected - (s?.damaged ?? 0), available: avail, hatchable, meta: this.meta.meta(l),
       };
     });
   }

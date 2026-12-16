@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router } from '@angular/router';
 import type { IncubationBatch } from '@guettgui/contracts';
 import { placesFreedByCandling } from '@guettgui/domain';
+import { Outbox } from '../../../core/offline/outbox';
 import { command } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Icon, PageHeader, StateView, Stepper, type IconName } from '../../../shared/ui';
@@ -16,6 +17,9 @@ import { batchQuery } from '../data-access/hatchery';
     <gg-page-header [title]="'Mirage · n° ' + (q.data()?.number ?? '')" />
     <div class="page !pb-40">
       @if (q.data(); as b) {
+        @if (fmt.today() < b.calendar.candlingOn) {
+          <p class="alert alert-info">Mirage possible à partir du {{ fmt.day(b.calendar.candlingOn, { relative: false }) }}</p>
+        }
         <div class="card-flush">
           @for (r of rows; track r.key) {
             <div class="row">
@@ -38,14 +42,19 @@ import { batchQuery } from '../data-access/hatchery';
         @if (counts().doubtful > 0) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Les douteux restent en couveuse ; vous pourrez les retirer plus tard.</p> }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="total() !== (q.data()?.present ?? -1) || save.isPending()" (click)="submit()">Enregistrer</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canCandle() || total() !== (q.data()?.present ?? -1) || save.isPending() || save.isSuccess()" (click)="submit()">Enregistrer</button></div>
   `,
 })
 export class CandlingPage {
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
+  private readonly outbox = inject(Outbox);
   readonly id = input.required<string>();
   protected readonly q = batchQuery(() => this.id());
+  protected readonly canCandle = computed(() => {
+    const batch = this.q.data();
+    return !!batch && this.fmt.today() >= batch.calendar.candlingOn;
+  });
   protected readonly rows: Array<{ key: 'fertile' | 'clear' | 'dead' | 'doubtful'; label: string; hint: string; icon: IconName }> = [
     { key: 'fertile', label: 'Fécondés', hint: 'Veines visibles', icon: 'eggFertile' },
     { key: 'clear', label: 'Clairs', hint: 'Rien dedans, retirés', icon: 'egg' },
@@ -55,8 +64,8 @@ export class CandlingPage {
   protected readonly counts = signal({ fertile: 0, clear: 0, dead: 0, doubtful: 0 });
   protected readonly total = computed(() => Object.values(this.counts()).reduce((a, b) => a + b, 0));
   protected readonly freed = computed(() => placesFreedByCandling({ examined: this.total(), ...this.counts() }));
-  protected readonly save = command((api, body: unknown) => api.post<IncubationBatch & { freed: number }>(`/batches/${this.id()}/candlings`, body), {
-    success: (r) => `Mirage enregistré · +${r.freed} places libres`,
+  protected readonly save = command((_api, body: unknown) => this.outbox.send<IncubationBatch & { freed: number }>(`/batches/${this.id()}/candlings`, body, 'Mirage'), {
+    success: (r) => r.queued ? 'Mirage gardé en attente d’envoi' : `Mirage enregistré · +${r.result.freed} places libres`,
   });
 
   constructor() {
@@ -71,6 +80,7 @@ export class CandlingPage {
   }
 
   submit() {
+    if (!this.canCandle()) return;
     this.save.mutate({ date: this.fmt.today(), examined: this.total(), ...this.counts() }, { onSuccess: () => void this.router.navigate(['/chargements', this.id()], { replaceUrl: true }) });
   }
 }

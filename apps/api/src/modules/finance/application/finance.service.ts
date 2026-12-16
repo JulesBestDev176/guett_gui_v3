@@ -1,12 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { Expense, ExpenseInput, RecurringExpense } from '@guettgui/contracts';
+import { EXPENSE_STOCK_KINDS, type Expense, type ExpenseInput, type RecurringExpense } from '@guettgui/contracts';
 import type { z } from 'zod';
 import type { recurringExpenseInput } from '@guettgui/contracts';
 import { AuditService, created, touched } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
 import { fromLocal } from '../../../core/dates';
 import { DomainEvents } from '../../../core/domain-events';
-import { conflict, notFound } from '../../../core/errors';
+import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { checkVersion, MetaService } from '../../../core/meta.service';
 import { PrismaService, type Db } from '../../../core/prisma.service';
 import { InventoryFacade } from '../../inventory/facade';
@@ -75,7 +75,17 @@ export class FinanceService implements OnModuleInit {
     await this.meta.load();
     const farmId = Context.farmId();
     const row = await this.prisma.tx(async (db) => {
-      if (i.stock) await this.inventory.requireItem(db, i.stock.stockItemId);
+      if (i.paidById && !await db.membership.findFirst({ where: { farmId, userId: i.paidById, status: 'ACTIVE' } })) {
+        unprocessable('VALIDATION_FAILED', 'Choisissez un membre actif de l’élevage');
+      }
+      const expectedKind = EXPENSE_STOCK_KINDS[i.category as keyof typeof EXPENSE_STOCK_KINDS];
+      if (i.stock && 'newItem' in i.stock && expectedKind && i.stock.newItem.kind !== expectedKind) {
+        unprocessable('VALIDATION_FAILED', 'Le type de l’article doit correspondre au motif');
+      }
+      const item = i.stock
+        ? 'newItem' in i.stock ? await this.inventory.createForPurchase(db, i.stock.newItem) : await this.inventory.requireItem(db, i.stock.stockItemId)
+        : null;
+      if (expectedKind && item && item.kind !== expectedKind) unprocessable('VALIDATION_FAILED', 'Choisissez un article du type correspondant');
       const e = await db.expense.create({
         data: {
           ...created(),
@@ -88,10 +98,10 @@ export class FinanceService implements OnModuleInit {
           status: 'CONFIRMED',
           allocationKind: i.allocation.kind,
           allocationRef: i.allocation.ref,
-          stockItemId: i.stock?.stockItemId ?? null,
+          stockItemId: item?.id ?? null,
         },
       });
-      if (i.stock) await this.inventory.purchase(db, { stockItemId: i.stock.stockItemId, date: i.date, quantity: i.stock.quantity, costMinor: i.amountMinor, expenseId: e.id });
+      if (i.stock && item) await this.inventory.purchase(db, { stockItemId: item.id, date: i.date, quantity: i.stock.quantity, costMinor: i.amountMinor, expenseId: e.id });
       await this.audit.log(db, { entityType: 'Expense', entityId: e.id, summary: `a noté une dépense de ${await formatFarmMoney(db, farmId, i.amountMinor)}`, route: '/argent' });
       return e;
     });

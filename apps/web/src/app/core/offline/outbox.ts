@@ -1,10 +1,13 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { QueryClient } from '@tanstack/angular-query-experimental';
+import type { Me } from '@guettgui/contracts';
 import type { Table } from 'dexie';
+import { Session } from '../auth/session';
 import { Api, ApiError } from '../api/api';
 
 export interface PendingWrite {
   key: string;
+  owner?: string;
   path: string;
   body: unknown;
   label: string;
@@ -29,6 +32,12 @@ async function openDb(): Promise<OutboxDb> {
 @Injectable({ providedIn: 'root' })
 export class Outbox {
   private readonly api = inject(Api);
+  private readonly session = inject(Session);
+  private readonly entries = signal<PendingWrite[]>([]);
+  private readonly owner = computed(() => {
+    const me = this.session.me();
+    return me ? JSON.stringify([me.user.id, me.farm.id]) : null;
+  });
   private readonly qc = inject(QueryClient);
   private dbPromise: Promise<OutboxDb> | null = null;
   private db(): Promise<OutboxDb> {
@@ -36,28 +45,34 @@ export class Outbox {
     return this.dbPromise;
   }
   readonly online = signal(navigator.onLine);
-  readonly pending = signal<PendingWrite[]>([]);
+  readonly pending = computed(() => this.entries().filter((item) => item.owner === this.owner()));
   readonly syncing = signal(false);
+  readonly quarantined = computed(() => this.entries().filter((item) => !item.owner).length);
 
   constructor() {
     addEventListener('online', () => { this.online.set(true); void this.flush(); });
     addEventListener('offline', () => this.online.set(false));
-    void this.refresh().then(() => this.flush());
+    void this.refresh();
+    effect(() => {
+      if (this.owner() && this.api.accessToken) untracked(() => void this.flush());
+    });
   }
 
   async refresh(): Promise<void> {
-    this.pending.set(await (await this.db()).writes.orderBy('createdAt').toArray());
+    this.entries.set(await (await this.db()).writes.orderBy('createdAt').toArray());
   }
 
   /** Envoie tout de suite ; si le réseau manque, met en file et renvoie `queued`. */
   async send<T>(path: string, body: unknown, label: string): Promise<{ queued: true } | { queued: false; result: T }> {
     const key = crypto.randomUUID();
+    const owner = this.owner();
     try {
-      return { queued: false, result: await this.api.post<T>(path, body, key) };
+      return { queued: false, result: await this.api.post<T>(path, body, key, true) };
     } catch (e) {
-      if (e instanceof ApiError && e.offline) {
-        await (await this.db()).writes.put({ key, path, body, label, createdAt: new Date().toISOString(), error: null });
+      if (e instanceof ApiError && e.offline && owner) {
+        await (await this.db()).writes.put({ key, owner, path, body, label, createdAt: new Date().toISOString(), error: null });
         await this.refresh();
+        void navigator.storage?.persist().catch(() => false);
         return { queued: true };
       }
       throw e;
@@ -65,16 +80,23 @@ export class Outbox {
   }
 
   async flush(): Promise<void> {
-    if (this.syncing() || !navigator.onLine) return;
+    const owner = this.owner();
+    const token = this.api.accessToken;
+    if (!owner || !token || this.syncing() || !navigator.onLine) return;
     this.syncing.set(true);
     try {
       const db = await this.db();
-      for (const w of await db.writes.orderBy('createdAt').toArray()) {
+      const queue = (await db.writes.orderBy('createdAt').toArray()).filter((write) => write.owner === owner);
+      if (!queue.length) return;
+      const me = await this.api.get<Me>('/me', undefined, true).catch(() => null);
+      if (!me || JSON.stringify([me.user.id, me.farm.id]) !== owner) return;
+      for (const w of queue) {
+        if (this.owner() !== owner || this.api.accessToken !== token) break;
         try {
-          await this.api.post(w.path, w.body, w.key);
+          await this.api.post(w.path, w.body, w.key, true);
           await db.writes.delete(w.key);
         } catch (e) {
-          if (e instanceof ApiError && e.offline) break;
+          if (e instanceof ApiError && (e.offline || e.status === 401)) break;
           await db.writes.update(w.key, { error: e instanceof Error ? e.message : 'Refusé' });
         }
       }
@@ -85,8 +107,14 @@ export class Outbox {
     }
   }
 
+  allowLogout(): boolean {
+    return !this.pending().length || confirm('Des saisies attendent encore leur envoi. Elles resteront liées à votre compte sur cet appareil. Se déconnecter ?');
+  }
+
   async discard(key: string): Promise<void> {
-    await (await this.db()).writes.delete(key);
+    const writes = (await this.db()).writes;
+    const item = await writes.get(key);
+    if (item?.owner && item.owner === this.owner()) await writes.delete(key);
     await this.refresh();
   }
 }

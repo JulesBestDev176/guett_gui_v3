@@ -99,31 +99,29 @@ describe('Transverse', () => {
     expect((await c.ok<any[]>('GET', '/animals')).map((a) => a.id)).not.toContain(animals[1].id);
   });
 
-  it('R-T-4 une même Idempotency-Key rejouée renvoie la même réponse sans nouvelle écriture', async () => {
+  it('R-T-4 écrit une seule dépense et une seule entrée de stock malgré les rejeux', async () => {
     const { c, today } = await sharedFarm();
-    const { group } = await production(c, today);
     const key = randomUUID();
-    const body = { name: 'Race rejouée', shortCode: 'REJ', params: { candlingDay: 7, hatchStartDay: 21, restHours: 24, closeDay: 23, turningStopDay: 18, maturityDays: 150 } };
-    const first = await c.post('/breeds', body, { 'idempotency-key': key });
-    const replay = await c.post('/breeds', body, { 'idempotency-key': key });
-    expect(first.status).toBe(201);
+    const name = `Sac de test ${key}`;
+    const body = {
+      date: today, category: 'FEED', amountMinor: 3000, description: key,
+      stock: { newItem: { name, kind: 'FEED', unit: 'BAG' }, quantity: 2 },
+    };
+    const send = () => c.post('/expenses', body, { 'idempotency-key': key });
+    const results = await Promise.all([send(), send()]);
+    const success = results.find((response) => response.status === 201);
+    expect(success).toBeDefined();
+    expect(results.every((response) => [201, 409].includes(response.status))).toBe(true);
+    const replay = await send();
     expect(replay.status).toBe(201);
-    expect(replay.body).toEqual(first.body);
-    expect((await c.ok<any[]>('GET', '/breeds')).filter((b) => b.shortCode === 'REJ')).toHaveLength(1);
-
-    // Rejeu d'une sortie de stock : le disponible ne baisse qu'une fois.
-    const col = await collect(c, group.id, today, 10);
-    const exitKey = randomUUID();
-    const exit = { date: today, type: 'LOSS', items: [{ collectionId: col.id, quantity: 3 }] };
-    expect((await c.post('/egg-exits', exit, { 'idempotency-key': exitKey })).status).toBe(201);
-    expect((await c.post('/egg-exits', exit, { 'idempotency-key': exitKey })).status).toBe(201);
-    expect((await collection(c, col.id, today)).available).toBe(7);
-
-    // Même clé, autre corps : conflit, rien n'est écrit.
-    const other = await c.post('/egg-exits', { ...exit, items: [{ collectionId: col.id, quantity: 1 }] }, { 'idempotency-key': exitKey });
-    expect(other.status).toBe(409);
-    expect(other.body.code).toBe('IDEMPOTENCY_CONFLICT');
-    expect((await collection(c, col.id, today)).available).toBe(7);
+    expect(replay.body).toEqual(success?.body);
+    const different = await c.post('/expenses', { ...body, amountMinor: 4000 }, { 'idempotency-key': key });
+    expect(different.status).toBe(409);
+    expect(different.body.code).toBe('IDEMPOTENCY_CONFLICT');
+    expect((await c.ok<any[]>('GET', '/expenses')).filter((expense) => expense.description === key)).toHaveLength(1);
+    const items = (await c.ok<any[]>('GET', '/stock-items')).filter((item) => item.name === name);
+    expect(items).toHaveLength(1);
+    expect(items[0].quantity).toBe(2);
   });
 
   it('R-T-5 une modification avec une version périmée est refusée comme conflit, jamais écrasée', async () => {

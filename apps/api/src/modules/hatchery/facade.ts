@@ -6,7 +6,7 @@ import { toLocal } from '../../core/dates';
 import { FarmTime } from '../../core/farm-time.service';
 import { MetaService } from '../../core/meta.service';
 import { PrismaService, type Db } from '../../core/prisma.service';
-import { HatcheryPorts, type TransferredFn } from './application/hatchery.ports';
+import { HatcheryPorts, type ReservedByBatchFn, type TransferredFn } from './application/hatchery.ports';
 import { HatcheryService } from './application/hatchery.service';
 import { BATCH_INCLUDE, HatcheryView, OPEN_STATUSES } from './application/hatchery.view';
 
@@ -77,5 +77,10 @@ export class HatcheryFacade {
   /** Branche le compteur de poussins sortis par chargement — fourni par flock. */
   registerTransferredCounter(fn: TransferredFn): void {
     this.ports.transferred = fn;
+  }
+
+  /** Branche le compteur de poussins réservés par chargement — fourni par ventes. */
+  registerReservedByBatch(fn: ReservedByBatchFn): void {
+    this.ports.reservedByBatch = fn;
   }
 }

@@ -32,6 +32,8 @@ export interface EggLot extends WithMeta {
   collected: number;
   usable: number;
   available: number;
+  /** Sous-ensemble de available encore valides pour la couvaison (fertile + âge ≤ hatchingMaxAgeDays). */
+  hatchable: number;
 }
 
 export interface EggStockSummary {

@@ -41,11 +41,17 @@ export class Views {
 
   // ---------- Reproducteurs ----------
   breederPool(p: DbBreederPool): BreederPool {
-    const r = ratioCheck(p.maleCount, p.femaleCount, this.db.farm.settings.femalesPerMaleTarget);
+    const s = this.db.farm.settings;
+    const r = ratioCheck(p.maleCount, p.femaleCount, s.femalesPerMaleTarget);
+    const ratioStatus = r.femalesPerMale === null ? null
+      : r.femalesPerMale < s.femalesPerMaleTarget ? 'TOO_MANY_MALES'
+      : r.femalesPerMale > s.femalesPerMaleMax ? 'TOO_FEW_MALES'
+      : 'OK';
     const events = this.db.breederPoolEvents.filter((e) => e.poolId === p.id);
     return {
       id: p.id, breedId: p.breedId, males: p.maleCount, females: p.femaleCount,
       total: p.maleCount + p.femaleCount, femalesPerMale: r.femalesPerMale, noMale: r.noMale,
+      ratioStatus,
       status: p.status,
       events: events.map((e) => ({ id: e.id, date: e.date, type: e.type, sex: e.sex, quantity: e.quantity, subGroup: e.subGroup, reason: e.reason, by: this.actor(e.createdBy), at: e.createdAt })),
       meta: this.meta(p),
@@ -76,10 +82,15 @@ export class Views {
     const cs = this.db.collections.filter((c) => c.lotId === l.id);
     const avail = cs.reduce((a, c) => a + this.available(c), 0);
     const today = this.today();
+    const s = this.db.farm.settings;
+    const hatchable = cs
+      .filter((c) => c.fertility === 'FERTILE_EXPECTED' && eggAge(c.date, today) <= s.hatchingMaxAgeDays)
+      .reduce((a, c) => a + this.available(c), 0);
     return {
       id: l.id, code: l.code, breedId: l.breedId, startDate: l.startDate, endDate: l.endDate, lotDays: l.lotDays,
       status: avail === 0 && l.endDate < today ? 'DEPLETED' : l.endDate >= today ? 'OPEN' : 'CLOSED',
-      collected: cs.reduce((a, c) => a + c.collected, 0), usable: cs.reduce((a, c) => a + this.usable(c), 0), available: avail, meta: this.meta(l),
+      collected: cs.reduce((a, c) => a + c.collected, 0), usable: cs.reduce((a, c) => a + this.usable(c), 0),
+      available: avail, hatchable, meta: this.meta(l),
     };
   }
 
@@ -143,6 +154,7 @@ export class Views {
       removals: this.db.removals.filter((r) => r.batchId === b.id && !r.atClose).map((r) => ({ id: r.id, date: r.date, day: r.day, quantity: r.quantity, reason: r.reason, by: this.actor(r.createdBy) })),
       hatches: this.db.hatches.filter((x) => x.batchId === b.id).map((x) => ({ id: x.id, date: x.date, alive: x.alive, weak: x.weak, deadAtHatch: x.deadAtHatch, by: this.actor(x.createdBy) })),
       expectedChicks: open && !hasHatch ? { kind: 'forecast', value: expectedChicks(k.present, f, h, candlings.length > 0), reliability: rates.fertility.denominator >= 100 ? 'HISTORY' : rates.fertility.denominator >= 20 ? 'WEAK_HISTORY' : 'DEFAULT_ASSUMPTION' } : null,
+      reservedChicks: this.batchReserved(b.id),
       fertility: rate(fertile, examined),
       hatchRate: rate(k.hatched, fertile),
       closedOn: b.closedOn,
@@ -203,6 +215,24 @@ export class Views {
       .reduce((a, l) => a + l.quantity - this.deliveredOfLine(l.id), 0);
   }
 
+  batchReserved(batchId: string): number {
+    const b = this.db.batches.find((x) => x.id === batchId);
+    const transferOn = b ? addDays(b.loadedOn, b.params.hatchStartDay + Math.ceil(b.params.restHours / 24)) : null;
+    return this.db.orderLines
+      .filter((l) => {
+        // Explicitly reserved on this batch
+        if (l.reservedKind === 'BATCH' && l.reservedRef === batchId) return true;
+        // Fallback: BIRD order for same breed whose wantedOn matches the batch transfer date
+        if (transferOn && l.product === 'BIRD' && b && l.breedId === b.breedId && l.reservedKind !== 'LOT') {
+          const o = this.db.orders.find((x) => x.id === l.orderId);
+          if (o && o.wantedOn === transferOn) return true;
+        }
+        return false;
+      })
+      .filter((l) => { const o = this.db.orders.find((x) => x.id === l.orderId); return o && o.status !== 'CANCELLED' && o.status !== 'DELIVERED'; })
+      .reduce((a, l) => a + l.quantity - this.deliveredOfLine(l.id), 0);
+  }
+
   deliveredOfLine(lineId: string): number {
     return this.db.deliveries.flatMap((d) => d.lines).filter((x) => x.lineId === lineId).reduce((a, x) => a + x.quantity, 0);
   }
@@ -226,9 +256,9 @@ export class Views {
     return {
       id: lot.id, code: lot.code, breedId: lot.breedId, hatchedOn: lot.hatchedOn, ageDays: age, bracketLabel: b?.label ?? null,
       initial: k.initial, current: k.current, deaths: k.deaths, sold: k.sold, reserved: this.lotReserved(lot.id),
-      housingId: lot.housingId, housingName: housing?.name ?? null, sex: lot.sex, goal: lot.goal, status: lot.status,
+      housingId: lot.housingId, housingName: housing?.name ?? null, housingKind: housing?.kind ?? null, sex: lot.sex, goal: lot.goal, status: lot.status,
       mixedOrigins: new Set(transfers.map((e) => e.batchId)).size > 1,
-      origins: transfers.map((e) => ({ batchCode: `n° ${this.db.batches.find((x) => x.id === e.batchId)?.number ?? '?'}`, quantity: e.quantity })),
+      origins: transfers.map((e) => ({ batchId: e.batchId!, batchCode: `n° ${this.db.batches.find((x) => x.id === e.batchId)?.number ?? '?'}`, quantity: e.quantity })),
       events: this.db.lotEvents.filter((e) => e.lotId === lot.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((e) => ({ id: e.id, date: e.date, type: e.type, quantity: e.quantity, detail: e.detail, by: this.actor(e.createdBy), at: e.createdAt })),
       mortality: age < st.mortalityMinAgeDays ? { value: null, numerator: k.deaths, denominator: k.initial, reason: 'TOO_FEW' } : rate(k.deaths, k.initial),
       healthAlert: ongoing || (morning > 0 && (deathsToday * 100) / morning > st.dailyMortalityAlertPercent),
@@ -292,12 +322,24 @@ export class Views {
   }
 
   stockItem(s: Db['stockItems'][number]): StockItem {
-    const mv = this.db.stockMovements.filter((m) => m.itemId === s.id);
-    const qty = mv.reduce((a, m) => a + m.quantity, 0);
-    const since = addDays(this.today(), -30);
-    const used = -mv.filter((m) => m.type === 'CONSUMPTION' && m.date >= since).reduce((a, m) => a + m.quantity, 0);
-    const daily = used > 0 ? used / 30 : null;
-    return { id: s.id, name: s.name, kind: s.kind, unit: s.unit, quantity: qty, threshold: s.threshold, dailyUse: daily, daysLeft: daily ? Math.floor(qty / daily) : null, low: qty <= s.threshold, meta: this.meta(s) };
+    const units = this.db.stockUnits.filter((u) => u.itemId === s.id).sort((a, b) => (a.addedOn < b.addedOn ? -1 : 1));
+    const isContinuous = (['KG', 'G', 'L', 'ML'] as string[]).includes(s.unit);
+    const toUnitDto = (u: Db['stockUnits'][number]): import('@guettgui/contracts').StockUnit => {
+      const status = u.closedOn ? 'CLOSED' : u.startedOn ? 'OPEN' : 'PENDING';
+      const durationDays = u.startedOn && u.closedOn ? Math.max(1, Math.round((new Date(u.closedOn).getTime() - new Date(u.startedOn).getTime()) / 86400000)) : null;
+      const consumed = u.qty !== null && u.remainingQty !== null ? u.qty - u.remainingQty : null;
+      return { id: u.id, status, addedOn: u.addedOn, startedOn: u.startedOn, closedOn: u.closedOn, qty: u.qty, remainingQty: u.remainingQty, consumed, durationDays, by: this.actor(u.createdBy) };
+    };
+    const openUnit = units.find((u) => u.startedOn && !u.closedOn) ?? null;
+    const openQty = isContinuous && openUnit ? (openUnit.qty ?? 0) : null;
+    return {
+      id: s.id, name: s.name, kind: s.kind, unit: s.unit,
+      pendingCount: units.filter((u) => !u.startedOn && !u.closedOn).length,
+      openCount: openUnit ? 1 : 0,
+      openQty,
+      units: units.slice().reverse().map(toUnitDto),
+      meta: this.meta(s),
+    };
   }
 
   episode(e: Db['episodes'][number]): HealthEpisode {

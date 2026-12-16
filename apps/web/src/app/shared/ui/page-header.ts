@@ -26,7 +26,7 @@ import { Icon } from './icon';
 export class SyncIndicator {
   protected readonly outbox = inject(Outbox);
   protected readonly label = computed(() =>
-    !this.outbox.online() ? 'Hors ligne : vos saisies seront envoyées plus tard' : this.outbox.pending().length ? `${this.outbox.pending().length} saisies en attente d’envoi` : 'Tout est envoyé',
+    !this.outbox.online() ? 'Hors ligne : vérifiez les saisies en attente dans Synchronisation' : this.outbox.pending().length ? `${this.outbox.pending().length} saisies en attente d’envoi` : 'Tout est envoyé',
   );
 }
 

@@ -48,6 +48,23 @@ export class SalesService implements OnModuleInit {
   onModuleInit(): void {
     // Les lots affichent les sujets réservés par les commandes ouvertes (R-V-3).
     this.flock.registerReservations((lotIds) => this.reservedByLot(lotIds));
+    // Les chargements affichent les poussins déjà réservés (commandes RESERVED non livrées).
+    this.hatchery.registerReservedByBatch((batchIds) => this.reservedByBatch(batchIds));
+  }
+
+  /** Sujets réservés et pas encore livrés, par chargement (commandes ni annulées ni livrées). */
+  async reservedByBatch(batchIds: string[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (batchIds.length === 0) return out;
+    const lines = await this.prisma.orderLine.findMany({
+      where: { farmId: Context.farmId(), reservedKind: 'BATCH', reservedRef: { in: batchIds }, order: { status: { notIn: [...CLOSED_ORDER] } } },
+      include: { deliveryLineByOrderLineId: { select: { quantity: true } } },
+    });
+    for (const l of lines) {
+      const rest = l.quantity - l.deliveryLineByOrderLineId.reduce((a, d) => a + d.quantity, 0);
+      out.set(l.reservedRef!, (out.get(l.reservedRef!) ?? 0) + rest);
+    }
+    return out;
   }
 
   /** Sujets réservés et pas encore livrés, par lot (commandes ni annulées ni livrées). */
@@ -244,10 +261,18 @@ export class SalesService implements OnModuleInit {
         let reservedKind: 'LOT' | 'BATCH' | 'EGGS' | 'WAITLIST' = enough ? 'EGGS' : 'WAITLIST';
         let reservedRef: string | null = null;
         if (l.product === 'BIRD' && enough) {
-          const lot = (await this.flock.activeLots(l.breedId)).find((x) => bracketFor(brackets, x.hatchedOn, wantedOn)?.id === l.ageBracketId);
-          const batch = (await this.hatchery.openBatches(l.breedId)).find((b) => b.status === 'INCUBATING');
-          reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
-          reservedRef = lot?.id ?? batch?.id ?? null;
+          const openBatches = await this.hatchery.openBatches(l.breedId);
+          // Priority: batch whose transfer date matches wantedOn (user selected from upcoming hatches)
+          const batchOnDate = openBatches.find((b) => b.status === 'INCUBATING' && b.calendar.transferOn === wantedOn);
+          if (batchOnDate) {
+            reservedKind = 'BATCH';
+            reservedRef = batchOnDate.id;
+          } else {
+            const lot = (await this.flock.activeLots(l.breedId)).find((x) => bracketFor(brackets, x.hatchedOn, wantedOn)?.id === l.ageBracketId);
+            const batch = openBatches.find((b) => b.status === 'INCUBATING');
+            reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
+            reservedRef = lot?.id ?? batch?.id ?? null;
+          }
         }
         if (reservedKind === 'LOT' && reservedRef) await this.assertNoWithdrawal(db, reservedRef, wantedOn);
         await db.orderLine.create({ data: { farmId: Context.farmId(), orderId: o.id, breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, quantity: l.quantity, unitPriceMinor: price, reservedKind, reservedRef } });
@@ -308,10 +333,16 @@ export class SalesService implements OnModuleInit {
   /** R-V-7 : annulation — réservations libérées ; acompte gardé en avoir ou remboursé (choix explicite). */
   async cancelOrder(id: string, i: { reason: string; refund: boolean }): Promise<OrderDto> {
     await this.meta.load();
+    const today = await this.time.today();
     return this.prisma.tx(async (db) => {
       await this.lockOrder(db, id);
       const o = await this.findOrder(db, id);
-      if (o.status === 'DELIVERED') conflict('VALIDATION_FAILED', 'Commande déjà livrée');
+      // Les ventes rapides (quickSale) peuvent être annulées même livrées ; les commandes classiques livrées, non.
+      if (o.status === 'DELIVERED' && !o.quickSale) conflict('VALIDATION_FAILED', 'Commande déjà livrée');
+      // Reversal des livraisons : restituer les sujets aux lots et les œufs au stock.
+      if (['PARTIALLY_DELIVERED', 'DELIVERED'].includes(o.status)) {
+        await this.reverseDeliveries(db, o.id, o.code, today);
+      }
       await db.order.update({ where: { id: o.id }, data: { status: 'CANCELLED', cancelReason: i.reason, ...touched() } });
       if (i.refund && orderTotals(o).paidMinor > 0) {
         // Le schéma interdit les montants négatifs (CHECK amount_minor > 0) : le remboursement annule
@@ -321,6 +352,34 @@ export class SalesService implements OnModuleInit {
       await this.audit.log(db, { entityType: 'Order', entityId: o.id, summary: `a annulé la commande ${o.code}`, route: `/ventes/commandes/${o.id}`, action: 'UPDATE', reason: i.reason, changes: [{ field: 'status', before: o.status, after: 'CANCELLED' }] });
       return this.orderDto(db, o.id);
     });
+  }
+
+  /** Restitue les sujets livrés à leurs lots (ADJUSTMENT) et les œufs à leur collecte (suppression des mouvements). */
+  private async reverseDeliveries(db: Db, orderId: string, orderCode: string, today: LocalDate): Promise<void> {
+    const farmId = Context.farmId();
+    // Lots : chaque ligne de livraison avec un lot reçoit un événement ADJUSTMENT +qty.
+    const deliveries = await db.delivery.findMany({
+      where: { orderId },
+      include: {
+        deliveryLineByDeliveryId: {
+          include: { orderLine: { select: { product: true } } },
+        },
+      },
+    });
+    for (const d of deliveries) {
+      for (const dl of d.deliveryLineByDeliveryId) {
+        if (dl.orderLine.product === 'BIRD' && dl.lotId) {
+          await db.rearingLot.updateMany({ where: { id: dl.lotId, farmId }, data: { currentCount: { increment: dl.quantity }, status: 'ACTIVE', ...touched() } });
+          await db.lotEvent.create({ data: { ...created(), lotId: dl.lotId, date: fromLocal(today), type: 'ADJUSTMENT', quantity: dl.quantity, detail: `Annulation ${orderCode}`, batchId: null } });
+        }
+      }
+    }
+    // Œufs : incrément du disponible des collectes + suppression des mouvements liés à la commande.
+    const eggMoves = await db.eggMovement.findMany({ where: { farmId, refId: orderId } });
+    for (const m of eggMoves) {
+      await db.eggCollection.updateMany({ where: { id: m.collectionId, farmId }, data: { available: { increment: m.quantity }, ...touched() } });
+    }
+    if (eggMoves.length) await db.eggMovement.deleteMany({ where: { farmId, refId: orderId } });
   }
 
   /** Vente rapide : commande livrée et payée en une fois (sortie conditionnelle du lot ou du stock d'œufs). */

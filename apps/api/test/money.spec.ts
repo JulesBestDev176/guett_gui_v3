@@ -122,4 +122,16 @@ describe('Dépenses et stocks (R-D)', () => {
     expect((await c.post('/expenses', { date: today, category: 'FEED', amountMinor: 1000, description: bad, stock: { stockItemId: '00000000-0000-4000-8000-000000000000', quantity: 5 } })).status).toBe(404);
     expect((await c.ok<any[]>('GET', '/expenses')).some((x) => x.description === bad)).toBe(false);
   });
+  it('R-D-4 un achat crée un nouvel article et enregistre une quantité décimale', async () => {
+    const { c, today } = await sharedFarm();
+    const name = `Aliment démarrage ${Date.now()}`;
+    const response = await c.ok('POST', '/expenses', {
+      date: today, category: 'FEED', amountMinor: 1500,
+      stock: { newItem: { name, kind: 'FEED', unit: 'KG' }, quantity: 2.5 },
+    });
+    expect(response.addToStock).toBe(true);
+    const articles = await c.ok<any[]>('GET', '/stock-items');
+    expect(articles.find((article) => article.name === name)).toMatchObject({ quantity: 2.5, unit: 'KG' });
+  });
+
 });

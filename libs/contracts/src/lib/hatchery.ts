@@ -110,6 +110,8 @@ export interface IncubationBatch extends WithMeta {
   removals: Removal[];
   hatches: HatchRecord[];
   expectedChicks: ForecastValue | null;
+  /** Sujets déjà réservés sur ce chargement (commandes ouvertes non livrées). */
+  reservedChicks: number;
   fertility: RateValue;
   hatchRate: RateValue;
   closedOn: string | null;

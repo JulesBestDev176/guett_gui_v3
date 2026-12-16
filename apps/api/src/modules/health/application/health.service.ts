@@ -58,7 +58,7 @@ export class HealthService implements OnModuleInit {
 
   async createEpisode(i: EpisodeInput): Promise<HealthEpisode> {
     await this.meta.load();
-    const label = (await this.labels([{ targetKind: i.target.kind, targetRef: i.target.ref }])).get(i.target.ref) ?? NO_LABEL;
+    const label = (await this.labels([{ targetKind: i.target.kind, targetRef: i.target.ref }])).get(i.target.ref) ?? notFound('Cible du signalement');
     const row = await this.prisma.tx(async (db) => {
       const e = await db.healthEpisode.create({
         data: { ...created(), targetKind: i.target.kind, targetRef: i.target.ref, startedOn: fromLocal(i.startedOn), endedOn: null, symptoms: i.symptoms, suspicion: i.suspicion ?? null, diagnosis: null, note: i.note ?? null },

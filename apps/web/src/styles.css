@@ -268,13 +268,25 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
-    z-index: 30;
-    background: rgb(255 255 255 / 0.92);
+    /* Mobile : au-dessus de la barre d'onglets (h-[64px] + border 1px + safe area).
+       Grand écran : la tab bar est absente, on reste à bottom:0. */
+    bottom: calc(65px + env(safe-area-inset-bottom));
+    z-index: 40;
+    background: rgb(255 255 255 / 0.95);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--color-line);
-    padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+    padding: 10px 20px 10px;
+
+    @media (min-width: 1024px) {
+      bottom: 0;
+      padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+    }
+  }
+  /* Pages sans barre d'onglets (data: { chrome: false }) : bottom-bar colle au bas de l'écran. */
+  .no-chrome .bottom-bar {
+    bottom: env(safe-area-inset-bottom);
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
   .bottom-bar > * {
     max-width: 528px;

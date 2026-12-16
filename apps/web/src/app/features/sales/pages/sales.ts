@@ -15,10 +15,7 @@ import { Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
     <gg-page-header title="Ventes" [main]="true" />
     <div class="page">
       @if (session.canWrite()) {
-        <div class="grid grid-cols-2 gap-3">
-          <a routerLink="/ventes/rapide" class="choice !items-center !text-center"><gg-icon name="cash" badge="plus" [size]="28" /><b>Vente rapide</b></a>
-          <a routerLink="/ventes/commandes/nouvelle" class="choice !items-center !text-center"><gg-icon name="calendar" badge="plus" [size]="28" /><b>Commande</b></a>
-        </div>
+        <a routerLink="/ventes/commandes/nouvelle" class="choice !items-center !text-center w-full"><gg-icon name="calendar" badge="plus" [size]="28" /><b>Nouvelle commande</b></a>
       }
       <a routerLink="/ventes/disponibilites" class="card mt-3 flex items-center gap-3"><gg-icon name="share" /><span class="flex-1 font-medium">Disponibilités de la semaine</span><gg-icon name="chevron" [size]="20" color="var(--color-dash)" /></a>
 

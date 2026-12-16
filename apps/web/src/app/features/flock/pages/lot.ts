@@ -32,14 +32,24 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
             @if (l.reserved) { <dt>Réservés</dt><dd class="text-soon">{{ l.reserved }}</dd> }
             <dt>Mortalité</dt><dd><gg-rate [rate]="l.mortality" /></dd>
           </dl>
-          @if (l.mixedOrigins) { <p class="hint mt-3">Origines mélangées : {{ originsText() }}</p> }
+          @if (l.origins.length) {
+            <div class="mt-3 border-t border-dash pt-3">
+              <p class="hint mb-1">{{ l.mixedOrigins ? 'Origines' : 'Lot d’éclosion' }}</p>
+              @for (o of l.origins; track o.batchId) {
+                <a [routerLink]="['/chargements', o.batchId]" class="flex items-center justify-between py-1 text-[14px]">
+                  <span class="font-medium text-link">Chargement {{ o.batchCode }}</span>
+                  <span class="tnum text-text">{{ o.quantity }} sujets</span>
+                </a>
+              }
+            </div>
+          }
         </div>
         @if (l.healthAlert) { <a routerLink="/sante/episodes/nouveau" [queryParams]="{ lot: l.id }" class="alert alert-bad mt-3"><gg-icon name="warning" [size]="20" />Mortalité anormale : signaler un problème de santé</a> }
 
         @if (session.canWrite() && l.status === 'ACTIVE') {
           <div class="mt-3 grid grid-cols-3 gap-2">
             <a routerLink="/lots/deces" [queryParams]="{ lot: l.id }" class="choice !items-center !text-center text-[14px]"><gg-icon name="chick" badge="minus" />Décès</a>
-            <a routerLink="/ventes/rapide" class="choice !items-center !text-center text-[14px]"><gg-icon name="cash" badge="plus" />Vendre</a>
+            <a routerLink="/ventes/commandes/nouvelle" class="choice !items-center !text-center text-[14px]"><gg-icon name="calendar" badge="plus" />Commander</a>
             <button type="button" class="choice !items-center !text-center text-[14px]" (click)="open('move')"><gg-icon name="house" />Déplacer</button>
             <button type="button" class="choice !items-center !text-center text-[14px]" (click)="open('split')"><gg-icon name="users" />Séparer</button>
             <button type="button" class="choice !items-center !text-center text-[14px]" (click)="open('promote')"><gg-icon name="hen" />Garder</button>
@@ -48,6 +58,18 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
           <button class="btn btn-ghost mt-2" (click)="open('adjust')">Corriger l’effectif</button>
         }
 
+        @if (weights().length) {
+          <h2 class="section-title">Évolution du poids moyen</h2>
+          <div class="card flex flex-col gap-3">
+            @for (weight of weights(); track weight.id) {
+              <div class="grid grid-cols-[6rem_1fr_5rem] items-center gap-2 text-sm">
+                <span>{{ fmt.day(weight.date, { relative: false }) }}</span>
+                <div class="gauge" aria-hidden="true"><span class="block h-full bg-good" [style.width.%]="weight.grams / maxWeight() * 100"></span></div>
+                <span class="text-right tnum">{{ fmt.number(weight.grams) }} g</span>
+              </div>
+            }
+          </div>
+        }
         <h2 class="section-title">Historique</h2>
         <div class="card-flush">
           @for (e of l.events; track e.id) {
@@ -58,6 +80,10 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
           }
         </div>
         <gg-audit-meta [meta]="l.meta" />
+      } @else if (q.isError()) {
+        <gg-state kind="error" [message]="q.error()?.message ?? ''">
+          <button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button>
+        </gg-state>
       } @else { <gg-state kind="loading" /> }
     </div>
 
@@ -112,6 +138,14 @@ export class LotPage {
   readonly id = input.required<string>();
   protected readonly q = query<RearingLot>(() => ['rearing-lot', this.id()], () => `/rearing-lots/${this.id()}`);
   protected readonly housings = query<Housing[]>(() => ['housings'], () => '/housings');
+  protected readonly weights = computed(() => (this.q.data()?.events ?? []).flatMap((event) => {
+    // Les pesées existantes partagent ce format d’événement dans la démo et dans l’API.
+    const match = /^Pesée : (\d+) g en moyenne$/.exec(event.detail ?? '');
+    return event.type === 'ADJUSTMENT' && event.quantity === 0 && match
+      ? [{ id: event.id, date: event.date, grams: Number(match[1]) }]
+      : [];
+  }).sort((a, b) => a.date.localeCompare(b.date)));
+  protected readonly maxWeight = computed(() => this.weights().reduce((max, weight) => Math.max(max, weight.grams), 1));
   protected readonly action = signal<Action>(null);
   protected readonly housingId = signal<string | null>(null);
   protected readonly realCount = signal(0);
@@ -121,7 +155,7 @@ export class LotPage {
   protected grams = '';
   protected reason = '';
   protected readonly titles: Record<NonNullable<Action>, string> = { move: 'Déplacer le lot', adjust: 'Corriger l’effectif', split: 'Séparer par sexe', promote: 'Garder comme reproducteurs', weigh: 'Pesée' };
-  protected readonly originsText = computed(() => (this.q.data()?.origins ?? []).map((o) => `${o.quantity} du ${o.batchCode}`).join(', '));
+
   avg() {
     return Math.round(Number(this.grams) / this.sample());
   }

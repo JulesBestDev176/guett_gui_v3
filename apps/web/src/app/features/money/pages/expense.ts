@@ -1,68 +1,178 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { EXPENSE_CATEGORIES, type Member, type StockItem } from '@guettgui/contracts';
-import { TranslocoService } from '@jsverse/transloco';
+import { CONTINUOUS_UNITS, EXPENSE_CATEGORIES, EXPENSE_STOCK_KINDS, expenseInput, stockQuantity, type ContinuousUnit, type ExpenseCategory, type Member, type StockItem } from '@guettgui/contracts';
+import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Chips, PageHeader, Stepper, type Option } from '../../../shared/ui';
+import { LabelPipe } from '../../../core/i18n/i18n';
+import { PageHeader } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-expense',
-  imports: [FormsModule, Chips, PageHeader, Stepper],
+  imports: [FormsModule, PageHeader, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Dépense" />
-    <div class="page !pb-40">
-      <label class="label" for="amt">Montant ({{ fmt.currency().displaySymbol }})</label>
-      <input id="amt" class="field tnum !min-h-16 text-[28px] font-semibold" inputmode="numeric" [ngModel]="amount()" (ngModelChange)="amount.set($event)" autofocus />
-      <span class="label mt-4">Pour quoi ?</span>
-      <gg-chips [options]="categories" [(value)]="category" label="Catégorie" />
-      <label class="label mt-4" for="desc">Détail (facultatif)</label>
-      <input id="desc" class="field" [(ngModel)]="description" placeholder="Ex. : 2 sacs d’aliment démarrage" />
-      <span class="label mt-4">Payé par</span>
-      <gg-chips [options]="memberOptions()" [(value)]="paidBy" label="Payé par" />
-      @if (stockable()) {
-        <label class="card mt-4 flex min-h-14 items-center gap-3"><input type="checkbox" class="size-6 accent-[#c2410c]" [(ngModel)]="addToStock" /><span class="flex-1 font-medium">Ajouter au stock</span></label>
-        @if (addToStock) {
-          <select class="field mt-3" [(ngModel)]="stockItemId" aria-label="Article"><option [ngValue]="null">Choisir l’article…</option>@for (s of stock.data(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }</select>
-          <div class="card mt-3 flex items-center justify-between"><span>Quantité</span><gg-stepper [(value)]="stockQty" [min]="1" label="Quantité" /></div>
-        }
+    <gg-page-header title="Noter une dépense" />
+    <form class="page !pb-40" (ngSubmit)="submit()">
+      <label class="label" for="category">Pour quoi ?</label>
+      <select id="category" class="field" [ngModel]="category()" (ngModelChange)="changeCategory($event)" name="category" required>
+        <option value="" disabled>Choisir un motif</option>
+        @for (c of categories; track c) { <option [value]="c">{{ 'expense' | label: c }}</option> }
+      </select>
+
+      @if (category() && !requiredKind()) {
+        <label class="card mt-4 flex min-h-14 items-center gap-3">
+          <input type="checkbox" [ngModel]="trackStock()" (ngModelChange)="trackStock.set($event)" name="trackStock" />
+          Ajouter cet achat au stock
+        </label>
+      }
+      @if (usesStock()) {
+        <section class="card mt-4" aria-labelledby="stock-heading">
+          <h2 id="stock-heading" class="font-semibold">Entrée en stock</h2>
+          <label class="label mt-3" for="item">Article</label>
+          <select id="item" class="field" [ngModel]="itemId()" (ngModelChange)="itemId.set($event)" name="item" required>
+            <option value="" disabled>Choisir un article</option>
+            @for (item of articles(); track item.id) {
+              <option [value]="item.id">{{ item.name }} · {{ 'unit' | label: item.unit }}</option>
+            }
+            <option value="new">Créer un article</option>
+          </select>
+          @if (stock.isError()) {
+            <p class="hint mt-2" role="alert">Impossible de charger les articles.</p>
+            <button type="button" class="btn btn-outline mt-2" (click)="stock.refetch()">Réessayer</button>
+          }
+          @if (itemId() === 'new') {
+            <label class="label mt-3" for="item-name">Nom de l’article</label>
+            <input id="item-name" class="field" [ngModel]="itemName()" (ngModelChange)="itemName.set($event)" name="itemName" maxlength="120" required />
+            @if (!requiredKind()) {
+              <label class="label mt-3" for="kind">Catégorie de stock</label>
+              <select id="kind" class="field" [ngModel]="kind()" (ngModelChange)="kind.set($event)" name="kind">
+                @for (k of kinds; track k) { <option [value]="k">{{ 'stockKind' | label: k }}</option> }
+              </select>
+            }
+            <label class="label mt-3" for="unit">Unité</label>
+            <select id="unit" class="field" [ngModel]="unit()" (ngModelChange)="unit.set($event)" name="unit">
+              @for (u of units; track u) { <option [value]="u">{{ 'unit' | label: u }}</option> }
+            </select>
+          }
+          @if (stockUnit(); as selectedUnit) {
+            <label class="label mt-3" for="quantity">Quantité · {{ 'unit' | label: selectedUnit }}</label>
+            <input id="quantity" class="field tnum" [attr.inputmode]="continuous() ? 'decimal' : 'numeric'" [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" name="quantity" required />
+            @if (quantity() && quantityValue() === null) {
+              <p class="hint mt-1" role="alert">{{ continuous() ? 'Saisissez une quantité positive avec trois décimales au maximum.' : 'Saisissez un nombre entier de 1 à 10 000.' }}</p>
+            }
+          }
+        </section>
+      }
+
+      <label class="label mt-4" for="amt">Montant total ({{ fmt.currency().displaySymbol }})</label>
+      <input id="amt" class="field tnum" [attr.inputmode]="fmt.currency().minorUnits > 0 ? 'decimal' : 'numeric'" [ngModel]="amount()" (ngModelChange)="amount.set($event)" name="amount" required />
+      @if (amount() && amountMinor() === null) {
+        <p class="hint mt-1" role="alert">Saisissez un montant positif au format de la devise de l’élevage.</p>
+      }
+
+      <label class="label mt-4" for="payer">Payé par</label>
+      <select id="payer" class="field" [ngModel]="paidBy()" (ngModelChange)="paidBy.set($event)" name="paidBy" required>
+        @for (member of payers(); track member.id) { <option [value]="member.id">{{ member.name }}</option> }
+      </select>
+      @if (members.isError()) {
+        <p class="hint mt-2" role="alert">Impossible de charger la liste des membres.</p>
+        <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer</button>
       }
       <label class="label mt-4" for="date">Date</label>
-      <input id="date" type="date" class="field" [max]="fmt.today()" [(ngModel)]="date" />
-    </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!(+amount() > 0) || !category() || save.isPending()" (click)="submit()">Enregistrer {{ fmt.money(+amount() || 0) }}</button></div>
+      <input id="date" type="date" class="field" [max]="fmt.today()" [ngModel]="date()" (ngModelChange)="date.set($event)" name="date" required />
+      <label class="label mt-4" for="desc">Détail (facultatif)</label>
+      <input id="desc" class="field" [(ngModel)]="description" name="description" />
+
+      <div class="bottom-bar">
+        <button type="submit" class="btn btn-primary" [disabled]="!draft() || save.isPending() || save.isSuccess()">
+          {{ save.isPending() ? 'Enregistrement…' : amountMinor() ? 'Enregistrer ' + fmt.money(amountMinor()!) : 'Enregistrer la dépense' }}
+        </button>
+      </div>
+    </form>
   `,
 })
 export class ExpensePage {
   protected readonly fmt = inject(Format);
-  private readonly session = inject(Session);
   private readonly router = inject(Router);
-  private readonly t = inject(TranslocoService);
+  private readonly outbox = inject(Outbox);
+  private readonly session = inject(Session);
+  protected readonly categories = EXPENSE_CATEGORIES;
+  protected readonly kinds = ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER'] as const;
+  protected readonly units = ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE'] as const;
+  protected readonly category = signal<ExpenseCategory | ''>('');
   protected readonly amount = signal('');
-  protected readonly category = signal<string | null>('FEED');
-  protected readonly paidBy = signal<string | null>(this.session.me()?.user.id ?? null);
+  protected readonly paidBy = signal(this.session.me()?.user.id ?? '');
+  protected readonly date = signal(this.fmt.today());
+  protected readonly trackStock = signal(false);
+  protected readonly itemId = signal('');
+  protected readonly itemName = signal('');
+  protected readonly kind = signal<StockItem['kind']>('OTHER');
+  protected readonly unit = signal<StockItem['unit']>('BAG');
+  protected readonly quantity = signal('');
   protected description = '';
-  protected date = this.fmt.today();
-  protected addToStock = false;
-  protected stockItemId: string | null = null;
-  protected readonly stockQty = signal(1);
-  protected readonly categories: Option<string>[] = EXPENSE_CATEGORIES.map((c) => ({ value: c, label: this.t.translate(`expense.${c}`) }));
-  private readonly members = query<Member[]>(() => ['members'], () => '/members');
+  protected readonly members = query<Member[]>(() => ['members'], () => '/members');
   protected readonly stock = query<StockItem[]>(() => ['stock-items'], () => '/stock-items');
-  protected readonly memberOptions = computed<Option<string | null>[]>(() => (this.members.data() ?? []).filter((m) => m.status === 'ACTIVE').map((m) => ({ value: m.userId, label: m.fullName.split(' ')[0] ?? m.fullName })));
-  protected readonly stockable = computed(() => ['FEED', 'VITAMINS', 'MEDICINE', 'VACCINES'].includes(this.category() ?? ''));
-  protected readonly save = command((api, body: unknown) => api.post('/expenses', body), { success: () => 'Dépense enregistrée' });
+  protected readonly payers = computed(() => {
+    const active = (this.members.data() ?? []).filter((member) => member.status === 'ACTIVE')
+      .map((member) => ({ id: member.userId, name: member.fullName }));
+    const user = this.session.me()?.user;
+    if (user && !active.some((member) => member.id === user.id)) active.unshift({ id: user.id, name: user.fullName });
+    return active;
+  });
+  protected readonly requiredKind = computed(() => EXPENSE_STOCK_KINDS[this.category() as keyof typeof EXPENSE_STOCK_KINDS]);
+  protected readonly usesStock = computed(() => !!this.category() && (!!this.requiredKind() || this.trackStock()));
+  protected readonly articles = computed(() => (this.stock.data() ?? []).filter((item) => !this.requiredKind() || item.kind === this.requiredKind()));
+  private readonly item = computed(() => this.articles().find((item) => item.id === this.itemId()));
+  protected readonly stockUnit = computed(() => this.itemId() === 'new' ? this.unit() : this.item()?.unit);
+  protected readonly continuous = computed(() => CONTINUOUS_UNITS.includes(this.stockUnit() as ContinuousUnit));
+
+  protected readonly amountMinor = computed(() => {
+    const digits = this.fmt.currency().minorUnits;
+    const match = /^(\d+)(?:[,.](\d+))?$/.exec(this.amount().trim());
+    if (!match || (match[2]?.length ?? 0) > digits) return null;
+    const minor = Number(match[1] + (match[2] ?? '').padEnd(digits, '0'));
+    return Number.isSafeInteger(minor) && minor > 0 && minor <= 2147483647 ? minor : null;
+  });
+
+  protected readonly quantityValue = computed(() => {
+    const text = this.quantity().trim();
+    if (!/^\d+(?:[,.]\d{1,3})?$/.test(text)) return null;
+    const quantity = Number(text.replace(',', '.'));
+    if (!stockQuantity.safeParse(quantity).success) return null;
+    if (!this.continuous() && (!Number.isInteger(quantity) || quantity > 10000)) return null;
+    return quantity;
+  });
+
+  protected readonly draft = computed(() => {
+    if (!this.amountMinor() || this.date() > this.fmt.today() || !this.payers().some((payer) => payer.id === this.paidBy())) return null;
+    let stock;
+    if (this.usesStock()) {
+      const quantity = this.quantityValue();
+      if (!quantity) return null;
+      const item = this.item();
+      if (item) stock = { stockItemId: item.id, quantity };
+      else if (this.itemId() === 'new') stock = { newItem: { name: this.itemName().trim(), kind: this.requiredKind() ?? this.kind(), unit: this.unit() }, quantity };
+      else return null;
+    }
+    const result = expenseInput.safeParse({ date: this.date(), category: this.category(), amountMinor: this.amountMinor(), paidById: this.paidBy(), stock });
+    return result.success ? result.data : null;
+  });
+
+  protected readonly save = command((_api, body: unknown) => this.outbox.send('/expenses', body, 'Dépense'), { success: (result) => result.queued ? 'Saisie gardée en attente d’envoi' : 'Dépense enregistrée' });
+
+  changeCategory(category: ExpenseCategory | '') {
+    this.category.set(category);
+    this.itemId.set('');
+    this.quantity.set('');
+    this.trackStock.set(false);
+  }
 
   submit() {
-    this.save.mutate(
-      {
-        date: this.date, category: this.category(), amountMinor: Math.round(+this.amount()), description: this.description.trim() || undefined, paidById: this.paidBy() ?? undefined,
-        stock: this.stockable() && this.addToStock && this.stockItemId ? { stockItemId: this.stockItemId, quantity: this.stockQty() } : undefined,
-      },
-      { onSuccess: () => void this.router.navigateByUrl('/argent') },
-    );
+    const draft = this.draft();
+    if (!draft || this.save.isPending() || this.save.isSuccess()) return;
+    this.save.mutate({ ...draft, description: this.description.trim() || undefined }, { onSuccess: () => void this.router.navigateByUrl('/argent') });
   }
 }

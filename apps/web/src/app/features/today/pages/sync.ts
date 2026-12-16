@@ -18,6 +18,9 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
         </div>
         @if (outbox.pending().length && outbox.online()) { <button class="btn btn-outline" [disabled]="outbox.syncing()" (click)="outbox.flush()">Envoyer</button> }
       </div>
+      @if (outbox.quarantined()) {
+        <p class="alert alert-info mt-3">Des saisies anciennes sont présentes sur cet appareil. Leur auteur ne peut pas être vérifié, elles sont bloquées.</p>
+      }
       @if (outbox.pending().length) {
         <h2 class="section-title">En attente</h2>
         <div class="card-flush">
@@ -30,7 +33,7 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
           }
         </div>
       } @else {
-        <div class="mt-4"><gg-state title="Rien en attente" message="Sans réseau, vos saisies restent sur le téléphone et partent toutes seules au retour de la connexion." icon="cloudOk" /></div>
+        <div class="mt-4"><gg-state title="Rien en attente" message="Les saisies compatibles restent sur ce téléphone et sont envoyées à la reconnexion avec le même compte." icon="cloudOk" /></div>
       }
     </div>
   `,

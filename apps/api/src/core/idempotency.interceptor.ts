@@ -2,10 +2,11 @@ import { type CallHandler, type ExecutionContext, Injectable, type NestIntercept
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
-import { from, mergeMap, of, type Observable } from 'rxjs';
+import { defer, from, lastValueFrom, type Observable } from 'rxjs';
 import { Context } from './context';
 import { DomainError } from './errors';
 import { IS_PUBLIC } from './policies';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from './prisma.service';
 
 /**
@@ -25,24 +26,45 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const hash = createHash('sha256').update(`${req.method} ${req.originalUrl} ${JSON.stringify(req.body ?? null)}`).digest('hex');
     const res = ctx.switchToHttp().getResponse<Response>();
 
-    return from(this.prisma.idempotencyKey.findUnique({ where: { userId_key: { userId, key } } })).pipe(
-      mergeMap((prev) => {
-        if (prev) {
-          if (prev.requestHash !== hash) throw new DomainError(409, 'IDEMPOTENCY_CONFLICT', 'Cette clé a déjà servi pour une autre requête');
-          res.status(prev.statusCode);
-          return of(prev.response);
-        }
-        return next.handle().pipe(
-          mergeMap((body: unknown) =>
-            from(
-              this.prisma.idempotencyKey
-                .create({ data: { userId, key, farmId: Context.maybe()?.farmId ?? null, requestHash: hash, statusCode: res.statusCode || 201, response: (body ?? null) as never } })
-                .catch(() => undefined)
-                .then(() => body),
-            ),
-          ),
-        );
-      }),
-    );
+    const farmId = Context.maybe()?.farmId ?? null;
+    return defer(() => from(this.perform(next, res, { userId, key, farmId, requestHash: hash })));
+  }
+
+  private async perform(next: CallHandler, res: Response, scope: { userId: string; key: string; farmId: string | null; requestHash: string }) {
+    const where = { userId_key: { userId: scope.userId, key: scope.key } };
+    const reserved = await this.prisma.idempotencyKey.createMany({
+      data: { ...scope, statusCode: 0 },
+      skipDuplicates: true,
+    });
+    if (!reserved.count) {
+      const previous = await this.prisma.idempotencyKey.findUnique({ where });
+      if (!previous || previous.farmId !== scope.farmId || previous.requestHash !== scope.requestHash) {
+        throw new DomainError(409, 'IDEMPOTENCY_CONFLICT', 'Cette clé a déjà servi pour une autre requête');
+      }
+      if (!previous.statusCode) {
+        throw new DomainError(409, 'IDEMPOTENCY_CONFLICT', 'Cette saisie est en cours ou son résultat reste à vérifier');
+      }
+      res.status(previous.statusCode);
+      return previous.response;
+    }
+
+    let body: unknown;
+    try {
+      body = await lastValueFrom(next.handle(), { defaultValue: undefined });
+    } catch (error) {
+      // En cas de résultat incertain, conserver la réservation protège contre une seconde écriture.
+      if (error instanceof DomainError && error.status < 500) {
+        await this.prisma.idempotencyKey.delete({ where });
+      }
+      throw error;
+    }
+    await this.prisma.idempotencyKey.update({
+      where,
+      data: {
+        statusCode: res.statusCode || 201,
+        response: body == null ? Prisma.JsonNull : JSON.parse(JSON.stringify(body)),
+      },
+    });
+    return body;
   }
 }

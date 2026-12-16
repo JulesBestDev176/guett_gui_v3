@@ -51,11 +51,12 @@ export interface RearingLot extends WithMeta {
   reserved: number;
   housingId: string | null;
   housingName: string | null;
+  housingKind: 'BROODER' | 'GROWER' | 'BREEDERS' | 'ISOLATION' | null;
   sex: 'MIXED' | 'MALE' | 'FEMALE';
   goal: 'SALE' | 'RENEWAL' | 'MIXED';
   status: 'ACTIVE' | 'CLOSED';
   mixedOrigins: boolean;
-  origins: Array<{ batchCode: string; quantity: number }>;
+  origins: Array<{ batchId: string; batchCode: string; quantity: number }>;
   events: LotEvent[];
   mortality: RateValue;
   healthAlert: boolean;

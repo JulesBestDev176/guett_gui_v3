@@ -39,8 +39,8 @@ export class DashboardController {
 
   @CheckPolicies('read', 'Report')
   @Get('activity')
-  activity(@Query('memberId') memberId?: string, @Query('limit') limit?: string) {
-    return this.svc.activity(memberId, limit);
+  activity(@Query('memberId') memberId?: string, @Query('limit') limit?: string, @Query('kind') kind?: string) {
+    return this.svc.activity(memberId, limit, kind === 'alerts');
   }
 
   @CheckPolicies('read', 'Report')

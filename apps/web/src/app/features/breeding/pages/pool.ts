@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal, type Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { Breed, BreederPool } from '@guettgui/contracts';
+import type { Breed, BreederPool, BreederPoolEventDto } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
@@ -8,19 +8,6 @@ import { AuditMeta, Icon, PageHeader, Sheet, StateView, Stepper } from '../../..
 
 type ExitSex = 'MALE' | 'FEMALE' | 'MIXED';
 type ExitType = 'DEATH' | 'SALE' | 'CULLED';
-
-function gcd(a: number, b: number): number { return b === 0 ? a : gcd(b, a % b); }
-
-/** "1 coq pour 4 poules" — ratio simplifié, lisible sans décimale. */
-function ratioText(males: number, females: number): string {
-  if (males === 0 || females === 0) return '';
-  const g = gcd(males, females);
-  const m = males / g;
-  const f = females / g;
-  const coqs = m === 1 ? '1 coq' : `${m} coqs`;
-  const poules = f === 1 ? '1 poule' : `${f} poules`;
-  return `${coqs} pour ${poules}`;
-}
 
 @Component({
   selector: 'gg-pool',
@@ -38,7 +25,7 @@ function ratioText(males: number, females: number): string {
           <dl class="dl mt-3">
             <dt>Coqs</dt><dd>{{ p.males }}</dd>
             <dt>Poules</dt><dd>{{ p.females }}</dd>
-            @if (ratio(p)) { <dt>Ratio</dt><dd>{{ ratio(p) }}</dd> }
+            @if (ratioLabel(p); as lbl) { <dt>Ratio</dt><dd [class.text-good]="p.ratioStatus === 'OK'" [class.text-soon]="p.ratioStatus !== 'OK'">{{ lbl }}</dd> }
           </dl>
           @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les oeufs ne seront pas fecondables.</p> }
           @if (session.canWrite()) {
@@ -52,7 +39,7 @@ function ratioText(males: number, females: number): string {
         <h2 class="section-title">Historique</h2>
         <div class="card-flush">
           @for (e of p.events; track e.id) {
-            <div class="row !min-h-14 text-[15px]">
+            <button type="button" class="row !min-h-14 w-full text-left text-[15px]" (click)="openEdit(e)">
               <span class="row-main">
                 <span class="block font-medium">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ' · ' + (e.sex === 'MALE' ? 'Coqs' : 'Poules') : '' }}{{ e.subGroup ? ' · ' + e.subGroup : '' }}{{ e.reason ? ' · ' + e.reason : '' }}</span>
                 <span class="row-sub block">{{ fmt.day(e.date) }} · par {{ e.by.name }}</span>
@@ -60,7 +47,8 @@ function ratioText(males: number, females: number): string {
               <b class="tnum" [class.text-bad]="['DEATH', 'SALE', 'CULLED'].includes(e.type)" [class.text-good]="['PURCHASE', 'BORN'].includes(e.type)">
                 {{ ['DEATH', 'SALE', 'CULLED'].includes(e.type) ? '-' : '+' }}{{ e.quantity }}
               </b>
-            </div>
+              <gg-icon name="edit" [size]="16" color="var(--color-dash)" class="ml-1 shrink-0" />
+            </button>
           }
           @empty { <p class="p-4 text-detail">Aucun evenement</p> }
         </div>
@@ -109,6 +97,27 @@ function ratioText(males: number, females: number): string {
         {{ exitCmd.isPending() ? 'Enregistrement...' : 'Enregistrer' }}
       </button>
     </gg-sheet>
+
+    <gg-sheet [(open)]="editOpen" [title]="'Corriger : ' + eventLabel(editEvent()?.type ?? '')">
+      @if (editEvent(); as e) {
+        <p class="hint mb-3">Saisie originale : {{ e.quantity }} · {{ e.sex === 'MALE' ? 'Coqs' : e.sex === 'FEMALE' ? 'Poules' : 'Mixte' }} · {{ fmt.day(e.date) }}{{ e.reason ? ' · ' + e.reason : '' }}</p>
+        <label class="label" for="edit-date">Date</label>
+        <input id="edit-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="editDate" />
+        <label class="label mt-3" for="edit-qty">Nombre</label>
+        <input id="edit-qty" class="field mt-1" type="number" inputmode="numeric" min="1" [(ngModel)]="editQty" />
+        <select class="field mt-2" [(ngModel)]="editSex" aria-label="Sexe">
+          <option value="MALE">Coqs</option>
+          <option value="FEMALE">Poules</option>
+          @if (['DEATH', 'SALE', 'CULLED'].includes(e.type)) {
+            <option value="MIXED">Mixte</option>
+          }
+        </select>
+        <input class="field mt-3" [(ngModel)]="editReason" placeholder="Motif de la correction (facultatif)" />
+        <button class="btn btn-primary mt-4" [disabled]="editQty < 1 || !editDate || editCmd.isPending()" (click)="saveEdit()">
+          {{ editCmd.isPending() ? 'Enregistrement...' : 'Corriger' }}
+        </button>
+      }
+    </gg-sheet>
   `,
 })
 export class PoolPage {
@@ -128,6 +137,12 @@ export class PoolPage {
   protected exitType: ExitType = 'DEATH';
   protected exitDate = this.fmt.today();
   protected exitReason = '';
+  protected readonly editOpen = signal(false);
+  protected readonly editEvent = signal<BreederPoolEventDto | null>(null);
+  protected editQty = 1;
+  protected editDate = this.fmt.today();
+  protected editSex: ExitSex = 'FEMALE';
+  protected editReason = '';
 
   protected readonly addCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/add`, body),
@@ -137,8 +152,17 @@ export class PoolPage {
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/exits`, body),
     { success: () => 'Sortie enregistree' },
   );
+  protected readonly editCmd = command(
+    (api, body: object) => api.patch(`/breeder-pools/${this.id()}/events/${this.editEvent()?.id}`, body),
+    { success: () => 'Evenement corrige' },
+  );
 
-  ratio(p: BreederPool): string { return ratioText(p.males, p.females); }
+  ratioLabel(p: BreederPool): string {
+    if (p.ratioStatus === null) return '';
+    if (p.ratioStatus === 'TOO_MANY_MALES') return 'Trop de coqs';
+    if (p.ratioStatus === 'TOO_FEW_MALES') return 'Peu de coqs';
+    return 'Bon';
+  }
 
   breedName(): string {
     const p = this.q.data();
@@ -153,6 +177,14 @@ export class PoolPage {
 
   openAdd() { this.malesToAdd.set(0); this.femalesToAdd.set(0); this.addDate = this.fmt.today(); this.addOpen.set(true); }
   openExit() { this.exitQty.set(1); this.exitDate = this.fmt.today(); this.exitReason = ''; this.exitOpen.set(true); }
+  openEdit(e: BreederPoolEventDto) {
+    this.editEvent.set(e);
+    this.editQty = e.quantity;
+    this.editDate = e.date;
+    this.editSex = e.sex;
+    this.editReason = e.reason ?? '';
+    this.editOpen.set(true);
+  }
 
   add() {
     this.addCmd.mutate(
@@ -165,6 +197,14 @@ export class PoolPage {
     this.exitCmd.mutate(
       { date: this.exitDate, type: this.exitType, sex: this.exitSex, quantity: this.exitQty(), reason: this.exitReason || null },
       { onSuccess: () => this.exitOpen.set(false) },
+    );
+  }
+
+  saveEdit() {
+    const e = this.editEvent();
+    this.editCmd.mutate(
+      { quantity: this.editQty, date: this.editDate, sex: this.editSex, reason: this.editReason || null },
+      { onSuccess: () => this.editOpen.set(false) },
     );
   }
 }

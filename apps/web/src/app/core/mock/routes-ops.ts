@@ -86,6 +86,29 @@ export function registerOps(s: MockServer): void {
     ctx.log('BreederPool', p.id, `a enregistre une sortie de ${i.quantity} sujets`, `/reproducteurs/${p.id}`, 'ACTION');
     return ctx.v.breederPool(p);
   });
+  r.patch('/breeder-pools/:poolId/events/:id', (ctx) => {
+    const p = ctx.db.breederPools.find((x) => x.id === ctx.params['poolId']) ?? notFound('Pool');
+    const ev = ctx.db.breederPoolEvents.find((x) => x.id === ctx.params['id'] && x.poolId === p.id) ?? notFound('Evenement');
+    const i = ctx.req.body as { quantity?: number; date?: string; sex?: 'MALE' | 'FEMALE' | 'MIXED'; reason?: string | null };
+    if (i.quantity !== undefined && i.quantity > 0) ev.quantity = i.quantity;
+    if (i.date !== undefined) ev.date = i.date;
+    if (i.sex !== undefined) ev.sex = i.sex;
+    if ('reason' in i) ev.reason = i.reason ?? null;
+    ctx.touch(ev);
+    // Recalculer les compteurs depuis les événements (robuste à tout changement).
+    let males = 0; let females = 0;
+    for (const e of ctx.db.breederPoolEvents.filter((x) => x.poolId === p.id)) {
+      const sign = ['PURCHASE', 'BORN'].includes(e.type) ? 1 : -1;
+      if (e.sex === 'MALE') males += sign * e.quantity;
+      else if (e.sex === 'FEMALE') females += sign * e.quantity;
+      else { const m = Math.round(e.quantity / 2); males += sign * m; females += sign * (e.quantity - m); }
+    }
+    p.maleCount = Math.max(0, males);
+    p.femaleCount = Math.max(0, females);
+    ctx.touch(p);
+    ctx.log('BreederPool', p.id, `a corrige un evenement`, `/reproducteurs/${p.id}`, 'UPDATE');
+    return ctx.v.breederPool(p);
+  });
 
   // ---------------- Œufs ----------------
   r.get('/egg-collections', (ctx) => {
@@ -264,6 +287,7 @@ export function registerOps(s: MockServer): void {
   r.post('/batches/:id/candlings', (ctx) => {
     const b = openBatch(ctx);
     const i = ctx.parse(candlingInput);
+    if (i.date < batchCalendar(b.loadedOn, b.params).candlingOn) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Le mirage ne peut pas être enregistré avant la date prévue');
     const present = ctx.v.batchCounts(b).present;
     const err = checkCandling(i, present);
     if (err) throw new ApiProblem(422, 'VALIDATION_FAILED', err === 'SUM_MISMATCH' ? 'Le total ne correspond pas' : `Il n'y a que ${present} œufs`);

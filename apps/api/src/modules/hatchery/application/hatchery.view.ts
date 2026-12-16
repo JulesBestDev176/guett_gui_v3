@@ -87,11 +87,13 @@ export class HatcheryView {
 
   async batches(db: Db, rows: BatchFull[], today: LocalDate): Promise<BatchDto[]> {
     if (rows.length === 0) return [];
-    const [transferred, sources, rates, settings] = await Promise.all([
-      this.transferred(db, rows.map((b) => b.id)),
+    const batchIds = rows.map((b) => b.id);
+    const [transferred, sources, rates, settings, reservedMap] = await Promise.all([
+      this.transferred(db, batchIds),
       this.eggs.collectionsInfo([...new Set(rows.flatMap((b) => b.batchSourceByBatchId.map((s) => s.collectionId)))], db),
       this.breedRates(db, [...new Set(rows.map((b) => b.breedId))]),
       readFarmSettings(db),
+      this.ports.reservedByBatch(batchIds),
     ]);
     return rows.map((b) => {
       const k = countsOf(b, transferred.get(b.id) ?? 0);
@@ -119,6 +121,7 @@ export class HatcheryView {
         expectedChicks: open && k.hatched === 0
           ? { kind: 'forecast', value: expectedChicks(k.present, f, h, b.candlingByBatchId.length > 0), reliability: r.fertility.denominator >= 100 ? 'HISTORY' : r.fertility.denominator >= 20 ? 'WEAK_HISTORY' : 'DEFAULT_ASSUMPTION' }
           : null,
+        reservedChicks: reservedMap.get(b.id) ?? 0,
         fertility: rate(fertile, examined),
         hatchRate: rate(k.hatched, fertile),
         closedOn: toLocal(b.closedOn),

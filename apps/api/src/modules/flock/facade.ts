@@ -91,9 +91,17 @@ export class FlockFacade {
     return out;
   }
 
-  /** Total des sujets vivants dans les lots actifs (indicateur du jour). */
+  /**
+   * Poussins vivants en phase démarrage (poussinière / BROODER) ou pas encore logés.
+   * Les sujets transférés en croissance ou reproduction ne sont plus comptés comme "poussins".
+   */
   async liveCount(): Promise<number> {
-    const r = await this.prisma.rearingLot.aggregate({ where: { farmId: Context.farmId(), status: 'ACTIVE' }, _sum: { currentCount: true } });
+    const farmId = Context.farmId();
+    const brooderIds = (await this.prisma.housing.findMany({ where: { farmId, kind: 'BROODER' }, select: { id: true } })).map((h) => h.id);
+    const r = await this.prisma.rearingLot.aggregate({
+      where: { farmId, status: 'ACTIVE', OR: [{ housingId: null }, { housingId: { in: brooderIds } }] },
+      _sum: { currentCount: true },
+    });
     return r._sum.currentCount ?? 0;
   }
 

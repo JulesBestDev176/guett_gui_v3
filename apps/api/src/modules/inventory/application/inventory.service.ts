@@ -11,7 +11,7 @@ import { FarmTime } from '../../../core/farm-time.service';
 import { MetaService } from '../../../core/meta.service';
 import { PrismaService, type Db } from '../../../core/prisma.service';
 import type { StockItem as StockItemRow } from '../../../generated/prisma/client';
-import { InventoryView, type StockMovementDto } from './inventory.view';
+import { InventoryView, type InventoryStockItem, type StockMovementDto } from './inventory.view';
 
 export type StockItemInput = z.infer<typeof stockItemInput>;
 export type StockMovementInput = z.infer<typeof stockMovementInput>;
@@ -44,7 +44,7 @@ export class InventoryService {
   async create(input: StockItemInput): Promise<StockItem> {
     await this.meta.load();
     const row = await this.prisma.tx(async (db) => {
-      const it = await db.stockItem.create({ data: { ...created(), name: input.name, kind: input.kind, unit: input.unit, threshold: input.threshold } });
+      const it = await db.stockItem.create({ data: { ...created(), name: input.name, kind: input.kind, unit: input.unit, threshold: input.threshold ?? 0 } });
       await this.audit.log(db, { entityType: 'StockItem', entityId: it.id, summary: `a ajouté l’article ${it.name}`, route: '/stocks' });
       return it;
     });
@@ -94,7 +94,7 @@ export class InventoryService {
   }
 
   /** DTO avec consommation moyenne sur 30 jours (une seule requête groupée). */
-  async toDtos(db: Db | PrismaService, rows: StockItemRow[]): Promise<StockItem[]> {
+  async toDtos(db: Db | PrismaService, rows: StockItemRow[]): Promise<InventoryStockItem[]> {
     if (rows.length === 0) return [];
     const since = addDays(await this.time.today(), -30);
     const used = await db.stockMovement.groupBy({

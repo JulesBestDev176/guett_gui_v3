@@ -26,7 +26,7 @@ import { Chips, Icon, PageHeader, ProductionNav, StateView, type Option } from '
         <div class="card-flush mt-3">
           @for (l of shown(); track l.id) {
             <a [routerLink]="['/lots', l.id]" class="row">
-              <span class="row-icon"><gg-icon name="chick" [badge]="l.healthAlert ? 'bad' : null" /></span>
+              <span class="row-icon"><gg-icon [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [badge]="l.healthAlert ? 'bad' : null" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
                 <span class="row-sub block">{{ ageLabel(l.ageDays) }} · {{ l.housingName ?? 'sans bâtiment' }}{{ l.sex !== 'MIXED' ? ' · ' + (l.sex === 'MALE' ? 'coqs' : 'poules') : '' }}</span>

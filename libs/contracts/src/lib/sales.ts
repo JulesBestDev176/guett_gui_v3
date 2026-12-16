@@ -167,6 +167,7 @@ export const cancelOrderInput = z.object({ reason: z.string().min(3).max(200), r
 export const quickSaleInput = z.object({
   date: localDate,
   customerId: z.string().uuid().optional(),
+  newCustomer: z.object({ name: shortText, phone: z.string().trim().max(30).optional() }).optional(),
   breedId: z.string().uuid(),
   product: z.enum(['BIRD', 'HATCHING_EGG', 'TABLE_EGG']),
   ageBracketId: z.string().uuid().nullable(),

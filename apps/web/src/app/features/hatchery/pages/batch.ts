@@ -82,7 +82,11 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
     </div>
     @if (q.data(); as b) {
       @if (session.canWrite() && b.status !== 'CLOSED' && !b.candlings.length) {
-        <div class="bottom-bar"><a [routerLink]="['mirage']" class="btn btn-primary">{{ fmt.today() >= b.calendar.candlingOn ? 'Mirer maintenant' : 'Mirer en avance' }}</a></div>
+        @if (fmt.today() >= b.calendar.candlingOn) {
+          <div class="bottom-bar"><a [routerLink]="['mirage']" class="btn btn-primary">Mirer maintenant</a></div>
+        } @else {
+          <p class="hint mt-3">Mirage possible à partir du {{ fmt.day(b.calendar.candlingOn, { relative: false }) }}</p>
+        }
       }
     }
   `,

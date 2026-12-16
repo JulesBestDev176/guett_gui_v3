@@ -1,6 +1,6 @@
 import {
   cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
-  quickSaleInput, recurringExpenseInput, stockItemInput, stockMovementInput, treatmentInput, vaccinationDoneInput,
+  quickSaleInput, recurringExpenseInput, addUnitsInput, startUnitInput, closeUnitInput, stockItemInput, treatmentInput, vaccinationDoneInput,
   type AvailabilityRow, type MoneySummary,
 } from '@guettgui/contracts';
 import {
@@ -76,9 +76,9 @@ function deliverLine(ctx: Ctx, line: DbOrderLine, quantity: number, date: LocalD
     const lot = lotId ? by(ctx.db.rearingLots, lotId, 'Lot')
       : line.reservedKind === 'LOT' && line.reservedRef ? by(ctx.db.rearingLots, line.reservedRef, 'Lot')
       : ctx.db.rearingLots.find((l) => l.status === 'ACTIVE' && l.breedId === line.breedId && bracketFor(ctx.db.brackets, l.hatchedOn, date)?.id === line.ageBracketId && ctx.v.lotCounts(l).current >= quantity);
-    if (!lot) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Aucun lot n’a assez de sujets de cet âge');
+    if (!lot) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Aucun lot n'a assez de sujets de cet \u00e2ge");
     const k = ctx.v.lotCounts(lot);
-    if (k.current < quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `${lot.code} n’a que ${k.current} sujets`);
+    if (k.current < quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', `${lot.code} n'a que ${k.current} sujets`);
     ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: lot.id, date, type: 'SALE', quantity, detail: null, batchId: null });
     if (k.current === quantity) lot.status = 'CLOSED';
     return lot.id;
@@ -199,10 +199,19 @@ export function registerBiz(s: MockServer): void {
       let reservedKind: DbOrderLine['reservedKind'] = enough ? 'EGGS' : 'WAITLIST';
       let reservedRef: string | null = null;
       if (l.product === 'BIRD' && enough) {
-        const lot = ctx.db.rearingLots.find((x) => x.status === 'ACTIVE' && x.breedId === l.breedId && bracketFor(ctx.db.brackets, x.hatchedOn, i.wantedOn)?.id === l.ageBracketId);
-        const batch = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING');
-        reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
-        reservedRef = lot?.id ?? batch?.id ?? null;
+        // Si la date souhaitée correspond au jour de sortie d'un chargement, réserver sur ce chargement
+        // (l'utilisateur commande des poussins à venir, pas des sujets déjà en élevage).
+        const batchOnDate = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING'
+          && addDays(b.loadedOn, b.params.hatchStartDay + Math.ceil(b.params.restHours / 24)) === i.wantedOn);
+        if (batchOnDate) {
+          reservedKind = 'BATCH';
+          reservedRef = batchOnDate.id;
+        } else {
+          const lot = ctx.db.rearingLots.find((x) => x.status === 'ACTIVE' && x.breedId === l.breedId && bracketFor(ctx.db.brackets, x.hatchedOn, i.wantedOn)?.id === l.ageBracketId);
+          const batch = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING');
+          reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
+          reservedRef = lot?.id ?? batch?.id ?? null;
+        }
       }
       ctx.db.orderLines.push({ id: newId(), orderId: o.id, breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, quantity: l.quantity, unitPriceMinor: price, reservedKind, reservedRef });
     }
@@ -249,7 +258,18 @@ export function registerBiz(s: MockServer): void {
   r.post('/orders/:id/cancel', (ctx) => {
     const o = by(ctx.db.orders, ctx.params['id'], 'Commande');
     const i = ctx.parse(cancelOrderInput);
-    if (o.status === 'DELIVERED') throw new ApiProblem(409, 'VALIDATION_FAILED', 'Commande déjà livrée');
+    // Les ventes rapides (quickSale) peuvent être annulées même si livrées ; les commandes classiques livrées, non.
+    if (o.status === 'DELIVERED' && !o.quickSale) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Commande déjà livrée');
+    // Reversal : restituer les sujets aux lots et les œufs au stock.
+    for (const d of ctx.db.deliveries.filter((x) => x.orderId === o.id)) {
+      for (const dl of d.lines) {
+        const line = ctx.db.orderLines.find((l) => l.id === dl.lineId);
+        if (line?.product === 'BIRD' && dl.lotId) {
+          ctx.db.lotEvents.push({ id: newId(), ...ctx.stamp(), lotId: dl.lotId, batchId: null, date: ctx.today, type: 'ADJUSTMENT', quantity: dl.quantity, detail: `Annulation ${o.code}` });
+        }
+      }
+    }
+    ctx.db.eggMovements = ctx.db.eggMovements.filter((m) => m.refId !== o.id);
     o.status = 'CANCELLED';
     o.cancelReason = i.reason;
     ctx.touch(o);
@@ -262,8 +282,10 @@ export function registerBiz(s: MockServer): void {
   });
   r.post('/quick-sales', (ctx) => {
     const i = ctx.parse(quickSaleInput);
-    let customerId = i.customerId;
-    if (!customerId) {
+    let customerId: string;
+    if (i.customerId || i.newCustomer) {
+      customerId = findCustomer(ctx, i);
+    } else {
       let anon = ctx.db.customers.find((c) => c.name === 'Client de passage');
       if (!anon) { anon = { id: newId(), ...ctx.stamp(), name: 'Client de passage', phone: null, zone: null, channelId: null, notes: null, anonymized: false }; ctx.db.customers.push(anon); }
       customerId = anon.id;
@@ -286,9 +308,36 @@ export function registerBiz(s: MockServer): void {
   });
   r.post('/expenses', (ctx) => {
     const i = ctx.parse(expenseInput);
-    const e = { id: newId(), ...ctx.stamp(), date: i.date, category: i.category, amountMinor: i.amountMinor, description: i.description ?? null, supplierName: i.supplierName ?? null, paidBy: i.paidById ?? ctx.userId, status: 'CONFIRMED' as const, recurringId: null, allocationKind: i.allocation.kind, allocationRef: i.allocation.ref, stockItemId: i.stock?.stockItemId ?? null };
+    if (i.date > ctx.today) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La date ne peut pas être dans le futur');
+    if (i.paidById && !ctx.db.memberships.some((m) => m.userId === i.paidById && m.status === 'ACTIVE')) {
+      throw new ApiProblem(422, 'VALIDATION_FAILED', 'Choisissez un membre actif de l’élevage');
+    }
+    const newItem = i.stock && 'newItem' in i.stock ? { id: newId(), ...ctx.stamp(), ...i.stock.newItem } : null;
+    const item = i.stock && 'stockItemId' in i.stock ? by(ctx.db.stockItems, i.stock.stockItemId, 'Article') : newItem;
+    const expectedKind = ({ FEED: 'FEED', VITAMINS: 'VITAMIN', MEDICINE: 'MEDICINE', VACCINES: 'VACCINE' } as const);
+    const kind = expectedKind[i.category as keyof typeof expectedKind];
+    if (item && kind && item.kind !== kind) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Choisissez un article du type correspondant');
+    if (item && i.stock) {
+      const quantity = i.stock.quantity;
+      if (['KG', 'G', 'L', 'ML'].includes(item.unit)) {
+        const open = ctx.db.stockUnits.find((u) => u.itemId === item.id && u.startedOn && !u.closedOn);
+        if (open) {
+          open.qty = Number(((open.qty ?? 0) + quantity).toFixed(3));
+          ctx.touch(open);
+        } else {
+          ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: item.id, addedOn: i.date, startedOn: i.date, closedOn: null, qty: quantity, remainingQty: null });
+        }
+      } else {
+        if (!Number.isInteger(quantity) || quantity > 10000) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Indiquez un nombre entier de 1 à 10 000 unités');
+        for (let n = 0; n < quantity; n++) {
+          ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: item.id, addedOn: i.date, startedOn: null, closedOn: null, qty: null, remainingQty: null });
+        }
+      }
+      if (newItem) ctx.db.stockItems.push(newItem);
+      ctx.log('StockUnit', item.id, `a ajouté ${quantity} ${item.unit} de ${item.name} suite à un achat`, `/stocks/${item.id}`, 'ACTION');
+    }
+    const e = { id: newId(), ...ctx.stamp(), date: i.date, category: i.category, amountMinor: i.amountMinor, description: i.description ?? null, supplierName: i.supplierName ?? null, paidBy: i.paidById ?? ctx.userId, status: 'CONFIRMED' as const, recurringId: null, allocationKind: i.allocation.kind, allocationRef: i.allocation.ref, stockItemId: item?.id ?? null };
     ctx.db.expenses.push(e);
-    if (i.stock) ctx.db.stockMovements.push({ id: newId(), ...ctx.stamp(), itemId: i.stock.stockItemId, date: i.date, type: 'PURCHASE', quantity: i.stock.quantity, costMinor: i.amountMinor, note: null });
     ctx.log('Expense', e.id, `a noté une dépense de ${i.amountMinor.toLocaleString('fr-FR')} F`, '/argent');
     return ctx.v.expense(e);
   });
@@ -348,24 +397,61 @@ export function registerBiz(s: MockServer): void {
 
   // ---------------- Stocks ----------------
   r.get('/stock-items', (ctx) => ctx.db.stockItems.map((x) => ctx.v.stockItem(x)));
-  r.get('/stock-items/:id', (ctx) => {
-    const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
-    return { ...ctx.v.stockItem(it), movements: ctx.db.stockMovements.filter((m) => m.itemId === it.id).sort((a, b) => (a.date < b.date ? 1 : -1)).map((m) => ({ id: m.id, date: m.date, type: m.type, quantity: m.quantity, by: ctx.v.actor(m.createdBy) })) };
-  });
+  r.get('/stock-items/:id', (ctx) => ctx.v.stockItem(by(ctx.db.stockItems, ctx.params['id'], 'Article')));
   r.post('/stock-items', (ctx) => {
     const i = ctx.parse(stockItemInput);
     const it = { id: newId(), ...ctx.stamp(), ...i };
     ctx.db.stockItems.push(it);
-    ctx.log('StockItem', it.id, `a ajouté l’article ${it.name}`, '/stocks');
+    ctx.log('StockItem', it.id, `a ajoute l'article ${it.name}`, '/stocks');
     return ctx.v.stockItem(it);
   });
-  r.post('/stock-items/:id/movements', (ctx) => {
+  r.post('/stock-items/:id/add', (ctx) => {
     const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
-    const i = ctx.parse(stockMovementInput);
-    const qty = i.type === 'CONSUMPTION' || i.type === 'LOSS' ? -Math.abs(i.quantity) : i.quantity;
-    if (ctx.v.stockItem(it).quantity + qty < 0) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', 'Stock insuffisant');
-    ctx.db.stockMovements.push({ id: newId(), ...ctx.stamp(), itemId: it.id, date: i.date, type: i.type, quantity: qty, costMinor: i.costMinor ?? null, note: null });
-    ctx.log('StockMovement', it.id, `a noté ${Math.abs(qty)} ${it.name} (${i.type === 'PURCHASE' ? 'achat' : 'sortie'})`, '/stocks', 'ACTION');
+    const i = ctx.parse(addUnitsInput);
+    const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
+    if (isContinuous) {
+      if (!i.qty || i.qty <= 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La quantite est requise.');
+      const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
+      if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Terminez la quantite en cours avant d\'en ajouter une nouvelle.');
+      ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: it.id, addedOn: i.date, startedOn: i.date, closedOn: null, qty: i.qty, remainingQty: null });
+      ctx.log('StockUnit', it.id, `a ajoute ${i.qty} ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
+    } else {
+      const count = i.count ?? 1;
+      for (let n = 0; n < count; n++) {
+        ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: it.id, addedOn: i.date, startedOn: null, closedOn: null, qty: null, remainingQty: null });
+      }
+      ctx.log('StockUnit', it.id, `a mis en reserve ${count} ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
+    }
+    return ctx.v.stockItem(it);
+  });
+  r.post('/stock-items/:id/start', (ctx) => {
+    const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
+    if (['KG', 'G', 'L', 'ML'].includes(it.unit)) throw new ApiProblem(400, 'VALIDATION_FAILED', 'Action non applicable aux unites continues.');
+    const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
+    if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Un sac est deja en cours. Terminez-le avant d\'en ouvrir un autre.');
+    const nextPending = ctx.db.stockUnits.filter((u) => u.itemId === it.id && !u.startedOn && !u.closedOn).sort((a, b) => (a.addedOn < b.addedOn ? -1 : 1))[0];
+    if (!nextPending) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en reserve. Ajoutez du stock d\'abord.');
+    const i = ctx.parse(startUnitInput);
+    if (i.date < nextPending.addedOn) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date d'ouverture ne peut pas etre avant la date d'ajout (${nextPending.addedOn}).`);
+    nextPending.startedOn = i.date;
+    ctx.touch(nextPending);
+    ctx.log('StockUnit', it.id, `a ouvert 1 ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
+    return ctx.v.stockItem(it);
+  });
+  r.post('/stock-items/:id/close', (ctx) => {
+    const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
+    const openUnit = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
+    if (!openUnit) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en cours.');
+    const i = ctx.parse(closeUnitInput);
+    if (i.date < openUnit.startedOn!) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date de fermeture ne peut pas etre avant la date d'ouverture (${openUnit.startedOn}).`);
+    const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
+    if (isContinuous && openUnit.qty !== null && i.remainingQty !== undefined && i.remainingQty > openUnit.qty) {
+      throw new ApiProblem(422, 'VALIDATION_FAILED', `La quantite restante (${i.remainingQty}) ne peut pas depasser la quantite initiale (${openUnit.qty}).`);
+    }
+    openUnit.closedOn = i.date;
+    if (isContinuous && i.remainingQty !== undefined) openUnit.remainingQty = i.remainingQty;
+    ctx.touch(openUnit);
+    ctx.log('StockUnit', it.id, `a ferme 1 ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
     return ctx.v.stockItem(it);
   });
 
@@ -374,6 +460,8 @@ export function registerBiz(s: MockServer): void {
   r.get('/health/episodes/:id', (ctx) => ctx.v.episode(by(ctx.db.episodes, ctx.params['id'], 'Épisode')));
   r.post('/health/episodes', (ctx) => {
     const i = ctx.parse(episodeInput);
+    if (i.target.kind === 'LOT') by(ctx.db.rearingLots, i.target.ref, 'Lot');
+    else by(ctx.db.breederPools, i.target.ref, 'Groupe de reproducteurs');
     const e = { id: newId(), ...ctx.stamp(), targetKind: i.target.kind, targetRef: i.target.ref, startedOn: i.startedOn, endedOn: null, symptoms: i.symptoms, suspicion: i.suspicion ?? null, diagnosis: null, note: i.note ?? null };
     ctx.db.episodes.push(e);
     ctx.log('HealthEpisode', e.id, `a signalé un problème de santé sur ${ctx.v.episode(e).target.label}`, `/sante/episodes/${e.id}`);

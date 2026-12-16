@@ -16,8 +16,9 @@ export interface Article {
 }
 
 export function articlesFrom(brackets: AgeBracketDto[]): Article[] {
+  const sorted = [...brackets].sort((a, b) => a.minDays - b.minDays);
   return [
-    ...brackets.map((b) => ({ key: b.id, label: b.label, product: 'BIRD' as const, ageBracketId: b.id })),
+    ...sorted.map((b) => ({ key: b.id, label: b.label, product: 'BIRD' as const, ageBracketId: b.id })),
     { key: 'HATCHING_EGG', label: 'Œufs à couver', product: 'HATCHING_EGG' as const, ageBracketId: null },
     { key: 'TABLE_EGG', label: 'Œufs à manger', product: 'TABLE_EGG' as const, ageBracketId: null },
   ];

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { Outbox } from '../../../core/offline/outbox';
 import { command } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { PageHeader, StateView, Stepper } from '../../../shared/ui';
@@ -25,19 +26,20 @@ import { batchQuery } from '../data-access/hatchery';
         @if (total() > b.present) { <p class="alert alert-bad mt-3">Plus d’éclosions que d’œufs présents ({{ b.present }}).</p> }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!total() || total() > (q.data()?.present ?? 0) || save.isPending()" (click)="submit()">Enregistrer {{ alive() + weak() }} poussins</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!total() || total() > (q.data()?.present ?? 0) || save.isPending() || save.isSuccess()" (click)="submit()">Enregistrer {{ alive() + weak() }} poussins</button></div>
   `,
 })
 export class HatchPage {
   private readonly fmt = inject(Format);
   private readonly router = inject(Router);
+  private readonly outbox = inject(Outbox);
   readonly id = input.required<string>();
   protected readonly q = batchQuery(() => this.id());
   protected readonly alive = signal(0);
   protected readonly weak = signal(0);
   protected readonly dead = signal(0);
   protected readonly total = computed(() => this.alive() + this.weak() + this.dead());
-  protected readonly save = command((api, body: unknown) => api.post(`/batches/${this.id()}/hatches`, body), { success: () => `${this.alive() + this.weak()} éclosions notées` });
+  protected readonly save = command((_api, body: unknown) => this.outbox.send(`/batches/${this.id()}/hatches`, body, 'Éclosion'), { success: (result) => result.queued ? 'Saisie gardée en attente d’envoi' : `${this.alive() + this.weak()} éclosions notées` });
 
   submit() {
     this.save.mutate({ date: this.fmt.today(), alive: this.alive(), weak: this.weak(), deadAtHatch: this.dead() }, { onSuccess: () => void this.router.navigate(['/chargements', this.id()], { replaceUrl: true }) });

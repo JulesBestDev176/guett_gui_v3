@@ -6,11 +6,11 @@ import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { AuditMeta, Chips, Icon, PageHeader, Sheet, StateView, type Option } from '../../../shared/ui';
+import { AuditMeta, Icon, PageHeader, Sheet, StateView, type Option } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-episode',
-  imports: [FormsModule, AuditMeta, Chips, Icon, PageHeader, Sheet, StateView, LabelPipe],
+  imports: [FormsModule, AuditMeta, Icon, PageHeader, Sheet, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="q.data()?.target?.label ?? 'Santé'" />
@@ -23,7 +23,7 @@ import { AuditMeta, Chips, Icon, PageHeader, Sheet, StateView, type Option } fro
           <dl class="dl mt-4">
             <dt>Piste</dt><dd>{{ e.suspicion ?? '—' }}</dd>
             <dt>Diagnostic</dt><dd>{{ e.diagnosis ?? '—' }}</dd>
-            <dt>Morts pendant l’épisode</dt><dd>{{ e.deaths }}</dd>
+            <dt>Morts pendant l'épisode</dt><dd>{{ e.deaths }}</dd>
           </dl>
         </div>
         <h2 class="section-title">Traitements</h2>
@@ -33,20 +33,21 @@ import { AuditMeta, Chips, Icon, PageHeader, Sheet, StateView, type Option } fro
           } @empty { <p class="p-4 text-detail">Aucun traitement noté</p> }
         </div>
         @if (session.canWrite() && e.status === 'ONGOING') {
-          <div class="mt-4 flex gap-2">
-            <button class="btn btn-outline flex-1" (click)="sheet.set('treat')">Noter un traitement</button>
-            <button class="btn btn-outline flex-1" (click)="sheet.set('close')">C’est fini</button>
+          <div class="mt-4 flex flex-col gap-2">
+            <button class="btn btn-outline w-full" (click)="sheet.set('treat')">Noter un traitement</button>
+            <button class="btn btn-outline w-full" (click)="sheet.set('close')">Episode fini</button>
           </div>
         }
         <gg-audit-meta [meta]="e.meta" verb="Signalé" />
       } @else { <gg-state kind="loading" /> }
     </div>
-    <gg-sheet [open]="sheet() !== null" (openChange)="!$event && sheet.set(null)" [title]="sheet() === 'treat' ? 'Traitement' : 'Clore l’épisode'">
+    <gg-sheet [open]="sheet() !== null" (openChange)="!$event && sheet.set(null)" [title]="sheetTitle()">
       @if (sheet() === 'treat') {
         <input class="field" placeholder="Produit" [(ngModel)]="product" aria-label="Produit" />
         <input class="field mt-3" placeholder="Dose, telle que prescrite" [(ngModel)]="dose" aria-label="Dose" />
-        <span class="label mt-3">Conseillé par</span>
-        <gg-chips [options]="sources" [(value)]="source" label="Conseillé par" />
+        <select class="field mt-3" [ngModel]="source()" (ngModelChange)="source.set($event)" aria-label="Conseille par">
+          @for (s of sources; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+        </select>
         <div class="mt-3 grid grid-cols-2 gap-3">
           <input class="field" inputmode="numeric" placeholder="Durée (jours)" [(ngModel)]="duration" aria-label="Durée en jours" />
           <input class="field" inputmode="numeric" placeholder="Attente avant vente (j)" [(ngModel)]="withdrawal" aria-label="Délai d'attente en jours" />
@@ -74,6 +75,8 @@ export class EpisodePage {
   protected readonly source = signal<string | null>('VETERINARIAN');
   protected readonly sources: Option<string>[] = ['VETERINARIAN', 'PACKAGE_LEAFLET', 'VALIDATED_PROTOCOL', 'INTERNAL_EXPERIENCE'].map((s) => ({ value: s, label: this.t.translate(`advice.${s}`) }));
   private readonly act = command((api, x: { path: string; body: object }) => api.post(`/health/episodes/${this.id()}/${x.path}`, x.body), { success: () => 'Enregistré' });
+
+  sheetTitle() { return this.sheet() === 'treat' ? 'Traitement' : "Clore l\u2019\u00e9pisode"; }
 
   treat() {
     this.act.mutate({ path: 'treatments', body: { date: this.fmt.today(), productName: this.product.trim(), dose: this.dose.trim(), adviceSource: this.source(), durationDays: +this.duration || undefined, withdrawalDays: this.withdrawal === '' ? undefined : +this.withdrawal } }, { onSuccess: () => this.sheet.set(null) });

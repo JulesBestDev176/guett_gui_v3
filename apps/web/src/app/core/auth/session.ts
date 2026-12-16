@@ -4,7 +4,7 @@ import { AbilityBuilder, createMongoAbility, type MongoAbility } from '@casl/abi
 import type { Me, Role } from '@guettgui/contracts';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { Api } from '../api/api';
-import { TokenStore } from './token.store';
+import { TokenStore, signedOut } from './token.store';
 
 export type Action = 'read' | 'create' | 'update' | 'manage';
 export type Subject = 'all' | 'Farm' | 'Member' | 'Breed' | 'Incubator' | 'Housing' | 'Price' | 'Customer' | 'Money' | 'Operation';
@@ -43,6 +43,7 @@ export class Session {
 
   /** Charge le profil ; tente un rafraîchissement silencieux si le jeton manque. */
   async restore(): Promise<boolean> {
+    if (signedOut()) return false;
     if (this.me()) return true;
     try {
       if (!this.tokens.token()) {
@@ -65,17 +66,22 @@ export class Session {
     const r = await this.api.post<{ accessToken: string }>('/auth/login', { identifier, password });
     this.tokens.set(r.accessToken);
     this.me.set(await this.api.get<Me>('/me'));
+    this.tokens.markSignedIn();
   }
 
   async adopt(accessToken: string): Promise<void> {
     this.tokens.set(accessToken);
     this.qc.clear();
     this.me.set(await this.api.get<Me>('/me'));
+    this.tokens.markSignedIn();
   }
 
   async logout(): Promise<void> {
+    this.tokens.markSignedOut();
     try {
       await this.api.post('/auth/logout');
+    } catch {
+      // Le cookie peut subsister hors ligne. La restauration automatique reste bloquée.
     } finally {
       this.tokens.set(null);
       this.me.set(null);

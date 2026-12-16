@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { EggCollection } from '@guettgui/contracts';
+import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
@@ -15,7 +16,7 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED';
   template: `
     <gg-page-header title="Sortir des œufs" />
     <div class="page !pb-40">
-      <span class="label">Pourquoi ?</span>
+      <span class="label">Motif de sortie (obligatoire)</span>
       <gg-chips [options]="types" [(value)]="type" label="Motif" />
       <div class="card mt-4 py-6">
         <p class="mb-4 text-center text-[15px] text-text">Nombre d’œufs</p>
@@ -24,26 +25,29 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED';
       </div>
       @if (stock.isPending()) { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !type() || save.isPending()" (click)="submit()">Sortir {{ qty() }} œufs</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || qty() > available() || !type() || save.isPending() || save.isSuccess()" (click)="submit()">Sortir {{ qty() }} œufs</button></div>
   `,
 })
 export class EggExitPage {
   private readonly fmt = inject(Format);
   private readonly router = inject(Router);
+  private readonly outbox = inject(Outbox);
   protected readonly types: Option<ExitType>[] = [{ value: 'HOUSEHOLD', label: 'Mangés à la maison' }, { value: 'LOSS', label: 'Cassés / perdus' }, { value: 'EXPIRED', label: 'Trop vieux' }];
-  protected readonly type = signal<ExitType | null>('HOUSEHOLD');
+  protected readonly type = signal<ExitType | null>(null);
   protected readonly qty = signal(0);
   protected readonly stock = query<EggCollection[]>(() => ['egg-collections', 'stock'], () => '/egg-collections', () => ({ inStock: true }));
   protected readonly available = computed(() => (this.stock.data() ?? []).reduce((a, c) => a + c.available, 0));
-  protected readonly save = command((api, body: unknown) => api.post('/egg-exits', body), { success: () => `${this.qty()} œufs sortis du stock` });
+  protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, 'Sortie d’œufs'), { success: (result) => result.queued ? 'Sortie gardée en attente d’envoi' : `${this.qty()} œufs sortis du stock` });
 
   submit() {
+    const type = this.type();
+    if (!type || this.qty() <= 0 || this.qty() > this.available()) return;
     let rest = this.qty();
     const items = [...(this.stock.data() ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)).flatMap((c) => {
       const q = Math.min(rest, c.available);
       rest -= q;
       return q > 0 ? [{ collectionId: c.id, quantity: q }] : [];
     });
-    this.save.mutate({ date: this.fmt.today(), type: this.type(), items }, { onSuccess: () => void this.router.navigateByUrl('/oeufs') });
+    this.save.mutate({ date: this.fmt.today(), type, items }, { onSuccess: () => void this.router.navigateByUrl('/oeufs') });
   }
 }

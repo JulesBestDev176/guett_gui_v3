@@ -14,12 +14,5 @@
       "resources": { "files": ["/icons/**", "/*.(svg|png|webp|woff2)", "/media/**"] }
     }
   ],
-  "dataGroups": [
-    {
-      "name": "api-reads",
-      "urls": ["/api/v1/**"],
-      "cacheConfig": { "strategy": "freshness", "maxSize": 200, "maxAge": "1d", "timeout": "4s" }
-    }
-  ],
   "navigationUrls": ["/**", "!/api/**", "!/**/*.*"]
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Outbox } from '../../../core/offline/outbox';
 import { Session } from '../../../core/auth/session';
 import { PwaInstall } from '../../../core/pwa/install';
 import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
@@ -35,12 +36,13 @@ import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
           }
         </div>
       }
-      <button class="btn btn-outline mt-8 w-full" (click)="session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
+      <button class="btn btn-outline mt-8 w-full" (click)="outbox.allowLogout() && session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
     </div>
   `,
 })
 export class MorePage {
   protected readonly session = inject(Session);
+  protected readonly outbox = inject(Outbox);
   protected readonly pwa = inject(PwaInstall);
   protected readonly groups: Array<{ title: string; links: Array<{ path: string; label: string; sub: string; icon: IconName }> }> = [
     { title: 'Vendre', links: [

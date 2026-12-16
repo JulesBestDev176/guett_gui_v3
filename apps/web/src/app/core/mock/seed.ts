@@ -44,7 +44,7 @@ export function seedDb(today: LocalDate): Db {
       locale: 'fr-SN',
       timezone: 'Africa/Dakar',
       defaultLanguage: 'fr',
-      settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_EXTRA, femalesPerMaleTarget: 4, maleOriginPreference: 'PURCHASE', femaleOriginPreference: 'IN_HOUSE', traySize: 30, vaccinationPlan: [{ vaccine: 'Newcastle', ageDays: 0 }, { vaccine: 'Gumboro', ageDays: 14 }, { vaccine: 'Newcastle (rappel)', ageDays: 21 }] },
+      settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_EXTRA, femalesPerMaleTarget: 4, femalesPerMaleMax: 5, maleOriginPreference: 'PURCHASE', femaleOriginPreference: 'IN_HOUSE', traySize: 30, vaccinationPlan: [{ vaccine: 'Newcastle', ageDays: 0 }, { vaccine: 'Gumboro', ageDays: 14 }, { vaccine: 'Newcastle (rappel)', ageDays: 21 }] },
     },
     memberships: [
       { id: newId(), ...audit(M, start), userId: M, role: 'ADMIN', status: 'ACTIVE', lastSeenAt: at(today, '11:20') },
@@ -81,7 +81,7 @@ export function seedDb(today: LocalDate): Db {
     expenses: [],
     recurring: [],
     stockItems: [],
-    stockMovements: [],
+    stockUnits: [],
     episodes: [],
     treatments: [],
     vaccinations: [],
@@ -288,11 +288,24 @@ export function seedDb(today: LocalDate): Db {
   const om = pm('ORANGE_MONEY', 'Orange Money', true);
   db.paymentMethods.push(cash, wave, om, pm('FREE_MONEY', 'Free Money', true), pm('BANK_TRANSFER', 'Virement', true), pm('OTHER', 'Autre', false));
   const br = (code: string, label: string, minDays: number, maxDays: number | null) => ({ id: newId(), code, label, minDays, maxDays });
-  const b1j = br('1D', '1 jour', 1, null);
-  const b1s = br('1W', '1 semaine', 7, null);
-  const b1m = br('1M', '1 mois', 30, null);
-  const bad = br('AD', 'Adulte', 365, null);
+  const b1j = br('1D', '1 jour', 0, 3);
+  const b1s = br('1W', '1 semaine', 4, 13);
+  const b1m = br('1M', '1 mois', 14, 59);
+  const bad = br('AD', 'Adulte', 60, null);
   db.brackets.push(b1j, b1s, b1m, bad);
+
+  // Prix de référence génériques (valables pour toutes les races).
+  const price = (breedId: string | null, product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG', ageBracketId: string | null, unitPriceMinor: number) => ({
+    id: newId(), ...audit(M, start), breedId, product, ageBracketId, sex: 'MIXED' as const, unitPriceMinor, validFrom: start, validTo: null as string | null,
+  });
+  db.prices.push(
+    price(null, 'BIRD', b1j.id, 2000),
+    price(null, 'BIRD', b1s.id, 3500),
+    price(null, 'BIRD', b1m.id, 5000),
+    price(null, 'BIRD', bad.id, 8000),
+    price(null, 'HATCHING_EGG', null, 100),
+    price(null, 'TABLE_EGG', null, 150),
+  );
 
   const cust = (name: string, phone: string, zone: string, channelId: string, by: string, d: LocalDate) => {
     const c = { id: newId(), ...audit(by, d), name, phone, zone, channelId, notes: null, anonymized: false };
@@ -358,17 +371,34 @@ export function seedDb(today: LocalDate): Db {
   expense(addDays(today, -4), 'VACCINES', 6000, 'Vaccins Gumboro', A, 'CONFIRMED');
   expense(addDays(today, -35), 'FEED', 45000, 'Aliment du mois', M, 'CONFIRMED', feed.id);
 
-  // Stocks.
-  const item = (name: string, kind: Db['stockItems'][number]['kind'], unit: Db['stockItems'][number]['unit'], threshold: number, bought: number, used: number) => {
-    const it = { id: newId(), ...audit(M, start), name, kind, unit, threshold };
+  // Stocks — un seul ouvert a la fois, les autres en reserve (FIFO).
+  const addItem = (
+    name: string, kind: Db['stockItems'][number]['kind'], unit: Db['stockItems'][number]['unit'],
+    pendingCount: number, closedCount: number, daysAgo: number, hasOpen = true,
+  ) => {
+    const it = { id: newId(), ...audit(M, start), name, kind, unit };
     db.stockItems.push(it);
-    db.stockMovements.push({ id: newId(), ...audit(M, addDays(today, -20)), itemId: it.id, date: addDays(today, -20), type: 'PURCHASE', quantity: bought, costMinor: null, note: null });
-    for (let k = 1; k <= used; k++) db.stockMovements.push({ id: newId(), ...audit(A, addDays(today, -20 + k * 3)), itemId: it.id, date: addDays(today, -20 + k * 3), type: 'CONSUMPTION', quantity: -1, costMinor: null, note: null });
+    // unites deja fermees (les plus anciennes)
+    for (let i = 0; i < closedCount; i++) {
+      const addedOn = addDays(today, -(daysAgo + closedCount - i));
+      const closedOn = addDays(today, -(closedCount - i));
+      db.stockUnits.push({ id: newId(), ...audit(M, addedOn), itemId: it.id, addedOn, startedOn: addedOn, closedOn, qty: null, remainingQty: null });
+    }
+    // 1 unite ouverte
+    if (hasOpen) {
+      const addedOn = addDays(today, -daysAgo);
+      db.stockUnits.push({ id: newId(), ...audit(M, addedOn), itemId: it.id, addedOn, startedOn: addedOn, closedOn: null, qty: null, remainingQty: null });
+    }
+    // unites en reserve (ajoutees mais pas encore ouvertes)
+    for (let i = 0; i < pendingCount; i++) {
+      const addedOn = addDays(today, -(daysAgo - 1 - i));
+      db.stockUnits.push({ id: newId(), ...audit(M, addedOn), itemId: it.id, addedOn, startedOn: null, closedOn: null, qty: null, remainingQty: null });
+    }
   };
-  item('Aliment démarrage (sac 50 kg)', 'FEED', 'BAG', 2, 6, 4);
-  item('Aliment ponte (sac 50 kg)', 'FEED', 'BAG', 2, 5, 2);
-  item('Vaccin Newcastle', 'VACCINE', 'DOSE', 50, 200, 0);
-  item('Vitamines', 'VITAMIN', 'UNIT', 1, 3, 1);
+  addItem('Aliment demarrage (sac 50 kg)', 'FEED', 'BAG', 1, 3, 18);
+  addItem('Aliment ponte (sac 50 kg)', 'FEED', 'BAG', 4, 0, 14);
+  addItem('Vaccin Newcastle', 'VACCINE', 'DOSE', 2, 2, 28);
+  addItem('Vitamines', 'VITAMIN', 'UNIT', 0, 0, 10, true);
 
   // Santé : un épisode clos.
   const ep = { id: newId(), ...audit(I, addDays(today, -11)), targetKind: 'LOT' as const, targetRef: lot21.id, startedOn: addDays(today, -11), endedOn: addDays(today, -6), symptoms: ['Diarrhée', 'Abattement'], suspicion: 'Coccidiose', diagnosis: null, note: null };

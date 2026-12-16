@@ -22,10 +22,14 @@ export class BreedingView {
   async pool(db: Db, p: BreederPool, events: BreederPoolEvent[]): Promise<PoolDto> {
     const settings = await readFarmSettings(db);
     const r = ratioCheck(p.maleCount, p.femaleCount, settings.femalesPerMaleTarget);
+    const ratioStatus: PoolDto['ratioStatus'] = r.femalesPerMale === null ? null
+      : r.femalesPerMale < settings.femalesPerMaleTarget ? 'TOO_MANY_MALES'
+      : r.femalesPerMale > settings.femalesPerMaleMax ? 'TOO_FEW_MALES'
+      : 'OK';
     return {
       id: p.id, breedId: p.breedId,
       males: p.maleCount, females: p.femaleCount, total: p.maleCount + p.femaleCount,
-      femalesPerMale: r.femalesPerMale, noMale: r.noMale,
+      femalesPerMale: r.femalesPerMale, noMale: r.noMale, ratioStatus,
       status: p.status,
       events: events.map((e) => ({
         id: e.id, date: toLocal(e.date), type: e.type, sex: e.sex,

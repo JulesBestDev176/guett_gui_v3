@@ -29,7 +29,10 @@ export interface FarmSettings {
   hatchingMaxAgeDays: number;
   expiryWarningDays: number;
   tableEggMaxAgeDays: number;
+  /** Borne basse du ratio idéal : en dessous = trop de coqs. */
   femalesPerMaleTarget: number;
+  /** Borne haute du ratio idéal : au-dessus = pas assez de coqs. */
+  femalesPerMaleMax: number;
   maleOriginPreference: OriginPreference;
   femaleOriginPreference: OriginPreference;
   traySize: number;
@@ -153,6 +156,7 @@ export const updateFarmInput = z.object({
     expiryWarningDays: nonNegInt.max(30),
     tableEggMaxAgeDays: posInt.max(60),
     femalesPerMaleTarget: posInt.max(30),
+    femalesPerMaleMax: posInt.max(30),
     maleOriginPreference: z.enum(['PURCHASE', 'IN_HOUSE', 'BOTH']),
     femaleOriginPreference: z.enum(['PURCHASE', 'IN_HOUSE', 'BOTH']),
     traySize: posInt.max(100),

@@ -61,6 +61,8 @@ export interface BreederPool extends WithMeta {
   total: number;
   femalesPerMale: number | null;
   noMale: boolean;
+  /** null = pas de coq ; sinon : ratio par rapport aux seuils de l'élevage. */
+  ratioStatus: 'OK' | 'TOO_MANY_MALES' | 'TOO_FEW_MALES' | null;
   status: 'ACTIVE' | 'CLOSED';
   events: BreederPoolEventDto[];
 }

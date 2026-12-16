@@ -4,6 +4,14 @@ import { toLocal } from '../../../core/dates';
 import { MetaService } from '../../../core/meta.service';
 import type { StockItem as StockItemRow, StockMovement as StockMovementRow } from '../../../generated/prisma/client';
 
+export type InventoryStockItem = StockItem & {
+  quantity: number;
+  threshold: number;
+  dailyUse: number | null;
+  daysLeft: number | null;
+  low: boolean;
+};
+
 export interface StockMovementDto {
   id: string;
   date: string;
@@ -18,7 +26,7 @@ export class InventoryView {
   constructor(private readonly meta: MetaService) {}
 
   /** `used30` : quantité consommée sur les 30 derniers jours (positive). */
-  stockItem(s: StockItemRow, used30: number): StockItem {
+  stockItem(s: StockItemRow, used30: number): InventoryStockItem {
     const qty = Number(s.quantity);
     const threshold = Number(s.threshold);
     const daily = used30 > 0 ? used30 / 30 : null;
@@ -27,6 +35,10 @@ export class InventoryView {
       name: s.name,
       kind: s.kind,
       unit: s.unit,
+      pendingCount: 0,
+      openCount: Number.isInteger(qty) ? qty : 0,
+      openQty: ['KG', 'G', 'L', 'ML'].includes(s.unit) ? qty : null,
+      units: [],
       quantity: qty,
       threshold,
       dailyUse: daily,

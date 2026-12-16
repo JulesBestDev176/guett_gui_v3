@@ -37,8 +37,9 @@ export class RateView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="mt-4 px-1 text-[13px] leading-5 text-detail">
-      {{ verb() }} par <b class="font-medium text-text">{{ meta().createdBy.name }}</b> {{ fmt.when(meta().createdAt) }}
-      @if (edited()) { · modifié par <b class="font-medium text-text">{{ meta().updatedBy.name }}</b> {{ fmt.when(meta().updatedAt) }} }
+      {{ edited() ? 'Modifié' : verb() }} par
+      <b class="font-medium text-text">{{ edited() ? meta().updatedBy.name : meta().createdBy.name }}</b>
+      {{ fmt.when(edited() ? meta().updatedAt : meta().createdAt) }}
     </p>
   `,
 })

@@ -78,7 +78,7 @@ export function registerCore(s: MockServer): void {
     const isEmail = input.identifier.includes('@');
     db.users = [{ id: userId, fullName: input.fullName, email: isEmail ? input.identifier : null, phone: isEmail ? null : normalizePhone(input.identifier, country.countryCode), password: input.password, language: null }];
     const st = { createdAt: now, createdBy: userId, updatedAt: now, updatedBy: userId, version: 1 };
-    db.farm = { id: newId(), ...st, name: input.farmName, countryCode: country.countryCode, currencyCode: country.currency.code, locale: country.locale, timezone: country.timezone, defaultLanguage: country.language, settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_EXTRA, femalesPerMaleTarget: 4, maleOriginPreference: 'BOTH', femaleOriginPreference: 'BOTH', traySize: 30 } };
+    db.farm = { id: newId(), ...st, name: input.farmName, countryCode: country.countryCode, currencyCode: country.currency.code, locale: country.locale, timezone: country.timezone, defaultLanguage: country.language, settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_EXTRA, femalesPerMaleTarget: 4, femalesPerMaleMax: 5, maleOriginPreference: 'BOTH', femaleOriginPreference: 'BOTH', traySize: 30 } };
     db.memberships = [{ id: newId(), ...st, userId, role: 'ADMIN', status: 'ACTIVE', lastSeenAt: now }];
     const keep = { channels: db.channels, brackets: db.brackets };
     for (const k of Object.keys(db) as Array<keyof typeof db>) {
@@ -206,6 +206,7 @@ export function registerCore(s: MockServer): void {
     const member = ctx.req.query.get('memberId');
     const items = ctx.db.audit
       .filter((a) => !member || a.actorId === member)
+      .filter((a) => ctx.req.query.get('kind') !== 'alerts' || a.entityType === 'Alert')
       .filter((a) => ctx.role !== 'VIEWER' || !['Membership', 'Invitation', 'FarmSettings'].includes(a.entityType))
       .sort((a, b) => (a.at < b.at ? 1 : -1))
       .slice(0, Number(ctx.req.query.get('limit') ?? 50));
@@ -247,10 +248,7 @@ export function alerts(ctx: Ctx): Alert[] {
     const breed = db.breeds.find((b) => b.id === p.breedId);
     if (dto.noMale) push('GROUP_NO_MALE', p.id, 'INFO', `Reproducteurs ${breed?.name ?? ''} sans coq : oeufs non fecondés`, `/reproducteurs/${p.id}`);
   }
-  for (const it of db.stockItems) {
-    const dto = v.stockItem(it);
-    if (dto.low) push('STOCK_LOW', it.id, 'WARNING', `Stock bas : ${it.name}`, '/stocks');
-  }
+
   for (const e of db.episodes.filter((x) => !x.endedOn)) {
     const dto = v.episode(e);
     if (dto.severe) push('HEALTH_SEVERE', e.id, 'CRITICAL', `Signes graves sur ${dto.target.label} : appeler un vétérinaire`, `/sante/episodes/${e.id}`);
@@ -302,7 +300,12 @@ export function today(ctx: Ctx): TodaySummary {
   const all = tasks(ctx);
   const eggsInStock = v.inStock().reduce((a, c) => a + v.available(c), 0);
   const freePlaces = db.incubators.filter((i) => i.status === 'ACTIVE').reduce((a, i) => a + v.incubator(i).free, 0);
-  const chicks = db.rearingLots.filter((l) => l.status === 'ACTIVE').reduce((a, l) => a + v.lotCounts(l).current, 0) + db.batches.reduce((a, b) => a + Math.max(0, v.batchCounts(b).ready), 0);
+  // R-L-6 : seuls les lots en poussinière (BROODER) ou sans bâtiment sont des « poussins » à l'accueil.
+  const chicks = db.rearingLots
+    .filter((l) => l.status === 'ACTIVE')
+    .filter((l) => { const h = db.housings.find((x) => x.id === l.housingId); return !l.housingId || h?.kind === 'BROODER'; })
+    .reduce((a, l) => a + v.lotCounts(l).current, 0)
+    + db.batches.reduce((a, b) => a + Math.max(0, v.batchCounts(b).ready), 0);
   const toCollect = db.orders.filter((o) => o.status !== 'CANCELLED').reduce((a, o) => a + v.order(o).restMinor, 0);
   const activity = db.audit.filter((a) => a.at.slice(0, 10) >= addDays(ctx.today, -1)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 6)
     .map<ActivityItem>((a) => ({ id: a.id, at: a.at, actor: v.actor(a.actorId), action: a.summary, entityType: a.entityType, entityId: a.entityId, route: a.route }));

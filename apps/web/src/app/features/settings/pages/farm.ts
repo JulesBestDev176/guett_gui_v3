@@ -3,16 +3,16 @@ import { FormsModule } from '@angular/forms';
 import type { CountryProfile, Farm, FarmSettings } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
-import { AuditMeta, PageHeader, StateView, Stepper } from '../../../shared/ui';
+import { AuditMeta, Icon, PageHeader, StateView, Stepper } from '../../../shared/ui';
 
 /** Paramètres de l'élevage : profil pays (devise, fuseau) et règles réglables (ADR 0010, ADR 0012). */
 @Component({
   selector: 'gg-farm-settings',
-  imports: [FormsModule, AuditMeta, PageHeader, StateView, Stepper],
+  imports: [FormsModule, AuditMeta, Icon, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Élevage" />
-    <div class="page !pb-40">
+    <div class="page">
       @if (q.data(); as f) {
         <label class="label" for="n">Nom</label>
         <input id="n" class="field" [(ngModel)]="name" />
@@ -43,11 +43,40 @@ import { AuditMeta, PageHeader, StateView, Stepper } from '../../../shared/ui';
           <div class="row"><span class="row-main"><span class="row-title block">Éclosion supposée</span><span class="row-sub block">% tant qu’il manque d’historique</span></span><gg-stepper [(value)]="s.defaultHatchPercent" [min]="1" [max]="100" label="Éclosion supposée" /></div>
           <div class="row"><span class="row-main"><span class="row-title block">Remplissage visé</span><span class="row-sub block">% des places de couveuse</span></span><gg-stepper [(value)]="s.incubatorUtilisationPercent" [min]="10" [max]="100" label="Remplissage visé" /></div>
         </div>
+        <h2 class="section-title">Plan de vaccination</h2>
+        <p class="hint mb-2 px-1">Ces vaccins sont planifiés automatiquement a chaque nouveau lot, selon l’age a l’eclosion.</p>
+        <div class="card-flush">
+          @for (step of vaccinationPlan(); track $index; let i = $index) {
+            <div class="row !min-h-14">
+              <span class="row-main">
+                <span class="font-medium block">{{ step.vaccine }}</span>
+                <span class="row-sub block">Jour {{ step.ageDays }} apres l’eclosion</span>
+              </span>
+              <button type="button" (click)="removeStep(i)" aria-label="Supprimer">
+                <gg-icon name="close" [size]="18" color="var(--color-detail)" />
+              </button>
+            </div>
+          } @empty {
+            <p class="p-4 text-detail">Aucun vaccin planifie</p>
+          }
+          <div class="row !min-h-14 gap-2">
+            <input class="flex-1 bg-transparent text-[15px] outline-none placeholder:text-detail" [(ngModel)]="newVaccine" placeholder="Nom du vaccin..." />
+            <input class="w-16 bg-transparent text-right text-[15px] outline-none placeholder:text-detail" [(ngModel)]="newAge" inputmode="numeric" placeholder="Jour" />
+            <button type="button" [disabled]="!newVaccine.trim() || newAge < 0" (click)="addStep()" aria-label="Ajouter">
+              <gg-icon name="plus" [size]="20" color="var(--color-accent)" />
+            </button>
+          </div>
+        </div>
+
         @if (s.eggLotDays() !== f.settings.eggLotDays) { <p class="alert alert-info mt-3">Le lot d’œufs en cours se termine hier ; le nouveau découpage commence aujourd’hui.</p> }
         <gg-audit-meta [meta]="f.meta" />
+        <button class="btn btn-primary mt-6 w-full" [disabled]="save.isPending()" (click)="submit()">
+          {{ save.isPending() ? "Enregistrement\u2026" : "Enregistrer" }}
+        </button>
+        <!-- Espacement pour que le bouton reste au-dessus de la barre de navigation -->
+        <div class="h-20" aria-hidden="true"></div>
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="save.isPending()" (click)="submit()">Enregistrer</button></div>
   `,
 })
 export class FarmSettingsPage {
@@ -61,6 +90,9 @@ export class FarmSettingsPage {
     eggLotDays: signal(7), hatchingMaxAgeDays: signal(7), expiryWarningDays: signal(2), tableEggMaxAgeDays: signal(21), femalesPerMaleTarget: signal(4),
     dailyMortalityAlertPercent: signal(3), mortalityMinAgeDays: signal(30), defaultFertilityPercent: signal(80), defaultHatchPercent: signal(80), incubatorUtilisationPercent: signal(85),
   };
+  protected readonly vaccinationPlan = signal<Array<{ vaccine: string; ageDays: number }>>([]);
+  protected newVaccine = '';
+  protected newAge = 0;
   protected readonly currencies = () => [...new Set((this.countries.data() ?? []).map((c) => c.currency.code))];
   protected readonly save = command((api, body: unknown) => api.patch<Farm>('/farm', body, this.q.data()?.meta.version), { success: () => 'Paramètres enregistrés' });
 
@@ -72,12 +104,25 @@ export class FarmSettingsPage {
       this.currency = f.currency.code;
       this.timezone = f.timezone;
       for (const k of Object.keys(this.s) as Array<keyof typeof this.s>) this.s[k].set((f.settings[k as keyof FarmSettings] as number | undefined) ?? this.s[k]());
+      this.vaccinationPlan.set([...(f.settings.vaccinationPlan ?? [])].sort((a, b) => a.ageDays - b.ageDays));
     });
+  }
+
+  addStep() {
+    const v = this.newVaccine.trim();
+    if (!v) return;
+    this.vaccinationPlan.update((plan) => [...plan, { vaccine: v, ageDays: this.newAge }].sort((a, b) => a.ageDays - b.ageDays));
+    this.newVaccine = '';
+    this.newAge = 0;
+  }
+
+  removeStep(i: number) {
+    this.vaccinationPlan.update((plan) => plan.filter((_, idx) => idx !== i));
   }
 
   submit() {
     const f = this.q.data()!;
-    const settings = Object.fromEntries(Object.entries(this.s).map(([k, v]) => [k, v()]));
+    const settings = { ...Object.fromEntries(Object.entries(this.s).map(([k, v]) => [k, v()])), vaccinationPlan: this.vaccinationPlan() };
     this.save.mutate(
       { name: this.name.trim(), timezone: this.timezone, ...(f.currencyLocked || this.currency === f.currency.code ? {} : { currencyCode: this.currency }), settings },
       { onSuccess: () => void this.session.reload() },

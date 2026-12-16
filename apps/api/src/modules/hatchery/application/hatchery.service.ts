@@ -239,6 +239,9 @@ export class HatcheryService {
     await this.meta.load();
     return this.prisma.tx(async (db) => {
       const before = await this.openBatch(db, id);
+      if (i.date < batchCalendar(toLocal(before.loadedOn), paramsOf(before)).candlingOn) {
+        unprocessable('VALIDATION_FAILED', 'Le mirage ne peut pas être enregistré avant la date prévue');
+      }
       const present = before.present;
       const err = checkCandling(i, present);
       if (err) unprocessable('VALIDATION_FAILED', err === 'SUM_MISMATCH' ? 'Le total ne correspond pas' : `Il n’y a que ${present} œufs`);

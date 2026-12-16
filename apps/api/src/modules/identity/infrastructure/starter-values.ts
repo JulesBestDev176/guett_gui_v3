@@ -12,6 +12,7 @@ export const STARTER_AGE_BRACKETS: Record<string, Array<[code: string, label: st
 
 export const STARTER_FARM_SETTINGS = {
   femalesPerMaleTarget: 4,
+  femalesPerMaleMax: 5,
   maleOriginPreference: 'BOTH',
   femaleOriginPreference: 'BOTH',
   dailyMortalityAlertPercent: 3,

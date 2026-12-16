@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Alert } from '@guettgui/contracts';
+import type { ActivityItem, Alert } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
+import { Format } from '../../../core/format/format';
 import { Session } from '../../../core/auth/session';
 import { Icon, PageHeader, StateView } from '../../../shared/ui';
 
@@ -13,6 +14,11 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
     <gg-page-header title="Alertes" />
     <div class="page">
       @if (q.isPending()) { <gg-state kind="loading" /> }
+      @else if (q.isError() && !q.data()) {
+        <gg-state kind="error" [message]="q.error()?.message ?? ''">
+          <button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button>
+        </gg-state>
+      }
       @else if (!q.data()?.length) { <gg-state title="Aucune alerte" message="Les œufs qui vont périmer, les stocks bas et les signes de maladie s’afficheront ici." icon="bell" /> }
       @else {
         <div class="flex flex-col gap-3">
@@ -33,11 +39,29 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
           }
         </div>
       }
+      <h2 class="section-title">Historique des alertes</h2>
+      @if (history.isPending()) {
+        <gg-state kind="loading" />
+      } @else if (history.isError()) {
+        <gg-state kind="error" [message]="history.error()?.message ?? ''">
+          <button retry type="button" class="btn btn-outline" (click)="history.refetch()">Réessayer</button>
+        </gg-state>
+      } @else {
+        <div class="card-flush">
+          @for (item of history.data() ?? []; track item.id) {
+            <div class="row">
+              <span class="row-main"><span class="row-title block">{{ item.actor.name }} {{ item.action }}</span><span class="row-sub">{{ fmt.when(item.at) }}</span></span>
+            </div>
+          } @empty { <p class="p-4 text-detail">Aucune alerte traitée ou reportée.</p> }
+        </div>
+      }
     </div>
   `,
 })
 export class AlertsPage {
   protected readonly session = inject(Session);
+  protected readonly fmt = inject(Format);
+  protected readonly history = query<ActivityItem[]>(() => ['alerts', 'history'], () => '/activity', () => ({ kind: 'alerts', limit: 50 }));
   protected readonly q = query<Alert[]>(() => ['alerts'], () => '/alerts');
   protected readonly done = command((api, id: string) => api.post(`/alerts/${encodeURIComponent(id)}/done`), { success: () => 'Alerte traitée' });
   protected readonly snooze = command((api, id: string) => api.post(`/alerts/${encodeURIComponent(id)}/snooze`), { success: () => 'Reportée à demain' });

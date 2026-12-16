@@ -1,7 +1,8 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Problem } from '@guettgui/contracts';
 import { firstValueFrom } from 'rxjs';
+import { SKIP_AUTH_REFRESH, TokenStore } from '../auth/token.store';
 import { environment } from '../../../environments/environment';
 
 export class ApiError extends Error {
@@ -28,20 +29,30 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly http = inject(HttpClient);
+  private readonly tokens = inject(TokenStore);
 
-  get<T>(path: string, query?: Query): Promise<T> {
+  get<T>(path: string, query?: Query, skipAuthRefresh = false): Promise<T> {
     let params = new HttpParams();
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
-    return this.run(this.http.get<T>(environment.apiBase + path, { params }));
+    // Bypass also applies while an older installed service worker still controls the page.
+    return this.run(this.http.get<T>(environment.apiBase + path, { params, headers: new HttpHeaders({ 'ngsw-bypass': 'true' }), context: new HttpContext().set(SKIP_AUTH_REFRESH, skipAuthRefresh) }));
   }
 
-  post<T>(path: string, body: unknown = {}, idempotencyKey: string = crypto.randomUUID()): Promise<T> {
-    return this.run(this.http.post<T>(environment.apiBase + path, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) }));
+  get accessToken() {
+    return this.tokens.token();
+  }
+
+  post<T>(path: string, body: unknown = {}, idempotencyKey: string = crypto.randomUUID(), skipAuthRefresh = false): Promise<T> {
+    return this.run(this.http.post<T>(environment.apiBase + path, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }), context: new HttpContext().set(SKIP_AUTH_REFRESH, skipAuthRefresh) }));
   }
 
   patch<T>(path: string, body: unknown, version?: number): Promise<T> {
     const headers = version !== undefined ? new HttpHeaders({ 'If-Match': `"${version}"` }) : undefined;
     return this.run(this.http.patch<T>(environment.apiBase + path, body, { headers }));
+  }
+
+  delete<T = void>(path: string): Promise<T> {
+    return this.run(this.http.delete<T>(environment.apiBase + path));
   }
 
   private async run<T>(o: import('rxjs').Observable<T>): Promise<T> {

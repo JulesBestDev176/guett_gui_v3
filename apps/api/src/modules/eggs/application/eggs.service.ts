@@ -152,8 +152,12 @@ export class EggsService implements OnModuleInit {
 
   async eggLots(): Promise<EggLotDto[]> {
     await this.meta.load();
-    const rows = await this.prisma.eggLot.findMany({ where: { farmId: Context.farmId() }, orderBy: { startDate: 'desc' } });
-    return this.view.eggLots(this.prisma as unknown as Db, rows, await this.time.today());
+    const [rows, today, settings] = await Promise.all([
+      this.prisma.eggLot.findMany({ where: { farmId: Context.farmId() }, orderBy: { startDate: 'desc' } }),
+      this.time.today(),
+      this.breeding.settings(),
+    ]);
+    return this.view.eggLots(this.prisma as unknown as Db, rows, today, settings);
   }
 
   async eggLot(id: string): Promise<EggLotDetail> {
@@ -164,7 +168,7 @@ export class EggsService implements OnModuleInit {
     const db = this.prisma as unknown as Db;
     const cs = await this.prisma.eggCollection.findMany({ where: { farmId, eggLotId: l.id }, orderBy: { collectedOn: 'asc' } });
     const movements = await this.prisma.eggMovement.findMany({ where: { farmId, collectionId: { in: cs.map((c) => c.id) } }, orderBy: { createdAt: 'asc' } });
-    const [dto] = await this.view.eggLots(db, [l], today);
+    const [dto] = await this.view.eggLots(db, [l], today, await this.breeding.settings());
     return {
       ...dto!,
       collections: await this.view.collections(db, cs, today, await this.breeding.settings()),

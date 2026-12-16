@@ -42,7 +42,7 @@ export const appRoutes: Route[] = [
       { path: 'lots/:id', title: 'Lot', loadComponent: () => import('./features/flock/pages/lot').then((m) => m.LotPage) },
 
       { path: 'reproducteurs', title: 'Reproducteurs', loadComponent: () => import('./features/breeding/pages/breeders').then((m) => m.BreedersPage) },
-      { path: 'reproducteurs/:id', title: 'Pool de reproducteurs', loadComponent: () => import('./features/breeding/pages/pool').then((m) => m.PoolPage) },
+      { path: 'reproducteurs/:id', title: 'Groupe de reproducteurs', loadComponent: () => import('./features/breeding/pages/pool').then((m) => m.PoolPage) },
       { path: 'groupes/:id', title: 'Groupe', loadComponent: () => import('./features/breeding/pages/group').then((m) => m.GroupPage) },
       { path: 'animaux/nouveau', title: 'Ajouter un animal', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/breeding/pages/animal-new').then((m) => m.AnimalNewPage) },
       { path: 'animaux/:id', title: 'Animal', loadComponent: () => import('./features/breeding/pages/animal').then((m) => m.AnimalPage) },
@@ -51,8 +51,7 @@ export const appRoutes: Route[] = [
       { path: 'ventes/disponibilites', title: 'Disponibilités', loadComponent: () => import('./features/sales/pages/availability').then((m) => m.AvailabilityPage) },
       { path: 'ventes/commandes/nouvelle', title: 'Nouvelle commande', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/sales/pages/order-new').then((m) => m.OrderNewPage) },
       { path: 'ventes/commandes/:id', title: 'Commande', loadComponent: () => import('./features/sales/pages/order').then((m) => m.OrderPage) },
-      { path: 'ventes/rapide', title: 'Vente rapide', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/sales/pages/quick-sale').then((m) => m.QuickSalePage) },
-      { path: 'ventes/prix', title: 'Prix', loadComponent: () => import('./features/sales/pages/prices').then((m) => m.PricesPage) },
+{ path: 'ventes/prix', title: 'Prix', loadComponent: () => import('./features/sales/pages/prices').then((m) => m.PricesPage) },
       { path: 'clients', title: 'Clients', loadComponent: () => import('./features/sales/pages/customers').then((m) => m.CustomersPage) },
       { path: 'clients/:id', title: 'Client', loadComponent: () => import('./features/sales/pages/customer').then((m) => m.CustomerPage) },
 

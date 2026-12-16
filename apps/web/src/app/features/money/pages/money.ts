@@ -34,7 +34,7 @@ import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
             </div>
           }
         </section>
-        @if (session.canWrite()) { <div class="mt-3 grid grid-cols-2 gap-3"><a routerLink="/ventes/rapide" class="btn btn-soft"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Vente</a><a routerLink="/argent/depense" class="btn btn-outline"><gg-icon name="minus" [size]="20" [stroke]="2.25" />Dépense</a></div> }
+        @if (session.canWrite()) { <div class="mt-3 grid grid-cols-2 gap-3"><a routerLink="/ventes/commandes/nouvelle" class="btn btn-soft"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Commande</a><a routerLink="/argent/depense" class="btn btn-outline"><gg-icon name="minus" [size]="20" [stroke]="2.25" />Dépense</a></div> }
 
         @if (s.pendingRecurring.length) {
           <h2 class="section-title">À confirmer</h2>

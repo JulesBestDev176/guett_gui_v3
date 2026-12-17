@@ -43,7 +43,11 @@ export class MoneyService {
 
   async contribute(input: CashContributionInput) {
     const farmId = Context.farmId();
-    const date = fromLocal(await this.time.today());
+    const today = await this.time.today();
+    if (!isLocalDate(input.date) || input.date > today) {
+      unprocessable('VALIDATION_FAILED', 'Indique une date de versement valide, au plus tard aujourd’hui.');
+    }
+    const date = fromLocal(input.date);
     await this.prisma.tx(async (db) => {
       const opening = await db.cashOpening.findUnique({ where: { farmId } });
       if (!opening) conflict('INVALID_STATE', 'Enregistre d’abord le solde d’ouverture.');
@@ -51,7 +55,7 @@ export class MoneyService {
       if (!member) unprocessable('VALIDATION_FAILED', 'Choisis un associé actif de l’élevage.');
       const contribution = await db.cashContribution.create({
         data: { farmId, memberId: input.memberId, date, amountMinor: input.amountMinor,
-          note: input.note || null, createdBy: Context.userId() },
+          historical: date < opening.date, note: input.note || null, createdBy: Context.userId() },
       });
       await this.audit.log(db, { entityType: 'CashContribution', entityId: contribution.id,
         summary: 'a enregistré un apport en espèces', action: 'CREATE', route: '/argent/caisse' });
@@ -61,19 +65,11 @@ export class MoneyService {
 
   async cash() {
     const until = fromLocal(await this.time.today());
-    const [opening, personal, historical] = await Promise.all([
+    const [opening, personal] = await Promise.all([
       this.prisma.cashOpening.findUnique({ where: { farmId: Context.farmId() } }),
       this.finance.personalExpenseTotal(until),
-      this.prisma.cashContribution.findMany({
-        where: { farmId: Context.farmId(), historical: true },
-        include: { member: { select: { fullName: true } } },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      }),
     ]);
-    const historicalContributions = historical.map((entry) => ({
-      id: entry.id, memberName: entry.member.fullName, amountMinor: entry.amountMinor, note: entry.note,
-    }));
-    if (!opening) return cashSummary(null, [], personal, 0, historicalContributions);
+    if (!opening) return cashSummary(null, [], personal);
     const [spent, received, contributions] = await Promise.all([
       this.finance.cashExpenses(opening.createdAt, opening.date, until),
       this.sales.cashPayments(opening.createdAt, opening.date, until),
@@ -85,9 +81,9 @@ export class MoneyService {
     return cashSummary({ amountMinor: opening.amountMinor, date: toLocal(opening.date), recordedAt: opening.createdAt.toISOString() }, [
       ...spent.map((e) => ({ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(), label: e.description || 'Dépense payée en caisse', amountMinor: -e.amountMinor })),
       ...received.map((e) => ({ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(), label: e.order ? `Encaissement · ${e.order.code}` : 'Encaissement en espèces', amountMinor: e.amountMinor })),
-      ...contributions.map((e) => ({ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(),
-        label: ['Apport · ' + e.member.fullName, e.note].filter(Boolean).join(' · '), amountMinor: e.amountMinor })),
-    ], personal, contributions.reduce((sum, e) => sum + e.amountMinor, 0), historicalContributions);
+      ...contributions.flatMap((e) => e.date ? [{ id: e.id, date: toLocal(e.date), recordedAt: e.createdAt.toISOString(),
+        label: ['Apport · ' + e.member.fullName, e.note].filter(Boolean).join(' · '), amountMinor: e.amountMinor }] : []),
+    ], personal, contributions.reduce((sum, e) => sum + e.amountMinor, 0));
   }
 
   async summary(monthParam: string | undefined): Promise<MoneySummary> {

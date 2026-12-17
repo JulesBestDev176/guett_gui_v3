@@ -99,7 +99,7 @@ export interface Db {
   deliveries: DbDelivery[];
   payments: DbPayment[];
   expenses: DbExpense[];
-  cashContributions?: Array<{ id: string; memberId: string; amountMinor: number; date: string; createdAt: string; note?: string }>;
+  cashContributions?: Array<{ id: string; memberId: string; amountMinor: number; date: string; createdAt: string; historical?: boolean; note?: string }>;
   cashOpening?: { amountMinor: number; date: string; recordedAt: string };
   recurring: DbRecurring[];
   stockItems: DbStockItem[];

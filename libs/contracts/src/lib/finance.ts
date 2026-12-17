@@ -11,6 +11,7 @@ export type CashOpeningInput = z.infer<typeof cashOpeningInput>;
 
 export const cashContributionInput = z.object({
   memberId: uuid,
+  date: localDate,
   amountMinor: z.number().int().positive().max(2147483647),
   note,
 }).strict();
@@ -29,19 +30,18 @@ export interface CashSummary {
   balanceMinor: number | null;
   personalSpentMinor: number;
   contributedMinor: number;
-  historicalContributions: Array<{ id: string; memberName: string; amountMinor: number; note: string | null }>;
   movements: Array<CashMovement & { balanceMinor: number }>;
 }
 
-export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number, contributedMinor = 0, historicalContributions: CashSummary['historicalContributions'] = []): CashSummary {
-  if (!opening) return { opening, balanceMinor: null, personalSpentMinor, contributedMinor, historicalContributions, movements: [] };
+export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number, contributedMinor = 0): CashSummary {
+  if (!opening) return { opening, balanceMinor: null, personalSpentMinor, contributedMinor, movements: [] };
   let balanceMinor = opening.amountMinor;
   const rows = [...movements].sort((a, b) => a.date.localeCompare(b.date)
     || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)).map((entry) => {
     balanceMinor += entry.amountMinor;
     return { ...entry, balanceMinor };
   });
-  return { opening, balanceMinor, personalSpentMinor, contributedMinor, historicalContributions, movements: rows.reverse() };
+  return { opening, balanceMinor, personalSpentMinor, contributedMinor, movements: rows.reverse() };
 }
 
 export interface Expense extends WithMeta {

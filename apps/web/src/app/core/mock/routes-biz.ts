@@ -373,7 +373,7 @@ export function registerBiz(s: MockServer): void {
     if (!opening) return cashSummary(null, [], personal);
     const within = (row: { date: string; createdAt: string }) => row.date >= opening.date && row.date <= ctx.today && row.createdAt > opening.recordedAt;
     const cashIds = new Set(ctx.db.paymentMethods.filter((m) => m.code === 'CASH').map((m) => m.id));
-    const contributions = (ctx.db.cashContributions ?? []).filter((e) => e.date >= opening.date && e.date <= ctx.today);
+    const contributions = (ctx.db.cashContributions ?? []).filter((e) => !e.historical && e.date >= opening.date && e.date <= ctx.today);
     return cashSummary(opening, [
       ...ctx.db.expenses.filter((e) => within(e) && e.status === 'CONFIRMED' && e.funding === 'CASH')
         .map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: -e.amountMinor, label: e.description || 'Dépense payée en caisse' })),
@@ -393,12 +393,16 @@ export function registerBiz(s: MockServer): void {
 
   r.post('/money/cash/contributions', (ctx) => {
     const input = ctx.parse(cashContributionInput);
+    const parsedDate = new Date(input.date + 'T00:00:00Z');
+    if (Number.isNaN(+parsedDate) || parsedDate.toISOString().slice(0, 10) !== input.date || input.date > ctx.today) {
+      throw new ApiProblem(422, 'VALIDATION_FAILED', 'Indique une date de versement valide, au plus tard aujourd’hui.');
+    }
     if (!ctx.db.cashOpening) throw new ApiProblem(409, 'INVALID_STATE', 'Enregistre d’abord le solde d’ouverture.');
     if (!ctx.db.memberships.some((m) => m.userId === input.memberId && m.status === 'ACTIVE')) {
       throw new ApiProblem(422, 'VALIDATION_FAILED', 'Choisis un associé actif de l’élevage.');
     }
     const id = newId();
-    (ctx.db.cashContributions ??= []).push({ ...input, id, date: ctx.today, createdAt: ctx.stamp().createdAt });
+    (ctx.db.cashContributions ??= []).push({ ...input, id, historical: input.date < ctx.db.cashOpening.date, createdAt: ctx.stamp().createdAt });
     ctx.log('CashContribution', id, 'a enregistré un apport en espèces', '/argent/caisse');
     return cash(ctx);
   });

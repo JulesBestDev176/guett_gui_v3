@@ -39,18 +39,24 @@ import { PageHeader, StateView } from '../../../shared/ui';
                   @if (members.isError()) {
                     <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer de charger les associés</button>
                   }
+                  <label for="contribution-date" class="label mt-3">Date du versement</label>
+                  <input id="contribution-date" class="field min-w-0 max-w-full" type="date" name="date"
+                    [(ngModel)]="contributionDate" [max]="fmt.today()" required />
+                  @if (contributionDate() && contributionDate() < opening.date) {
+                    <p class="hint mt-1">Cet apport précède l’ouverture. Le solde de caisse restera identique.</p>
+                  }
                   <label for="contribution-amount" class="label mt-3">Montant ({{ fmt.currency().displaySymbol }})</label>
                   <input id="contribution-amount" class="field" name="amount" [(ngModel)]="contributionAmount"
                     [attr.inputmode]="fmt.currency().minorUnits ? 'decimal' : 'numeric'" required />
                   <label for="contribution-note" class="label mt-3">Note (facultative)</label>
                   <input id="contribution-note" class="field" name="note" [(ngModel)]="contributionNote" maxlength="1000" />
                   <div class="mt-3 flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary" [disabled]="!memberId() || !contributionMinor() || contribution.isPending()">Enregistrer</button>
+                    <button type="submit" class="btn btn-primary" [disabled]="!memberId() || !contributionDate() || contributionDate() > fmt.today() || !contributionMinor() || contribution.isPending()">Enregistrer</button>
                     <button type="button" class="btn btn-outline" [disabled]="contribution.isPending()" (click)="showContribution.set(false)">Annuler</button>
                   </div>
                 </form>
               } @else {
-                <button type="button" class="btn btn-outline mt-3" (click)="showContribution.set(true)">Ajouter un apport</button>
+                <button type="button" class="btn btn-outline mt-3" (click)="startContribution()">Ajouter un apport</button>
               }
             }
           </section>
@@ -76,17 +82,6 @@ import { PageHeader, StateView } from '../../../shared/ui';
             }
           </section>
         }
-        @if (cash.historicalContributions?.length) {
-          <h2 class="section-title">Apports historiques</h2>
-          <div class="card-flush">
-            @for (entry of cash.historicalContributions; track entry.id) {
-              <div class="row">
-                <span class="row-main"><b class="row-title block">{{ entry.memberName }}</b><span class="row-sub">{{ entry.note || 'Apport antérieur au suivi de caisse' }}</span></span>
-                <b class="tnum">{{ fmt.money(entry.amountMinor) }}</b>
-              </div>
-            }
-          </div>
-        }
         <section class="card mt-4">
           <p class="font-semibold">Dépenses payées sur fonds personnels</p>
           <p class="tnum mt-1">{{ fmt.money(cash.personalSpentMinor) }}</p>
@@ -107,6 +102,7 @@ export class CashPage {
   protected readonly showContribution = signal(false);
   protected readonly memberId = signal('');
   protected readonly contributionAmount = signal('');
+  protected readonly contributionDate = signal('');
   protected readonly contributionNote = signal('');
   protected readonly contributionMinor = computed(() => this.parseAmount(this.contributionAmount()));
   protected readonly members = query<Member[]>(() => ['members'], () => this.showContribution() ? '/members' : null);
@@ -126,10 +122,16 @@ export class CashPage {
     success: () => 'Solde d’ouverture enregistré',
   });
 
+  protected startContribution() {
+    this.contributionDate.set(this.fmt.today());
+    this.showContribution.set(true);
+  }
+
   protected saveContribution() {
     const amountMinor = this.contributionMinor();
-    if (!amountMinor || !this.memberId() || this.contribution.isPending()) return;
-    this.contribution.mutate({ memberId: this.memberId(), amountMinor, note: this.contributionNote() }, {
+    const date = this.contributionDate();
+    if (!amountMinor || !this.memberId() || !date || date > this.fmt.today() || this.contribution.isPending()) return;
+    this.contribution.mutate({ memberId: this.memberId(), date, amountMinor, note: this.contributionNote() }, {
       onSuccess: () => {
         this.memberId.set('');
         this.contributionAmount.set('');

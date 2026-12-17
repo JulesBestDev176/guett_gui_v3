@@ -1305,7 +1305,7 @@ model CashContribution {
   farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
   memberId    String   @map("member_id") @db.Uuid
   member      User     @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  date        DateTime @db.Date
+  date        DateTime? @db.Date
   amountMinor Int      @map("amount_minor")
   note        String?
   createdBy   String   @map("created_by") @db.Uuid

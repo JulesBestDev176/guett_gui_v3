@@ -1,18 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Customer, Order } from '@guettgui/contracts';
 import { Session } from '../../../core/auth/session';
-import { command, query } from '../../../core/api/queries';
+import { command, pagedQuery, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import { AuditMeta, Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 import { whatsappLink } from '../data-access/sales';
-
-const PS = 8;
 
 @Component({
   selector: 'gg-customer',
-  imports: [RouterLink, AuditMeta, Icon, PageHeader, StateView, LabelPipe],
+  imports: [Pager, RouterLink, AuditMeta, Icon, PageHeader, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="q.data()?.name ?? 'Client'" />
@@ -41,9 +40,9 @@ const PS = 8;
         </div>
 
         <h2 class="section-title">Commandes <small>{{ c.ordersCount }}</small></h2>
-        @if (c.orders?.length) {
+        @if (orders.isPending()) { <gg-state kind="loading" /> } @else if (orders.data()?.length) {
           <div class="card-flush">
-            @for (o of visibleOrders(); track o.id) {
+            @for (o of orders.data(); track o.id) {
               <a [routerLink]="['/ventes/commandes', o.id]" class="row !min-h-16">
                 <span class="row-main">
                   <span class="row-title block">{{ o.code }} · {{ 'order' | label: o.status }}</span>
@@ -58,17 +57,13 @@ const PS = 8;
               </a>
             }
           </div>
-          @if ((c.orders?.length ?? 0) > ps) {
-            <button class="btn btn-outline mt-3 w-full" (click)="showAll.set(!showAll())">
-              @if (showAll()) { Voir moins } @else { Voir les {{ (c.orders?.length ?? 0) - ps }} autres }
-            </button>
-          }
         } @else {
           <p class="p-4 text-detail">Aucune commande</p>
         }
 
+        <gg-pager [page]="orders.page" [hasNext]="orders.hasNext()" [busy]="orders.isPending()" />
         @if (session.isAdmin()) {
-          <button type="button" class="btn btn-outline mt-4 w-full" (click)="exportCustomer(c)">Exporter les données du client</button>
+          <button type="button" class="btn btn-outline mt-4 w-full" [disabled]="exportData.isPending()" (click)="exportData.mutate(c.id, { onSuccess: exportCustomer })">Exporter les données du client</button>
           <button type="button" class="btn btn-outline mt-2 w-full text-bad" [disabled]="anonymize.isPending()" (click)="confirmAnonymize(c)">Anonymiser le client</button>
         }
         <gg-audit-meta [meta]="c.meta" verb="Ajoute" />
@@ -86,13 +81,10 @@ export class CustomerPage {
   private readonly router = inject(Router);
   protected readonly anonymize = command((api, id: string) => api.post(`/customers/${id}/anonymize`), { success: () => 'Client anonymisé' });
   readonly id = input.required<string>();
-  protected readonly q = query<Customer & { orders: Order[] }>(() => ['customer', this.id()], () => `/customers/${this.id()}`);
-  protected readonly ps = PS;
-  protected readonly showAll = signal(false);
-  protected readonly visibleOrders = computed(() => {
-    const all = this.q.data()?.orders ?? [];
-    return this.showAll() ? all : all.slice(0, PS);
-  });
+  protected readonly q = query<Customer & { orders: Order[] }>(() => ['customer', this.id()], () => `/customers/${this.id()}`, () => ({ includeOrders: false }));
+  protected readonly orders = pagedQuery<Order>(() => ['customer-orders', this.id()], () => '/customers/' + this.id() + '/orders');
+  protected readonly exportData = command((api, id: string) => api.get<Customer & { orders: Order[] }>('/customers/' + id),
+    { success: () => null });
 
   confirmAnonymize(customer: Customer) {
     if (!this.session.isAdmin() || this.anonymize.isPending()) return;
@@ -100,7 +92,7 @@ export class CustomerPage {
     this.anonymize.mutate(customer.id, { onSuccess: () => void this.router.navigateByUrl('/clients') });
   }
 
-  exportCustomer(customer: Customer & { orders: Order[] }) {
+  readonly exportCustomer = (customer: Customer & { orders: Order[] }) => {
     if (!this.session.isAdmin()) return;
     const { id, name, phone, zone, channelLabel, notes, balanceMinor, orders } = customer;
     const data = {

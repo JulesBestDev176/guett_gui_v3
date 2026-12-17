@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
-import { cashContributionInput, cashOpeningInput, type CashContributionInput, type CashOpeningInput } from '@guettgui/contracts';
+import { cashContributionInput, cashMovementPage, cashOpeningInput, type CashContributionInput, type CashOpeningInput } from '@guettgui/contracts';
 import { ZodPipe } from '../../../core/zod.pipe';
+import { pageWindow } from '../../../core/pagination';
 import { CheckPolicies } from '../../../core/policies';
 import { MoneyService } from '../application/money.service';
 
@@ -10,7 +11,11 @@ export class MoneyController {
 
   @CheckPolicies('read', 'Money')
   @Get('money/cash')
-  cash() { return this.money.cash(); }
+  async cash(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    const cash = await this.money.cash();
+    return window ? cashMovementPage(cash, window.skip, window.take - 1) : cash;
+  }
 
   @CheckPolicies('create', 'Money')
   @Post('money/cash/opening')

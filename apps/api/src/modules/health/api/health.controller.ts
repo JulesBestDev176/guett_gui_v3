@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { pageResult, pageWindow } from '../../../core/pagination';
+import { Query, Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { episodeInput, localDate, treatmentInput, vaccinationDoneInput } from '@guettgui/contracts';
 import { z } from 'zod';
 import { CheckPolicies } from '../../../core/policies';
@@ -14,8 +15,9 @@ export class HealthController {
 
   @CheckPolicies('read', 'Health')
   @Get('health/episodes')
-  list() {
-    return this.health.listEpisodes();
+  list(@Query('state') state?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.health.listEpisodes(window, state), window);
   }
 
   @CheckPolicies('read', 'Health')
@@ -44,8 +46,9 @@ export class HealthController {
 
   @CheckPolicies('read', 'Health')
   @Get('vaccinations')
-  vaccinations() {
-    return this.health.listVaccinations();
+  vaccinations(@Query('state') state?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.health.listVaccinations(window, state), window);
   }
 
   @CheckPolicies('update', 'Health')

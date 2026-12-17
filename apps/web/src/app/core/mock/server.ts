@@ -38,6 +38,11 @@ export interface Ctx {
   seq(name: string): number;
 }
 
+const PAGED_COLLECTIONS = new Set([
+  '/activity', '/batches', '/customers', '/egg-lots', '/expenses', '/health/episodes',
+  '/historical-hatches', '/orders', '/rearing-lots', '/stock-items', '/vaccinations',
+]);
+
 type Handler = (ctx: Ctx) => unknown;
 interface Route { method: string; pattern: RegExp; keys: string[]; handler: Handler; access: 'public' | 'read' | 'write' | 'admin' }
 
@@ -148,6 +153,18 @@ export class MockServer {
       const ifMatch = req.headers['if-match'];
       if (ifMatch && req.method === 'PATCH') ctx.params['__ifMatch'] = ifMatch;
       const body = route.handler(ctx);
+      const paged = PAGED_COLLECTIONS.has(req.path) || /^\/customers\/[^/]+\/orders$/.test(req.path);
+      if (paged && req.method === 'GET' && req.query.has('page') && Array.isArray(body)) {
+        const pageText = req.query.get('page') ?? '';
+        const page = Number(pageText);
+        const size = Number(req.query.get('pageSize') ?? 20);
+        if (!/^\d+$/.test(pageText) || !Number.isSafeInteger(page) || page < 1 || page > 100000
+            || !Number.isInteger(size) || size < 1 || size > 100) {
+          throw new ApiProblem(422, 'VALIDATION_FAILED', 'Paramètres de pagination invalides.');
+        }
+        const { items, total } = paginate(body, req.query);
+        return { status: 200, body: { items, hasNext: total > page * size } };
+      }
       const status = req.method === 'POST' ? 201 : 200;
       if (idemKey) this.db.idempotency.push({ key: `${userId}:${idemKey}`, status, body, at: now });
       if (req.method !== 'GET') saveDb(this.db);

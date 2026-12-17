@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable } from '@nestjs/common';
 import type { StockItem } from '@guettgui/contracts';
 import { addDays } from '@guettgui/domain';
@@ -26,9 +27,9 @@ export class InventoryService {
     private readonly time: FarmTime,
   ) {}
 
-  async list(): Promise<StockItem[]> {
+  async list(window?: PageWindow): Promise<StockItem[]> {
     await this.meta.load();
-    const rows = await this.prisma.stockItem.findMany({ where: { farmId: Context.farmId() }, orderBy: { createdAt: 'asc' } });
+    const rows = await this.prisma.stockItem.findMany({ where: { farmId: Context.farmId() }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...window });
     return this.toDtos(this.prisma, rows);
   }
 

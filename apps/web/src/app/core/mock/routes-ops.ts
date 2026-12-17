@@ -405,7 +405,15 @@ export function registerOps(s: MockServer): void {
   r.get('/historical-hatches', () => []);
   r.get('/rearing-lots', (ctx) => {
     const closed = ctx.req.query.get('closed');
-    return ctx.db.rearingLots.filter((l) => (closed ? l.status === 'CLOSED' : l.status === 'ACTIVE')).map((l) => ctx.v.rearingLot(l)).sort((a, b) => a.ageDays - b.ageDays);
+    const breedId = ctx.req.query.get('breedId');
+    return ctx.db.rearingLots.filter((l) => (!breedId || l.breedId === breedId) && (closed ? l.status === 'CLOSED' : l.status === 'ACTIVE')).map((l) => ctx.v.rearingLot(l)).sort((a, b) => a.ageDays - b.ageDays);
+  });
+  r.get('/rearing-lots/summary', (ctx) => {
+    const breedId = ctx.req.query.get('breedId');
+    return ctx.db.rearingLots.filter((l) => l.status === 'ACTIVE' && (!breedId || l.breedId === breedId))
+      .map((l) => ctx.v.rearingLot(l))
+      .reduce((totals, l) => ({ ...totals, current: totals.current + l.current, reserved: totals.reserved + l.reserved }),
+        { current: 0, reserved: 0, historical: 0 });
   });
   r.get('/rearing-lots/:id', (ctx) => ctx.v.rearingLot(by(ctx.db.rearingLots, ctx.params['id'], 'Lot')));
   const lotOf = (ctx: Ctx) => {

@@ -3,14 +3,16 @@ import { addDays } from '@guettgui/domain';
 import { RouterLink } from '@angular/router';
 import type { Expense, MoneySummary } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
+import { pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import { Avatar, Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-money',
-  imports: [RouterLink, Avatar, Icon, PageHeader, Segmented, StateView, LabelPipe],
+  imports: [Pager, RouterLink, Avatar, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Finances" [main]="true" />
@@ -97,6 +99,7 @@ import { Avatar, Icon, PageHeader, Segmented, StateView } from '../../../shared/
           } @empty { <p class="p-4 text-detail">Aucune dépense pour cette période</p> }
         </div>
       } @else { <div class="mt-4"><gg-state kind="loading" /></div> }
+      <gg-pager [page]="expenses.page" [hasNext]="expenses.hasNext()" [busy]="expenses.isPending()" />
     </div>
   `,
 })
@@ -118,7 +121,7 @@ export class MoneyPage {
   protected readonly periodKey = computed(() => this.period() === 'all' ? 'all'
     : this.period() === 'year' ? String(this.year()).padStart(4, '0') : this.period() === 'day' ? this.day() : this.month());
   protected readonly q = query<MoneySummary>(() => ['money', this.periodKey()], () => '/money/summary', () => ({ month: this.periodKey() }));
-  protected readonly expenses = query<Expense[]>(() => ['expenses', this.periodKey()], () => '/expenses', () => ({ month: this.periodKey() }));
+  protected readonly expenses = pagedQuery<Expense>(() => ['expenses', this.periodKey()], () => '/expenses', () => ({ month: this.periodKey() }));
   protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month()}-15T12:00:00Z`)));
   protected readonly confirm = command((api, x: { id: string; skip: boolean }) => api.post(`/expenses/${x.id}/confirm`, { skip: x.skip }), { success: (_o, x) => (x.skip ? 'Ignorée pour ce mois' : 'Dépense confirmée') });
 

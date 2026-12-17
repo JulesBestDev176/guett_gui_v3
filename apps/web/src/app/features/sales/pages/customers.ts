@@ -1,28 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { command } from '../../../core/api/queries';
+import type { Customer } from '@guettgui/contracts';
+import { command, pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Avatar, Icon, PageHeader, Sheet, StateView } from '../../../shared/ui';
-import { customersQuery } from '../data-access/sales';
-
-const PS = 15;
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-customers',
-  imports: [FormsModule, RouterLink, Avatar, Icon, PageHeader, Sheet, StateView],
+  imports: [Pager, FormsModule, RouterLink, Avatar, Icon, PageHeader, Sheet, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Clients" />
     <div class="page">
       <div class="relative"><span class="absolute left-3 top-3.5 text-detail"><gg-icon name="search" [size]="22" /></span>
-        <input class="field !pl-11" placeholder="Nom ou telephone" [ngModel]="search()" (ngModelChange)="search.set($event); showAll.set(false)" aria-label="Chercher un client" /></div>
+        <input class="field !pl-11" placeholder="Nom ou telephone" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Chercher un client" /></div>
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucun client" message="Ajoutez votre premier client." icon="users" /></div> }
       @else {
         <div class="card-flush mt-3">
-          @for (c of visible(); track c.id) {
+          @for (c of q.data(); track c.id) {
             <a [routerLink]="['/clients', c.id]" class="row">
               <gg-avatar [name]="c.name" [size]="40" />
               <span class="row-main"><span class="row-title block">{{ c.name }}</span><span class="row-sub block">{{ c.phone ?? '—' }}{{ c.zone ? ' · ' + c.zone : '' }}</span></span>
@@ -31,15 +30,11 @@ const PS = 15;
             </a>
           }
         </div>
-        @if ((q.data()?.length ?? 0) > ps) {
-          <button class="btn btn-outline mt-3 w-full" (click)="showAll.set(!showAll())">
-            @if (showAll()) { Voir moins } @else { Voir les {{ (q.data()?.length ?? 0) - ps }} autres }
-          </button>
-        }
       }
       @if (session.canWrite()) {
         <button class="btn btn-outline mt-4 w-full" (click)="openAdd()"><gg-icon name="plus" [size]="20" />Nouveau client</button>
       }
+      <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
     </div>
 
     <gg-sheet [(open)]="sheetAdd" title="Nouveau client">
@@ -64,15 +59,8 @@ const PS = 15;
 export class CustomersPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
-  protected readonly ps = PS;
   protected readonly search = signal('');
-  protected readonly showAll = signal(false);
-  protected readonly q = customersQuery(() => this.search());
-  protected readonly allCustomers = customersQuery();
-  protected readonly visible = computed(() => {
-    const all = this.q.data() ?? [];
-    return this.showAll() ? all : all.slice(0, PS);
-  });
+  protected readonly q = pagedQuery<Customer>(() => ['customers'], () => '/customers', () => ({ q: this.search() }), 15);
 
   protected readonly sheetAdd = signal(false);
   protected readonly submitted = signal(false);
@@ -93,8 +81,6 @@ export class CustomersPage {
     const digits = v.replace(/\D/g, '');
     if (digits.length < 6) return 'Numero trop court (minimum 6 chiffres)';
     if (!/^[+\d\s\-().]+$/.test(v)) return 'Caracteres non valides';
-    const existing = this.allCustomers.data()?.find((c) => c.phone && this.normalizePhone(c.phone) === this.normalizePhone(v));
-    if (existing) return `Ce numero est deja utilise par ${existing.name}`;
     return '';
   });
 

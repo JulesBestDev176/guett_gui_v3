@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { eggCollectionInput, eggExitInput, type EggCollectionInput, type EggExitInput } from '@guettgui/contracts';
 import { CheckPolicies } from '../../../core/policies';
@@ -34,8 +35,9 @@ export class EggsController {
 
   @CheckPolicies('read', 'Eggs')
   @Get('egg-lots')
-  eggLots() {
-    return this.svc.eggLots();
+  eggLots(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.eggLots(window), window);
   }
 
   @CheckPolicies('read', 'Eggs')

@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ActivityItem, Alert } from '@guettgui/contracts';
-import { command, query } from '../../../core/api/queries';
+import { command, pagedQuery, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Session } from '../../../core/auth/session';
 import { Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-alerts',
-  imports: [RouterLink, Icon, PageHeader, StateView],
+  imports: [Pager, RouterLink, Icon, PageHeader, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Alertes" />
@@ -55,13 +56,14 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
           } @empty { <p class="p-4 text-detail">Aucune alerte traitée ou reportée.</p> }
         </div>
       }
+      <gg-pager [page]="history.page" [hasNext]="history.hasNext()" [busy]="history.isPending()" />
     </div>
   `,
 })
 export class AlertsPage {
   protected readonly session = inject(Session);
   protected readonly fmt = inject(Format);
-  protected readonly history = query<ActivityItem[]>(() => ['alerts', 'history'], () => '/activity', () => ({ kind: 'alerts', limit: 50 }));
+  protected readonly history = pagedQuery<ActivityItem>(() => ['alerts', 'history'], () => '/activity', () => ({ kind: 'alerts' }));
   protected readonly q = query<Alert[]>(() => ['alerts'], () => '/alerts');
   protected readonly done = command((api, id: string) => api.post(`/alerts/${encodeURIComponent(id)}/done`), { success: () => 'Alerte traitée' });
   protected readonly snooze = command((api, id: string) => api.post(`/alerts/${encodeURIComponent(id)}/snooze`), { success: () => 'Reportée à demain' });

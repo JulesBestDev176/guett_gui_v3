@@ -5,10 +5,11 @@ import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { PageHeader, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-cash',
-  imports: [FormsModule, PageHeader, StateView],
+  imports: [Pager, FormsModule, PageHeader, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Caisse" backTo="/argent" />
@@ -69,6 +70,7 @@ import { PageHeader, StateView } from '../../../shared/ui';
               </div>
             } @empty { <p class="p-4 text-detail">Aucun mouvement depuis le comptage.</p> }
           </div>
+          <gg-pager [page]="movementPage" [hasNext]="cash.hasNext" [busy]="q.isPending()" />
         } @else {
           <section class="card">
             <h2 class="font-semibold">Compter les espèces en caisse</h2>
@@ -96,7 +98,8 @@ import { PageHeader, StateView } from '../../../shared/ui';
 export class CashPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
-  protected readonly q = query<CashSummary>(() => ['cash'], () => '/money/cash');
+  protected readonly movementPage = signal(1);
+  protected readonly q = query<CashSummary & { hasNext: boolean }>(() => ['cash'], () => '/money/cash', () => ({ page: this.movementPage() }));
   protected readonly amount = signal('');
   protected readonly amountMinor = computed(() => this.parseAmount(this.amount()));
   protected readonly showContribution = signal(false);
@@ -133,6 +136,7 @@ export class CashPage {
     if (!amountMinor || !this.memberId() || !date || date > this.fmt.today() || this.contribution.isPending()) return;
     this.contribution.mutate({ memberId: this.memberId(), date, amountMinor, note: this.contributionNote() }, {
       onSuccess: () => {
+        this.movementPage.set(1);
         this.memberId.set('');
         this.contributionAmount.set('');
         this.contributionNote.set('');

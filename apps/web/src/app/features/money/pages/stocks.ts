@@ -1,17 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { StockItem } from '@guettgui/contracts';
-import { command, query } from '../../../core/api/queries';
+import { command, pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import { Icon, PageHeader, Sheet, StateView } from '../../../shared/ui';
-
-const PAGE = 10;
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-stocks',
-  imports: [FormsModule, RouterLink, Icon, PageHeader, Sheet, StateView, LabelPipe],
+  imports: [Pager, FormsModule, RouterLink, Icon, PageHeader, Sheet, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Stocks" />
@@ -20,7 +19,7 @@ const PAGE = 10;
       @else if (!q.data()?.length) { <gg-state title="Aucun article suivi" message="Ajoutez l'aliment, les vaccins et les produits a suivre." icon="box" /> }
       @else {
         <div class="card-flush">
-          @for (s of visible(); track s.id) {
+          @for (s of q.data(); track s.id) {
             <a [routerLink]="['/stocks', s.id]" class="row !min-h-16">
               <span class="row-icon">
                 <gg-icon name="box" [badge]="(s.openQty ?? s.openCount) > 0 ? 'warn' : null" />
@@ -39,12 +38,8 @@ const PAGE = 10;
             </a>
           }
         </div>
-        @if ((q.data()?.length ?? 0) > ps) {
-          <button class="btn btn-outline mt-3 w-full" (click)="showAll.set(!showAll())">
-            @if (showAll()) { Voir moins } @else { Voir les {{ (q.data()?.length ?? 0) - ps }} autres }
-          </button>
-        }
       }
+      <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
       @if (session.canWrite()) {
         <button class="btn btn-outline mt-4 w-full" (click)="adding.set(true)"><gg-icon name="plus" [size]="20" />Suivre un article</button>
       }
@@ -67,13 +62,7 @@ const PAGE = 10;
 })
 export class StocksPage {
   protected readonly session = inject(Session);
-  protected readonly q = query<StockItem[]>(() => ['stock-items'], () => '/stock-items');
-  protected readonly ps = PAGE;
-  protected readonly showAll = signal(false);
-  protected readonly visible = computed(() => {
-    const all = this.q.data() ?? [];
-    return this.showAll() ? all : all.slice(0, PAGE);
-  });
+  protected readonly q = pagedQuery<StockItem>(() => ['stock-items'], () => '/stock-items');
   protected readonly adding = signal(false);
   protected name = '';
   protected kind = 'FEED';

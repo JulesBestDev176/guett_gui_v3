@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { expenseInput, recurringExpenseInput, type ExpenseInput } from '@guettgui/contracts';
 import { z } from 'zod';
@@ -15,8 +16,9 @@ export class FinanceController {
 
   @CheckPolicies('read', 'Money')
   @Get('expenses')
-  list(@Query('month') month?: string) {
-    return this.finance.list(month);
+  list(@Query('month') month?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.finance.list(month, window), window);
   }
 
   @CheckPolicies('create', 'Money')

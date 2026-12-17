@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { DomainError } from '../../../core/errors';
 import { CheckPolicies } from '../../../core/policies';
@@ -39,8 +40,9 @@ export class DashboardController {
 
   @CheckPolicies('read', 'Report')
   @Get('activity')
-  activity(@Query('memberId') memberId?: string, @Query('limit') limit?: string, @Query('kind') kind?: string) {
-    return this.svc.activity(memberId, limit, kind === 'alerts');
+  activity(@Query('memberId') memberId?: string, @Query('limit') limit?: string, @Query('kind') kind?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.activity(memberId, limit, kind === 'alerts', window), window);
   }
 
   @CheckPolicies('read', 'Report')

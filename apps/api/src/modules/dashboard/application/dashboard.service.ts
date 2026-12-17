@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable } from '@nestjs/common';
 import type { ActivityItem, Alert, HistoryEntry, RateValue, TodaySummary, TodayTask } from '@guettgui/contracts';
 import { addDays, capacityDiagnostic, isLocalDate, localDateOf, placeOccupancyDays, type LocalDate } from '@guettgui/domain';
@@ -182,7 +183,7 @@ export class DashboardService {
 
   // ---------------- Journal ----------------
 
-  async activity(memberId: string | undefined, limit: string | undefined, alertsOnly = false): Promise<ActivityItem[]> {
+  async activity(memberId: string | undefined, limit: string | undefined, alertsOnly = false, window?: PageWindow): Promise<ActivityItem[]> {
     await this.meta.load();
     const n = Number(limit ?? 50);
     const rows = await this.prisma.auditLog.findMany({
@@ -191,8 +192,9 @@ export class DashboardService {
         ...(memberId && UUID.test(memberId) ? { actorId: memberId } : {}),
         ...(alertsOnly ? { entityType: 'Alert' } : Context.get().role === 'VIEWER' ? { entityType: { notIn: ADMIN_ENTITIES } } : {}),
       },
-      orderBy: { at: 'desc' },
-      take: Number.isFinite(n) && n > 0 ? Math.min(200, Math.floor(n)) : 50,
+      orderBy: [{ at: 'desc' }, { id: 'desc' }],
+      ...window,
+      take: window?.take ?? (Number.isFinite(n) && n > 0 ? Math.min(200, Math.floor(n)) : 50),
     });
     return rows.map((a) => this.activityItem(a));
   }

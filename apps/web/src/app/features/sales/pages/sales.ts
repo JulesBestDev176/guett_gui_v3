@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Order } from '@guettgui/contracts';
-import { query } from '../../../core/api/queries';
+import { pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import { Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-sales',
-  imports: [RouterLink, Icon, PageHeader, Segmented, StateView, LabelPipe],
+  imports: [Pager, RouterLink, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Ventes" [main]="true" />
@@ -40,6 +41,7 @@ import { Icon, PageHeader, Segmented, StateView } from '../../../shared/ui';
           }
         </div>
       }
+      <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
     </div>
   `,
 })
@@ -47,7 +49,7 @@ export class SalesPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   protected readonly status = signal<string | null>('open');
-  protected readonly q = query<Order[]>(() => ['orders', this.status()], () => '/orders', () => ({ status: this.status() }));
+  protected readonly q = pagedQuery<Order>(() => ['orders', this.status()], () => '/orders', () => ({ status: this.status() }));
   summary(o: Order) {
     return o.lines.map((l) => `${l.quantity} ${l.label}`).join(', ');
   }

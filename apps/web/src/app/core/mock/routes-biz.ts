@@ -1,5 +1,5 @@
 import {
-  cashContributionInput, cashOpeningInput, cashSummary, cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
+  cashContributionInput, cashMovementPage, cashOpeningInput, cashSummary, cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
   quickSaleInput, recurringExpenseInput, addUnitsInput, startUnitInput, closeUnitInput, stockItemInput, treatmentInput, vaccinationDoneInput,
   type AvailabilityRow, type MoneySummary,
 } from '@guettgui/contracts';
@@ -102,8 +102,10 @@ export function registerBiz(s: MockServer): void {
   });
   r.get('/customers/:id', (ctx) => {
     const c = by(ctx.db.customers, ctx.params['id'], 'Client');
-    return { ...ctx.v.customer(c), orders: ctx.db.orders.filter((o) => o.customerId === c.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((o) => ctx.v.order(o)) };
+    return { ...ctx.v.customer(c), orders: ctx.req.query.get('includeOrders') === 'false' ? [] : ctx.db.orders.filter((o) => o.customerId === c.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((o) => ctx.v.order(o)) };
   });
+  r.get('/customers/:id/orders', (ctx) => ctx.db.orders.filter((o) => o.customerId === ctx.params['id'])
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)).map((o) => ctx.v.order(o)));
   r.post('/customers', (ctx) => {
     const i = ctx.parse(customerInput);
     const phone = i.phone ? normalizePhone(i.phone, ctx.db.farm.countryCode) : null;
@@ -383,7 +385,18 @@ export function registerBiz(s: MockServer): void {
         label: ['Apport · ' + ctx.v.actor(e.memberId).name, e.note].filter(Boolean).join(' · ') })),
     ], personal, contributions.reduce((sum, e) => sum + e.amountMinor, 0));
   };
-  r.get('/money/cash', cash);
+  r.get('/money/cash', (ctx) => {
+    const summary = cash(ctx);
+    const pageText = ctx.req.query.get('page');
+    if (pageText === null) return summary;
+    const page = Number(pageText);
+    const size = Number(ctx.req.query.get('pageSize') ?? 20);
+    if (!/^\d+$/.test(pageText) || !Number.isSafeInteger(page) || page < 1 || page > 100000
+        || !Number.isInteger(size) || size < 1 || size > 100) {
+      throw new ApiProblem(422, 'VALIDATION_FAILED', 'Paramètres de pagination invalides.');
+    }
+    return cashMovementPage(summary, (page - 1) * size, size);
+  });
   r.post('/money/cash/opening', (ctx) => {
     const i = ctx.parse(cashOpeningInput);
     if (ctx.db.cashOpening) throw new ApiProblem(409, 'INVALID_STATE', 'La caisse a déjà un solde d’ouverture.');
@@ -497,7 +510,12 @@ export function registerBiz(s: MockServer): void {
   });
 
   // ---------------- Santé ----------------
-  r.get('/health/episodes', (ctx) => ctx.db.episodes.slice().sort((a, b) => (a.startedOn < b.startedOn ? 1 : -1)).map((e) => ctx.v.episode(e)));
+  r.get('/health/episodes', (ctx) => {
+    const state = ctx.req.query.get('state');
+    return ctx.db.episodes.filter((e) => state === 'open' ? !e.endedOn : state === 'done' ? !!e.endedOn : true)
+      .sort((a, b) => (b.endedOn ?? b.startedOn).localeCompare(a.endedOn ?? a.startedOn) || a.id.localeCompare(b.id))
+      .map((e) => ctx.v.episode(e));
+  });
   r.get('/health/episodes/:id', (ctx) => ctx.v.episode(by(ctx.db.episodes, ctx.params['id'], 'Épisode')));
   r.post('/health/episodes', (ctx) => {
     const i = ctx.parse(episodeInput);
@@ -524,7 +542,13 @@ export function registerBiz(s: MockServer): void {
     ctx.log('HealthEpisode', e.id, 'a clos un épisode de santé', `/sante/episodes/${e.id}`, 'UPDATE');
     return ctx.v.episode(e);
   });
-  r.get('/vaccinations', (ctx) => ctx.db.vaccinations.filter((v) => ctx.db.rearingLots.find((l) => l.id === v.lotId)?.status === 'ACTIVE').sort((a, b) => (a.dueOn < b.dueOn ? -1 : 1)).map((v) => ctx.v.vaccination(v)));
+  r.get('/vaccinations', (ctx) => {
+    const state = ctx.req.query.get('state');
+    return ctx.db.vaccinations.filter((v) => ctx.db.rearingLots.find((l) => l.id === v.lotId)?.status === 'ACTIVE')
+      .filter((v) => state === 'open' ? !v.doneOn : state === 'done' ? !!v.doneOn : true)
+      .sort((a, b) => (state === 'done' ? (b.doneOn ?? '').localeCompare(a.doneOn ?? '') : a.dueOn.localeCompare(b.dueOn)) || a.id.localeCompare(b.id))
+      .map((v) => ctx.v.vaccination(v));
+  });
   r.post('/vaccinations/:id/done', (ctx) => {
     const v = by(ctx.db.vaccinations, ctx.params['id'], 'Vaccination');
     const i = ctx.parse(vaccinationDoneInput);

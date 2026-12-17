@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable } from '@nestjs/common';
 import type {
   CandlingInput, CloseBatchInput, HatchInput, IncubationBatch as BatchDto, Incubator as IncubatorDto, IncubatorInput, LoadBatchInput, LoadProposal, RemovalInput, TurningInput,
@@ -189,12 +190,13 @@ export class HatcheryService {
 
   // ---------------- Chargements ----------------
 
-  async batches(open: string | undefined): Promise<BatchDto[]> {
+  async batches(open: string | undefined, window?: PageWindow): Promise<BatchDto[]> {
     await this.meta.load();
     const rows = await this.prisma.incubationBatch.findMany({
       where: { farmId: Context.farmId(), ...(open ? { status: { in: [...OPEN_STATUSES] } } : {}) },
       include: BATCH_INCLUDE,
-      orderBy: { number: 'desc' },
+      orderBy: [{ number: 'desc' }, { id: 'desc' }],
+      ...window,
     });
     return this.view.batches(this.db, rows, await this.time.today());
   }

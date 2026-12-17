@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   candlingInput, closeBatchInput, note, hatchInput, incubatorInput, loadBatchInput, removalInput, turningInput,
@@ -69,8 +70,9 @@ export class HatcheryController {
   // ---------------- Chargements ----------------
   @CheckPolicies('read', 'Hatchery')
   @Get('batches')
-  batches(@Query('open') open?: string) {
-    return this.svc.batches(open);
+  batches(@Query('open') open?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.batches(open, window), window);
   }
 
   @CheckPolicies('read', 'Hatchery')

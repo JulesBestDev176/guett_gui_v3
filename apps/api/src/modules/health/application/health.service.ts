@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import type { HealthEpisode, Vaccination } from '@guettgui/contracts';
 import type { episodeInput, treatmentInput, vaccinationDoneInput } from '@guettgui/contracts';
@@ -44,9 +45,11 @@ export class HealthService implements OnModuleInit {
 
   // ---------------- Épisodes ----------------
 
-  async listEpisodes(): Promise<HealthEpisode[]> {
+  async listEpisodes(window?: PageWindow, state?: string): Promise<HealthEpisode[]> {
     await this.meta.load();
-    const rows = await this.prisma.healthEpisode.findMany({ where: { farmId: Context.farmId() }, orderBy: [{ startedOn: 'desc' }, { createdAt: 'desc' }] });
+    const rows = await this.prisma.healthEpisode.findMany({ where: { farmId: Context.farmId(), ...(state === 'open' ? { endedOn: null } : state === 'done' ? { endedOn: { not: null } } : {}) },
+      orderBy: state === 'done' ? [{ endedOn: 'desc' }, { id: 'desc' }] : [{ startedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      ...window });
     return this.episodes(this.prisma, rows);
   }
 
@@ -107,10 +110,15 @@ export class HealthService implements OnModuleInit {
   // ---------------- Vaccinations ----------------
 
   /** Vaccinations des lots actifs, par échéance (toutes si les lots ne sont pas encore branchés). */
-  async listVaccinations(): Promise<Vaccination[]> {
+  async listVaccinations(window?: PageWindow, state?: string): Promise<Vaccination[]> {
     await this.meta.load();
-    const rows = await this.prisma.vaccination.findMany({ where: { farmId: Context.farmId() }, orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }] });
-    return this.vaccinations(rows, true);
+    const rows = await this.prisma.vaccination.findMany({
+      where: { farmId: Context.farmId(), ...(this.targets ? { lot: { status: 'ACTIVE' } } : {}),
+        ...(state === 'open' ? { doneOn: null } : state === 'done' ? { doneOn: { not: null } } : {}) },
+      orderBy: state === 'done' ? [{ doneOn: 'desc' }, { id: 'desc' }] : [{ dueOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      ...window,
+    });
+    return this.vaccinations(rows, false);
   }
 
   async vaccinationDone(id: string, i: VaccinationDoneInput): Promise<Vaccination> {

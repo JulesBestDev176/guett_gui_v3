@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import type { CloseLotInput, DeathInput, Housing as HousingDto, RearingLot as LotDto, TransferInput, UpdateHousingInput } from '@guettgui/contracts';
@@ -172,19 +173,36 @@ export class FlockService implements OnModuleInit {
 
   // ---------------- Lots d'élevage ----------------
 
-  async historicalHatches(): Promise<import('@guettgui/contracts').HistoricalHatch[]> {
+  async historicalHatches(window?: PageWindow, breedId?: string): Promise<import('@guettgui/contracts').HistoricalHatch[]> {
     const rows = await this.prisma.historicalHatch.findMany({
-      where: { farmId: Context.farmId() },
-      orderBy: [{ hatchedOn: 'desc' }, { source: 'asc' }],
+      where: { farmId: Context.farmId(), ...(breedId ? { breedId } : {}) },
+      orderBy: [{ hatchedOn: 'desc' }, { source: 'asc' }, { id: 'desc' }],
+      ...window,
       select: { id: true, breedId: true, hatchedOn: true, source: true, hatched: true, deaths: true },
     });
     return rows.map((row) => ({ ...row, source: row.source || null, hatchedOn: toLocal(row.hatchedOn) }));
   }
 
-  async lots(closed: string | undefined): Promise<LotDto[]> {
+  async lots(closed: string | undefined, window?: PageWindow, breedId?: string): Promise<LotDto[]> {
     await this.meta.load();
-    const rows = await this.prisma.rearingLot.findMany({ where: { farmId: Context.farmId(), status: closed ? 'CLOSED' : 'ACTIVE' } });
+    const rows = await this.prisma.rearingLot.findMany({
+      where: { farmId: Context.farmId(), status: closed ? 'CLOSED' : 'ACTIVE', ...(breedId ? { breedId } : {}) },
+      orderBy: [{ hatchedOn: 'desc' }, { id: 'desc' }],
+      ...window,
+    });
     return (await this.view.lots(this.db, rows, await this.time.today())).sort((a, b) => a.ageDays - b.ageDays);
+  }
+
+  async lotSummary(breedId?: string) {
+    const scope = { farmId: Context.farmId(), ...(breedId ? { breedId } : {}) };
+    const [lots, hatches] = await Promise.all([
+      this.prisma.rearingLot.findMany({ where: { ...scope, status: 'ACTIVE' }, select: { id: true, currentCount: true } }),
+      this.prisma.historicalHatch.aggregate({ where: scope, _sum: { hatched: true } }),
+    ]);
+    const reserved = await this.ports.reserved(lots.map((lot) => lot.id));
+    return { current: lots.reduce((sum, lot) => sum + lot.currentCount, 0),
+      reserved: [...reserved.values()].reduce((sum, value) => sum + value, 0),
+      historical: hatches._sum.hatched ?? 0 };
   }
 
   async lot(id: string): Promise<LotDto> {

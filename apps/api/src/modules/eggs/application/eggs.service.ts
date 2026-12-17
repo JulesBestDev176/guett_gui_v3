@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { EggCollection as CollectionDto, EggCollectionInput, EggExitInput, EggLot as EggLotDto, EggStockSummary, FarmSettings, LayingDay } from '@guettgui/contracts';
 import { addDays, closeLotOnSettingChange, eggAge, eggFreshness, eggLotCode, fertilityOf, isValidForIncubation, lotPeriodFor, type LocalDate } from '@guettgui/domain';
@@ -150,10 +151,10 @@ export class EggsService implements OnModuleInit {
     return out;
   }
 
-  async eggLots(): Promise<EggLotDto[]> {
+  async eggLots(window?: PageWindow): Promise<EggLotDto[]> {
     await this.meta.load();
     const [rows, today, settings] = await Promise.all([
-      this.prisma.eggLot.findMany({ where: { farmId: Context.farmId() }, orderBy: { startDate: 'desc' } }),
+      this.prisma.eggLot.findMany({ where: { farmId: Context.farmId() }, orderBy: [{ startDate: 'desc' }, { id: 'desc' }], ...window }),
       this.time.today(),
       this.breeding.settings(),
     ]);

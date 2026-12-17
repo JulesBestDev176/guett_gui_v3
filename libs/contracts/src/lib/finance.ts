@@ -33,6 +33,14 @@ export interface CashSummary {
   movements: Array<CashMovement & { balanceMinor: number }>;
 }
 
+export function cashMovementPage(cash: CashSummary, offset: number, size: number) {
+  return {
+    ...cash,
+    movements: cash.movements.slice(offset, offset + size),
+    hasNext: cash.movements.length > offset + size,
+  };
+}
+
 export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number, contributedMinor = 0): CashSummary {
   if (!opening) return { opening, balanceMinor: null, personalSpentMinor, contributedMinor, movements: [] };
   let balanceMinor = opening.amountMinor;

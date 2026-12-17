@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   ageBracketInput, cancelOrderInput, customerInput, deliveryInput, orderInput, paymentInput, priceInput, quickSaleInput,
@@ -19,14 +20,22 @@ export class SalesController {
   // ---------------- Clients ----------------
   @CheckPolicies('read', 'Sales')
   @Get('customers')
-  customers(@Query('q') q?: string) {
-    return this.svc.customers(q);
+  customers(@Query('q') q?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.customers(q, window), window);
   }
 
   @CheckPolicies('read', 'Sales')
   @Get('customers/:id')
-  customer(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.customer(id);
+  customer(@Param('id', ParseUUIDPipe) id: string, @Query('includeOrders') includeOrders?: string) {
+    return this.svc.customer(id, includeOrders !== 'false');
+  }
+
+  @CheckPolicies('read', 'Sales')
+  @Get('customers/:id/orders')
+  customerOrders(@Param('id', ParseUUIDPipe) id: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.customerOrders(id, window), window);
   }
 
   @CheckPolicies('create', 'Sales')
@@ -103,8 +112,9 @@ export class SalesController {
   // ---------------- Commandes ----------------
   @CheckPolicies('read', 'Sales')
   @Get('orders')
-  orders(@Query('status') status?: string) {
-    return this.svc.orders(status);
+  orders(@Query('status') status?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.orders(status, window), window);
   }
 
   @CheckPolicies('read', 'Sales')

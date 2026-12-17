@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
   AgeBracketDto, AgeBracketInput, AvailabilityRow, Customer as CustomerDto, CustomerInput, DeliveryInput, Order as OrderDto, OrderInput, PaymentInput, PriceInput, PriceItemDto, ProductKind, QuickSaleInput,
@@ -84,20 +85,37 @@ export class SalesService implements OnModuleInit {
 
   // ---------------- Clients ----------------
 
-  async customers(q: string | undefined): Promise<CustomerDto[]> {
+  async customers(q: string | undefined, window?: PageWindow): Promise<CustomerDto[]> {
     await this.meta.load();
     const term = (q ?? '').trim().toLowerCase();
+    if (window) {
+      const rows = await this.prisma.customer.findMany({
+        where: { farmId: Context.farmId(), anonymized: false,
+          ...(term ? { OR: [{ name: { contains: term, mode: 'insensitive' } }, { phone: { contains: term } }] } : {}) },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        ...window,
+      });
+      return this.view.customers(this.prisma, rows);
+    }
     const rows = await this.prisma.customer.findMany({ where: { farmId: Context.farmId(), anonymized: false } });
     const kept = rows.filter((c) => !term || c.name.toLowerCase().includes(term) || (c.phone ?? '').includes(term));
     return (await this.view.customers(this.prisma, kept)).sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async customer(id: string): Promise<CustomerDto & { orders: OrderDto[] }> {
+  async customer(id: string, includeOrders = true): Promise<CustomerDto & { orders: OrderDto[] }> {
     await this.meta.load();
     const c = await this.findCustomer(this.prisma, id);
-    const orders = await this.prisma.order.findMany({ where: { farmId: Context.farmId(), customerId: c.id }, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' } });
     const [dto] = await this.view.customers(this.prisma, [c]);
-    return { ...dto!, orders: await this.view.orders(this.prisma, orders, await this.time.today()) };
+    return { ...dto!, orders: includeOrders ? await this.customerOrders(id) : [] };
+  }
+
+  async customerOrders(id: string, window?: PageWindow): Promise<OrderDto[]> {
+    await this.meta.load();
+    const orders = await this.prisma.order.findMany({
+      where: { farmId: Context.farmId(), customerId: id }, include: ORDER_INCLUDE,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...window,
+    });
+    return this.view.orders(this.prisma, orders, await this.time.today());
   }
 
   async createCustomer(i: CustomerInput): Promise<CustomerDto> {
@@ -219,13 +237,14 @@ export class SalesService implements OnModuleInit {
 
   // ---------------- Commandes ----------------
 
-  async orders(status: string | undefined): Promise<OrderDto[]> {
+  async orders(status: string | undefined, window?: PageWindow): Promise<OrderDto[]> {
     await this.meta.load();
     const statuses = status ? (ORDER_GROUPS[status] ?? [status]) : null;
     const rows = await this.prisma.order.findMany({
       where: { farmId: Context.farmId(), ...(statuses ? { status: { in: statuses as Prisma.EnumOrderStatusFilter['in'] } } : {}) },
       include: ORDER_INCLUDE,
-      orderBy: [{ wantedOn: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ wantedOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      ...window,
     });
     return this.view.orders(this.prisma, rows, await this.time.today());
   }

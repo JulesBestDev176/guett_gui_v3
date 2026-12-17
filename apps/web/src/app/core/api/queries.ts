@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { computed, inject, linkedSignal } from '@angular/core';
 import { QueryClient, injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { Api, ApiError } from './api';
 import { Toasts } from '../ui/toast';
@@ -8,12 +8,32 @@ export function query<T>(key: () => readonly unknown[], path: () => string | nul
   const api = inject(Api);
   return injectQuery(() => {
     const p = path();
+    const queryParams = params?.();
     return {
-      queryKey: [...key(), params?.() ?? {}],
-      queryFn: () => api.get<T>(p!, params?.()),
+      queryKey: [...key(), queryParams ?? {}],
+      queryFn: () => api.get<T>(p!, queryParams),
       enabled: p !== null,
     };
   });
+}
+
+export function pagedQuery<T>(
+  key: () => readonly unknown[],
+  path: () => string,
+  params?: () => Record<string, string | number | boolean | null | undefined>,
+  pageSize = 20,
+) {
+  const page = linkedSignal({ source: () => JSON.stringify(params?.() ?? {}), computation: () => 1 });
+  const request = query<{ items: T[]; hasNext: boolean }>(
+    key, path, () => ({ ...params?.(), page: page(), pageSize }),
+  );
+  return {
+    data: computed(() => request.data()?.items),
+    hasNext: computed(() => request.data()?.hasNext ?? false),
+    isPending: () => request.isPending(), isError: () => request.isError(),
+    error: request.error, refetch: () => request.refetch(),
+    page,
+  };
 }
 
 /**

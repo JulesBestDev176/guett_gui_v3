@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { EggCollection, EggLot, EggStockSummary } from '@guettgui/contracts';
 import { query } from '../../../core/api/queries';
+import { pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-eggs',
-  imports: [RouterLink, Icon, PageHeader, ProductionNav, StateView],
+  imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Œufs" kicker="Production" [main]="true" />
@@ -75,7 +77,7 @@ import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
         <gg-state kind="loading" />
       } @else if (lots.data()?.length) {
         <div class="card-flush">
-          @for (l of lots.data()!.slice(0, page()); track l.id) {
+          @for (l of lots.data(); track l.id) {
             <a [routerLink]="['/oeufs/lots', l.id]" class="row">
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
@@ -89,24 +91,19 @@ import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
             </a>
           }
-          @if ((lots.data()?.length ?? 0) > page()) {
-            <button class="row justify-center text-[14px] text-brand font-medium" (click)="page.update(p => p + 10)">
-              Voir plus
-            </button>
-          }
         </div>
       } @else {
         <gg-state title="Aucun lot" icon="egg" />
       }
+      <gg-pager [page]="lots.page" [hasNext]="lots.hasNext()" [busy]="lots.isPending()" />
     </div>
   `,
 })
 export class EggsPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
-  protected readonly page = signal(10);
   protected readonly stock = query<EggStockSummary>(() => ['eggs', 'stock'], () => '/eggs/stock');
-  protected readonly lots = query<EggLot[]>(() => ['egg-lots'], () => '/egg-lots');
+  protected readonly lots = pagedQuery<EggLot>(() => ['egg-lots'], () => '/egg-lots');
   protected readonly todayCollections = query<EggCollection[]>(
     () => ['egg-collections', 'today'],
     () => '/egg-collections',

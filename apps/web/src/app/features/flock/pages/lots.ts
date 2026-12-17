@@ -1,30 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Breed, HistoricalHatch, Housing, RearingLot } from '@guettgui/contracts';
-import { query } from '../../../core/api/queries';
+import { pagedQuery, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-lots',
-  imports: [RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
+  imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Lots" kicker="Production" [main]="true" />
     <div class="page">
       <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">
-        <div class="kpi"><span class="kpi-value">{{ fmt.number(total()) }}</span><span class="kpi-label">Sujets présents</span></div>
-        <div class="kpi"><span class="kpi-value">{{ fmt.number(reserved()) }}</span><span class="kpi-label">Réservés</span></div>
+        <div class="kpi"><span class="kpi-value">{{ fmt.number(summary.data()?.current ?? 0) }}</span><span class="kpi-label">Sujets présents</span></div>
+        <div class="kpi"><span class="kpi-value">{{ fmt.number(summary.data()?.reserved ?? 0) }}</span><span class="kpi-label">Réservés</span></div>
       </div>
       <div class="mt-4"><gg-segmented [options]="filters()" [(value)]="breed" label="Race des lots" [scrollable]="true" /></div>
 
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
-      @else if (!shown().length) { <div class="mt-3"><gg-state title="Aucun lot" message="Les poussins sortis des couveuses forment un lot." icon="chick" /></div> }
+      @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucun lot" message="Les poussins sortis des couveuses forment un lot." icon="chick" /></div> }
       @else {
         <div class="card-flush mt-3">
-          @for (l of shown(); track l.id) {
+          @for (l of q.data(); track l.id) {
             <a [routerLink]="['/lots', l.id]" class="row">
               <span class="row-icon"><gg-icon [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [badge]="l.healthAlert ? 'bad' : null" /></span>
               <span class="row-main">
@@ -38,10 +39,12 @@ import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } fr
         </div>
       }
 
+      <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
+
       <details class="card mt-4">
         <summary class="min-h-11 cursor-pointer py-2 font-semibold">
           Éclosions historiques
-          @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(historicalTotal()) }} éclos</span> }
+          @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(summary.data()?.historical ?? 0) }} éclos</span> }
         </summary>
         <p class="hint mb-3">Les éclosions retracent la production passée. Les sujets présents sont comptés séparément.</p>
         <a routerLink="/bilans" class="btn btn-outline mb-3">Voir les ventes dans les bilans</a>
@@ -53,7 +56,7 @@ import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } fr
           </gg-state>
         } @else {
           <div class="card-flush">
-            @for (entry of historicalShown(); track entry.id) {
+            @for (entry of historical.data(); track entry.id) {
               <div class="row">
                 <span class="row-main">
                   <span class="row-title block">{{ fmt.day(entry.hatchedOn, { relative: false }) }} {{ entry.hatchedOn.slice(0, 4) }}</span>
@@ -67,6 +70,7 @@ import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } fr
             } @empty { <p class="p-3 text-detail">Aucune éclosion historique enregistrée.</p> }
           </div>
         }
+        <gg-pager [page]="historical.page" [hasNext]="historical.hasNext()" [busy]="historical.isPending()" />
       </details>
 
       <h2 class="section-title">Bâtiments</h2>
@@ -86,18 +90,15 @@ import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } fr
 export class LotsPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
-  protected readonly q = query<RearingLot[]>(() => ['rearing-lots'], () => '/rearing-lots');
-  protected readonly historical = query<HistoricalHatch[]>(() => ['historical-hatches'], () => '/historical-hatches');
-  protected readonly historicalShown = computed(() => (this.historical.data() ?? []).filter((row) => !this.breed() || row.breedId === this.breed()));
-  protected readonly historicalTotal = computed(() => this.historicalShown().reduce((sum, row) => sum + row.hatched, 0));
+  protected readonly breed = signal<string | null>('');
+  protected readonly q = pagedQuery<RearingLot>(() => ['rearing-lots'], () => '/rearing-lots', () => ({ breedId: this.breed() }));
+  protected readonly historical = pagedQuery<HistoricalHatch>(() => ['historical-hatches'], () => '/historical-hatches', () => ({ breedId: this.breed() }));
+  protected readonly summary = query<{ current: number; reserved: number; historical: number }>(
+    () => ['rearing-lots', 'summary'], () => '/rearing-lots/summary', () => ({ breedId: this.breed() }),
+  );
   protected readonly housings = query<Housing[]>(() => ['housings'], () => '/housings');
   private readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
-  protected readonly breed = signal<string | null>('');
   protected readonly filters = computed<Option<string | null>[]>(() => [{ value: '', label: 'Toutes' }, ...(this.breeds.data() ?? []).map((b) => ({ value: b.id, label: b.name }))]);
-  protected readonly shown = computed(() => (this.q.data() ?? []).filter((l) => !this.breed() || l.breedId === this.breed()));
-  protected readonly total = computed(() => this.shown().reduce((a, l) => a + l.current, 0));
-  protected readonly reserved = computed(() => this.shown().reduce((a, l) => a + l.reserved, 0));
-
   protected breedName(id: string): string {
     return this.breeds.data()?.find((breed) => breed.id === id)?.name ?? 'Race';
   }

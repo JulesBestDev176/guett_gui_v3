@@ -1,19 +1,21 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ActivityItem, Member } from '@guettgui/contracts';
-import { query } from '../../../core/api/queries';
+import { pagedQuery, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { Avatar, Chips, PageHeader, StateView, type Option } from '../../../shared/ui';
+import { Avatar, Segmented, PageHeader, StateView, type Option } from '../../../shared/ui';
+import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-activity',
-  imports: [RouterLink, Avatar, Chips, PageHeader, StateView],
+  imports: [Pager, RouterLink, Avatar, Segmented, PageHeader, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Activité" />
     <div class="page">
-      <div class="-mx-4 mb-4 overflow-x-auto px-4 pb-1"><gg-chips [options]="memberOptions()" [(value)]="member" label="Filtrer par associé" /></div>
+      <div class="mb-4"><gg-segmented [options]="memberOptions()" [(value)]="member" label="Filtrer par associé" [scrollable]="true" /></div>
       @if (q.isPending()) { <gg-state kind="loading" /> }
+      @else if (q.isError()) { <gg-state kind="error" message="Impossible de charger l’activité."><button retry class="btn btn-outline" (click)="q.refetch()">Réessayer</button></gg-state> }
       @else if (!q.data()?.length) { <gg-state title="Rien à afficher" icon="activity" /> }
       @else {
         <div class="card-flush">
@@ -29,6 +31,7 @@ import { Avatar, Chips, PageHeader, StateView, type Option } from '../../../shar
           }
         </div>
       }
+      <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
     </div>
   `,
 })
@@ -36,10 +39,10 @@ export class ActivityPage {
   protected readonly fmt = inject(Format);
   protected readonly member = signal<string | null>('');
   private readonly members = query<Member[]>(() => ['members'], () => '/members');
-  protected readonly q = query<ActivityItem[]>(() => ['activity', this.member()], () => '/activity', () => ({ memberId: this.member(), limit: 200 }));
+  protected readonly q = pagedQuery<ActivityItem>(() => ['activity'], () => '/activity', () => ({ memberId: this.member() }));
 
   memberOptions(): Option<string | null>[] {
-    return [{ value: '', label: 'Tous' }, ...(this.members.data() ?? []).map((m) => ({ value: m.userId, label: m.fullName.split(' ')[0] ?? m.fullName }))];
+    return [{ value: '', label: 'Tous' }, ...(this.members.data() ?? []).map((m) => ({ value: m.userId, label: m.fullName }))];
   }
   day(iso: string) {
     return new Intl.DateTimeFormat('en-CA', { timeZone: this.fmt.timezone() }).format(new Date(iso));

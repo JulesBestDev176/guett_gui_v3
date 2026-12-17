@@ -1,3 +1,4 @@
+import { pageResult, pageWindow } from '../../../core/pagination';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import {
   adjustLotInput, closeLotInput, deathInput, housingInput, moveLotInput, promoteInput, splitLotInput, transferInput, updateHousingInput, weighingInput, type CloseLotInput, type DeathInput, type TransferInput, type UpdateHousingInput,
@@ -46,15 +47,24 @@ export class FlockController {
 
   @CheckPolicies('read', 'Flock')
   @Get('historical-hatches')
-  historicalHatches() {
-    return this.svc.historicalHatches();
+  historicalHatches(@Query('breedId') breedId?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.historicalHatches(window, breedId), window);
   }
 
   // ---------------- Lots d'élevage ----------------
   @CheckPolicies('read', 'Flock')
   @Get('rearing-lots')
-  lots(@Query('closed') closed?: string) {
-    return this.svc.lots(closed);
+  lots(@Query('closed') closed?: string, @Query('breedId') breedId?: string,
+    @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.svc.lots(closed, window, breedId), window);
+  }
+
+  @CheckPolicies('read', 'Flock')
+  @Get('rearing-lots/summary')
+  lotSummary(@Query('breedId') breedId?: string) {
+    return this.svc.lotSummary(breedId);
   }
 
   @CheckPolicies('read', 'Flock')

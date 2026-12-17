@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { pageResult, pageWindow } from '../../../core/pagination';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { stockItemInput, stockMovementInput } from '@guettgui/contracts';
 import { CheckPolicies } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
@@ -10,8 +11,9 @@ export class InventoryController {
 
   @CheckPolicies('read', 'Money')
   @Get()
-  list() {
-    return this.inventory.list();
+  list(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    const window = pageWindow(page, pageSize);
+    return pageResult(this.inventory.list(window), window);
   }
 
   @CheckPolicies('read', 'Money')

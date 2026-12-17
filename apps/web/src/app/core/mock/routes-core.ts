@@ -209,7 +209,7 @@ export function registerCore(s: MockServer): void {
       .filter((a) => ctx.req.query.get('kind') !== 'alerts' || a.entityType === 'Alert')
       .filter((a) => ctx.role !== 'VIEWER' || !['Membership', 'Invitation', 'FarmSettings'].includes(a.entityType))
       .sort((a, b) => (a.at < b.at ? 1 : -1))
-      .slice(0, Number(ctx.req.query.get('limit') ?? 50));
+      .slice(0, ctx.req.query.has('page') ? undefined : Number(ctx.req.query.get('limit') ?? 50));
     return items.map<ActivityItem>((a) => ({ id: a.id, at: a.at, actor: ctx.v.actor(a.actorId), action: a.summary, entityType: a.entityType, entityId: a.entityId, route: a.route }));
   });
 

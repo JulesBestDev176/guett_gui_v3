@@ -1,3 +1,4 @@
+import type { PageWindow } from '../../../core/pagination';
 import { isLocalDate } from '@guettgui/domain';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { EXPENSE_STOCK_KINDS, type Expense, type ExpenseInput, type RecurringExpense } from '@guettgui/contracts';
@@ -62,14 +63,15 @@ export class FinanceService implements OnModuleInit {
     });
   }
 
-  async list(month: string | undefined): Promise<Expense[]> {
+  async list(month: string | undefined, window?: PageWindow): Promise<Expense[]> {
     await this.meta.load();
     const rows = await this.prisma.expense.findMany({
       where: { farmId: Context.farmId(), ...(month && isLocalDate(month) ? { date: fromLocal(month) }
           : month && /^\d{4}-\d{2}$/.test(month) ? { date: monthRange(month) }
           : month && /^[1-9]\d{3}$/.test(month) ? { date: { gte: fromLocal(`${month}-01-01`), lte: fromLocal(`${month}-12-31`) } }
           : {}) },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      ...window,
     });
     return rows.map((e) => this.view.expense(e));
   }

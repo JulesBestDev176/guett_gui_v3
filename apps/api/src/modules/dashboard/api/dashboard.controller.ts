@@ -15,8 +15,8 @@ export class DashboardController {
 
   @CheckPolicies('read', 'Report')
   @Get('today')
-  today() {
-    return this.svc.today();
+  today(@Query('from') from?: string) {
+    return this.svc.today(from);
   }
 
   @CheckPolicies('read', 'Report')

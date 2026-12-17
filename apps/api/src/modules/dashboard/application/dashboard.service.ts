@@ -141,12 +141,13 @@ export class DashboardService {
     return out;
   }
 
-  async today(): Promise<TodaySummary> {
+  async today(fromParam?: string): Promise<TodaySummary> {
     await this.meta.load();
     const t = await this.time.today();
     const tz = await this.time.timezone();
     const since = new Date(this.time.now().getTime() - 3 * 86_400_000);
-    const [all, alerts, eggsInStock, incubators, liveCount, batches, toCollect, recent] = await Promise.all([
+    const from = fromParam && isLocalDate(fromParam) && fromParam <= t ? fromParam : addDays(t, -1);
+    const [all, alerts, eggsInStock, incubators, liveCount, batches, toCollect, recent, activity] = await Promise.all([
       this.tasks(),
       this.alerts(),
       this.eggs.stockTotal(),
@@ -154,10 +155,16 @@ export class DashboardService {
       this.flock.liveCount(),
       this.hatchery.openBatches(),
       this.sales.toCollectMinor(),
-      this.prisma.auditLog.findMany({ where: { farmId: Context.farmId(), at: { gte: since } }, orderBy: { at: 'desc' } }),
+      this.prisma.auditLog.findMany({ where: { farmId: Context.farmId(), at: { gte: since }, entityType: 'TurningCheck' }, orderBy: { at: 'desc' } }),
+      this.prisma.auditLog.findMany({
+        where: { farmId: Context.farmId(),
+          ...(from !== '0001-01-01' ? { at: { gte: new Date(addDays(from, -1) + 'T00:00:00Z') } } : {}),
+          ...(Context.get().role === 'VIEWER' ? { entityType: { notIn: ADMIN_ENTITIES } } : {}),
+        },
+        orderBy: [{ at: 'desc' }, { id: 'desc' }], take: 6,
+      }),
     ]);
     const local = recent.map((a) => ({ a, day: localDateOf(a.at, tz) }));
-    const yesterday = addDays(t, -1);
     return {
       date: t,
       kpis: {
@@ -169,7 +176,7 @@ export class DashboardService {
       urgent: alerts.filter((a) => a.severity !== 'INFO'),
       tasks: all.filter((x) => x.status !== 'DONE').sort((a, b) => (a.status === 'LATE' ? -1 : 0) - (b.status === 'LATE' ? -1 : 0)),
       doneCount: all.filter((x) => x.status === 'DONE').length + local.filter((x) => x.day === t && x.a.entityType === 'TurningCheck').length,
-      activity: local.filter((x) => x.day >= yesterday).slice(0, 6).map((x) => this.activityItem(x.a)),
+      activity: activity.filter((x) => localDateOf(x.at, tz) >= from).map((x) => this.activityItem(x)),
     };
   }
 

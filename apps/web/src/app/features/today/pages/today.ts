@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { MoneySummary, TaskKind, TodaySummary } from '@guettgui/contracts';
 import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Avatar, Bell, Icon, StateView, SyncIndicator, type IconName } from '../../../shared/ui';
+import { Avatar, Bell, Icon, Segmented, StateView, SyncIndicator, type IconName } from '../../../shared/ui';
 
 const TASK_ICON: Record<TaskKind, IconName> = {
   LAYING: 'egg', CANDLING: 'candle', HATCH: 'eggCracked', TRANSFER: 'chick', CLOSE: 'flag', TURNING: 'turn', DELIVERY: 'truck',
@@ -13,7 +13,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
 
 @Component({
   selector: 'gg-today',
-  imports: [RouterLink, Icon, Avatar, StateView, SyncIndicator, Bell],
+  imports: [RouterLink, Icon, Avatar, StateView, SyncIndicator, Bell, Segmented],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -26,16 +26,18 @@ const TASK_ICON: Record<TaskKind, IconName> = {
         <gg-sync /><gg-bell />
       </header>
 
-      <!-- Bénéfice du mois : la question n° 1 d'un éleveur, en tête d'écran. -->
+      <div class="mt-3"><gg-segmented [options]="periodOptions" [(value)]="period" label="Période de l’accueil" /></div>
       @if (money.data(); as m) {
         <a routerLink="/argent" class="hero mt-3 block no-underline" [class.hero-neutral]="m.balanceMinor < 0" aria-label="Voir les finances">
-          <div class="flex items-center justify-between"><p class="hero-label">Bénéfice de {{ monthName() }}</p><gg-icon name="chevron" [size]="18" color="var(--color-detail)" /></div>
+          <div class="flex items-center justify-between"><p class="hero-label">{{ balanceLabel() }}</p><gg-icon name="chevron" [size]="18" color="var(--color-detail)" /></div>
           <p class="hero-value mt-1" [class.text-bad]="m.balanceMinor < 0">{{ m.balanceMinor > 0 ? '+' : '' }}{{ fmt.amount(m.balanceMinor) }} <span class="text-[15px] font-semibold text-detail">{{ currency() }}</span></p>
           <div class="mt-4 grid grid-cols-2 border-t border-brand-line pt-3">
             <div><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-income"></span>Revenus</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.amount(m.receivedMinor) }}</p></div>
             <div class="border-l border-brand-line pl-4"><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-expense"></span>Dépenses</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.amount(m.spentMinor) }}</p></div>
           </div>
         </a>
+      } @else if (money.isError()) {
+        <gg-state kind="error" message="Impossible de charger le solde."><button retry class="btn btn-outline" (click)="money.refetch()">Réessayer</button></gg-state>
       }
 
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
@@ -57,8 +59,18 @@ const TASK_ICON: Record<TaskKind, IconName> = {
           </a>
         }
 
-        <h2 class="section-title">Production <a routerLink="/oeufs" class="font-sans text-[14px] font-semibold text-brand-text">Détails</a></h2>
-        <section class="grid grid-cols-3 gap-2.5" aria-label="Chiffres du jour">
+        <h2 class="section-title">Production sur la période</h2>
+        @if (productionTotals(); as totals) {
+          <section class="grid grid-cols-2 gap-2.5" aria-label="Production sur la période">
+            <a routerLink="/oeufs" class="kpi"><span class="kpi-value">{{ fmt.number(totals.eggs) }}</span><span class="kpi-label">Œufs collectés</span></a>
+            <a routerLink="/ventes" class="kpi"><span class="kpi-value">{{ fmt.number(totals.birdsSold) }}</span><span class="kpi-label">Sujets livrés</span></a>
+          </section>
+        } @else if (production.isError()) {
+          <gg-state kind="error" message="Impossible de charger la production."><button retry class="btn btn-outline" (click)="production.refetch()">Réessayer</button></gg-state>
+        } @else { <gg-state kind="loading" /> }
+
+        <h2 class="section-title">Stock actuel <a routerLink="/oeufs" class="font-sans text-[14px] font-semibold text-brand-text">Détails</a></h2>
+        <section class="grid grid-cols-3 gap-2.5" aria-label="Stock actuel et places disponibles">
           <a routerLink="/oeufs" class="kpi"><span class="tile !size-10"><gg-icon name="egg" [size]="24" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.eggsInStock) }}</span><span class="kpi-label">Œufs</span></a>
           <a routerLink="/couveuses" class="kpi"><span class="tile !size-10"><gg-icon name="incubator" [size]="22" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.freePlaces) }}</span><span class="kpi-label">Places libres</span></a>
           <a routerLink="/lots" class="kpi"><span class="tile !size-10"><gg-icon name="chick" [size]="24" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.chicks) }}</span><span class="kpi-label">Poussins</span></a>
@@ -91,7 +103,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
           }
         </nav>
 
-        <h2 class="section-title">Activité <a routerLink="/activite" class="font-sans text-[14px] font-semibold text-brand-text">Tout voir</a></h2>
+        <h2 class="section-title">Activité sur la période <a routerLink="/activite" class="font-sans text-[14px] font-semibold text-brand-text">Tout voir</a></h2>
         @if (t.activity.length) {
           <div class="card-flush">
             @for (a of t.activity; track a.id) {
@@ -103,7 +115,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
             }
           </div>
         } @else {
-          <gg-state title="Pas encore d’activité" message="Chaque saisie de l’équipe apparaîtra ici avec son auteur." icon="activity" />
+          <gg-state title="Aucune activité sur la période" message="Chaque saisie de l’équipe apparaîtra ici avec son auteur." icon="activity" />
         }
       }
     </div>
@@ -112,11 +124,44 @@ const TASK_ICON: Record<TaskKind, IconName> = {
 export class TodayPage {
   protected readonly session = inject(Session);
   protected readonly fmt = inject(Format);
-  protected readonly q = query<TodaySummary>(() => ['today'], () => '/today');
-  private readonly month = this.fmt.today().slice(0, 7);
-  /** Même clé que l'écran Finances : la donnée est partagée en cache. */
-  protected readonly money = query<MoneySummary>(() => ['money', this.month], () => '/money/summary', () => ({ month: this.month }));
-  protected readonly monthName = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', timeZone: 'UTC' }).format(new Date(`${this.month}-15T12:00:00Z`)));
+  protected readonly period = signal<string | null>('day');
+  protected readonly periodOptions = [
+    { value: 'day', label: 'Jour' }, { value: 'month', label: 'Mois' },
+    { value: 'year', label: 'Année' }, { value: 'all', label: 'Tout' },
+  ];
+  private readonly today = computed(() => this.fmt.today());
+  private readonly periodKey = computed(() => {
+    const today = this.today();
+    switch (this.period()) {
+      case 'month': return today.slice(0, 7);
+      case 'year': return today.slice(0, 4);
+      case 'all': return 'all';
+      default: return today;
+    }
+  });
+  private readonly periodStart = computed(() => {
+    const key = this.periodKey();
+    if (key === 'all') return '0001-01-01';
+    if (key.length === 4) return key + '-01-01';
+    return key.length === 7 ? key + '-01' : key;
+  });
+  protected readonly q = query<TodaySummary>(() => ['today', this.periodStart()], () => '/today', () => ({ from: this.periodStart() }));
+  protected readonly money = query<MoneySummary>(() => ['money', this.periodKey()], () => '/money/summary', () => ({ month: this.periodKey() }));
+  protected readonly production = query<{ byBreed: Array<{ eggs: number; birdsSold: number }> }>(
+    () => ['reports', this.periodStart(), this.today()], () => '/reports/overview',
+    () => ({ from: this.periodStart(), to: this.today() }),
+  );
+  protected readonly productionTotals = computed(() => this.production.data()?.byBreed.reduce((totals, breed) => ({
+    eggs: totals.eggs + breed.eggs, birdsSold: totals.birdsSold + breed.birdsSold,
+  }), { eggs: 0, birdsSold: 0 }));
+  protected readonly balanceLabel = computed(() => {
+    switch (this.period()) {
+      case 'month': return 'Solde du mois';
+      case 'year': return 'Solde de l’année';
+      case 'all': return 'Solde depuis le début';
+      default: return 'Solde du jour';
+    }
+  });
   protected readonly currency = computed(() => this.fmt.currency().displaySymbol || this.fmt.currency().code);
   protected readonly shortcuts: Array<{ path: string; label: string; icon: IconName }> = [
     { path: '/argent', label: 'Finances', icon: 'wallet' },

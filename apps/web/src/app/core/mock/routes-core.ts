@@ -2,7 +2,7 @@ import {
   acceptInvitationInput, changeRoleInput, forgotPasswordInput, inviteInput, loginInput, registerInput, resetPasswordInput, updateFarmInput,
   type ActivityItem, type Alert, type HistoryEntry, type Me, type TodaySummary, type TodayTask,
 } from '@guettgui/contracts';
-import { addDays, batchCalendar, closeLotOnSettingChange, diffDays, eggAge, STARTER_EGG_SETTINGS } from '@guettgui/domain';
+import { addDays, batchCalendar, closeLotOnSettingChange, diffDays, eggAge, isLocalDate, localDateOf, STARTER_EGG_SETTINGS } from '@guettgui/domain';
 import { newId } from './db';
 import { ApiProblem, notFound, versionCheck, type Ctx, type MockServer } from './server';
 
@@ -197,7 +197,7 @@ export function registerCore(s: MockServer): void {
 
   r.post('/demo/reset', () => { s.reset(); return { ok: true }; }, 'admin');
 
-  r.get('/today', (ctx) => today(ctx));
+  r.get('/today', (ctx) => today(ctx, ctx.req.query.get('from')));
   r.get('/alerts', (ctx) => alerts(ctx));
   r.post('/alerts/:id/done', (ctx) => setAlert(ctx, 'DONE'));
   r.post('/alerts/:id/snooze', (ctx) => setAlert(ctx, 'SNOOZED'));
@@ -295,7 +295,7 @@ export function tasks(ctx: Ctx): TodayTask[] {
   return out;
 }
 
-export function today(ctx: Ctx): TodaySummary {
+export function today(ctx: Ctx, fromParam?: string | null): TodaySummary {
   const { db, v } = ctx;
   const all = tasks(ctx);
   const eggsInStock = v.inStock().reduce((a, c) => a + v.available(c), 0);
@@ -307,7 +307,9 @@ export function today(ctx: Ctx): TodaySummary {
     .reduce((a, l) => a + v.lotCounts(l).current, 0)
     + db.batches.reduce((a, b) => a + Math.max(0, v.batchCounts(b).ready), 0);
   const toCollect = db.orders.filter((o) => o.status !== 'CANCELLED').reduce((a, o) => a + v.order(o).restMinor, 0);
-  const activity = db.audit.filter((a) => a.at.slice(0, 10) >= addDays(ctx.today, -1)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 6)
+  const from = fromParam && isLocalDate(fromParam) && fromParam <= ctx.today ? fromParam : addDays(ctx.today, -1);
+  const activity = db.audit.filter((a) => localDateOf(new Date(a.at), db.farm.timezone) >= from)
+    .filter((a) => ctx.role !== 'VIEWER' || !['Membership', 'Invitation', 'FarmSettings'].includes(a.entityType)).sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 6)
     .map<ActivityItem>((a) => ({ id: a.id, at: a.at, actor: v.actor(a.actorId), action: a.summary, entityType: a.entityType, entityId: a.entityId, route: a.route }));
   return {
     date: ctx.today,

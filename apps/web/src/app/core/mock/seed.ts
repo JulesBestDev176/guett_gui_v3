@@ -134,7 +134,7 @@ export function seedDb(today: LocalDate): Db {
         const year = Number(d.slice(0, 4));
         const breed = g.breedId === gol.id ? gol : rbw;
         lotSeq[key] = (lotSeq[key] ?? 0) + 1;
-        const lot = { id: newId(), ...audit(A, d, '07:40'), code: eggLotCode(breed.shortCode, year, lotSeq[key]!), breedId: g.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
+        const lot = { id: newId(), ...audit(A, d, '07:40'), code: eggLotCode(breed.shortCode, lotSeq[key]!), breedId: g.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
         db.eggLots.push(lot);
         openLots[key] = { id: lot.id, ...period };
       }
@@ -204,7 +204,7 @@ export function seedDb(today: LocalDate): Db {
     const d = addDays(b.loadedOn, b.params.hatchStartDay + 1);
     const hatchedOn = addDays(b.loadedOn, b.params.hatchStartDay);
     lotNo[breed.id] = (lotNo[breed.id] ?? 18) + 1;
-    const lot = { id: newId(), ...audit(by, d, '07:30'), code: `P-${breed.shortCode}-${d.slice(0, 4)}-${String(lotNo[breed.id]).padStart(3, '0')}`, breedId: breed.id, hatchedOn, housingId, sex: 'MIXED' as const, goal: 'MIXED' as const, status: 'ACTIVE' as const, parentId: null };
+    const lot = { id: newId(), ...audit(by, d, '07:30'), code: `LE${breed.shortCode}${lotNo[breed.id]}`, breedId: breed.id, hatchedOn, housingId, sex: 'MIXED' as const, goal: 'MIXED' as const, status: 'ACTIVE' as const, parentId: null };
     db.rearingLots.push(lot);
     db.lotEvents.push({ id: newId(), ...audit(by, d, '07:30'), lotId: lot.id, date: d, type: 'TRANSFER_IN', quantity, detail: null, batchId: b.id });
     db.lotEvents.push({ id: newId(), ...audit(by, d, '07:35'), lotId: lot.id, date: d, type: 'VACCINATION', quantity, detail: 'Newcastle (J1)', batchId: null });
@@ -318,7 +318,7 @@ export function seedDb(today: LocalDate): Db {
 
   let orderNo = 39;
   const order = (customerId: string, wantedOn: LocalDate, status: Db['orders'][number]['status'], by: string, d: LocalDate, quickSale = false) => {
-    const o = { id: newId(), ...audit(by, d, '10:15'), code: `CMD-${d.slice(0, 4)}-${String(++orderNo).padStart(3, '0')}`, customerId, status, wantedOn, notes: null, quickSale, cancelReason: null };
+    const o = { id: newId(), ...audit(by, d, '10:15'), code: `CMD-${d.slice(0, 4)}-${String(++orderNo).padStart(4, '0')}`, customerId, status, wantedOn, notes: null, quickSale, cancelReason: null };
     db.orders.push(o);
     return o;
   };

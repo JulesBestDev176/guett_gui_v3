@@ -64,7 +64,7 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
         <h2 class="section-title">Œufs chargés</h2>
         <div class="card-flush">
           @for (s of b.sources; track s.collectionId) {
-            <div class="row !min-h-12 text-[15px]"><span class="row-main">Pondus {{ fmt.day(s.collectionDate, { relative: false }) }} · lot {{ s.lotCode }} · <span class="tnum">J{{ sourceAge(s.collectionDate) }}</span></span><span class="tnum font-semibold">{{ s.quantity }}</span></div>
+            <div class="row !min-h-14 text-[15px]"><span class="row-main"><span class="row-title block">{{ fmt.day(s.collectionDate, { relative: false }) }} · lot {{ s.lotCode }}</span><span class="row-sub block tnum">Âge {{ sourceAge(s.collectionDate) }} j · couveuse {{ incubatorAge(s.collectionDate) }} j</span></span><span class="tnum font-semibold">{{ s.quantity }}</span></div>
           }
         </div>
 
@@ -123,8 +123,15 @@ export class BatchPage {
     return done?.doneBy ? ` · ${done.doneBy.name} a retourné à ${done.doneAt ? this.fmt.time(done.doneAt) : done.time}` : '';
   });
 
+  /** Âge réel de l'œuf : aujourd'hui − date de ponte. */
   sourceAge(collectionDate: string): number {
     return diffDays(this.fmt.today(), collectionDate);
+  }
+
+  /** Âge en couveuse : aujourd'hui − date de mise en couveuse. */
+  incubatorAge(collectionDate: string): number {
+    const loaded = this.q.data()?.calendar.loadedOn;
+    return loaded ? diffDays(this.fmt.today(), loaded) : this.sourceAge(collectionDate);
   }
 
   breed(id: string) {

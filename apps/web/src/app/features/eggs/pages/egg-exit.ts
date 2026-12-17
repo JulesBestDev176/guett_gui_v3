@@ -1,23 +1,29 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import type { EggCollection } from '@guettgui/contracts';
 import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
+import { PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
 
 type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED';
 
 /** Œufs consommés à la maison, cassés ou jetés : on prend les plus anciens d'abord. */
 @Component({
   selector: 'gg-egg-exit',
-  imports: [Chips, PageHeader, StateView, Stepper],
+  imports: [FormsModule, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Sortir des œufs" />
     <div class="page !pb-40">
-      <span class="label">Motif de sortie (obligatoire)</span>
-      <gg-chips [options]="types" [(value)]="type" label="Motif" />
+      <label class="label" for="egg-exit-reason">Motif de sortie</label>
+      <select id="egg-exit-reason" class="field" [(ngModel)]="type" required>
+        <option [ngValue]="null" disabled>Choisir un motif</option>
+        @for (option of types; track option.value) {
+          <option [ngValue]="option.value">{{ option.label }}</option>
+        }
+      </select>
       <div class="card mt-4 py-6">
         <p class="mb-4 text-center text-[15px] text-text">Nombre d’œufs</p>
         <gg-stepper size="lg" [(value)]="qty" [max]="available()" label="Nombre d’œufs" />

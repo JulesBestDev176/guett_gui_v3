@@ -5,7 +5,7 @@ import { SalesModule } from '../sales/sales.module';
 import { MoneyController } from './api/money.controller';
 import { MoneyService } from './application/money.service';
 
-/** Synthèse de l'argent : compose les façades finances et ventes (aucune table propre). */
+/** Bilans, caisse et apports en espèces des associés. */
 @Module({
   imports: [FinanceModule, SalesModule, IdentityModule],
   controllers: [MoneyController],

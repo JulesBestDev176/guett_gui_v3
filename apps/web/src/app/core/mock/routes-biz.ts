@@ -1,5 +1,5 @@
 import {
-  cashOpeningInput, cashSummary, cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
+  cashContributionInput, cashOpeningInput, cashSummary, cancelOrderInput, customerInput, deliveryInput, episodeInput, expenseInput, orderInput, paymentInput, priceInput,
   quickSaleInput, recurringExpenseInput, addUnitsInput, startUnitInput, closeUnitInput, stockItemInput, treatmentInput, vaccinationDoneInput,
   type AvailabilityRow, type MoneySummary,
 } from '@guettgui/contracts';
@@ -373,18 +373,33 @@ export function registerBiz(s: MockServer): void {
     if (!opening) return cashSummary(null, [], personal);
     const within = (row: { date: string; createdAt: string }) => row.date >= opening.date && row.date <= ctx.today && row.createdAt > opening.recordedAt;
     const cashIds = new Set(ctx.db.paymentMethods.filter((m) => m.code === 'CASH').map((m) => m.id));
+    const contributions = (ctx.db.cashContributions ?? []).filter((e) => e.date >= opening.date && e.date <= ctx.today);
     return cashSummary(opening, [
       ...ctx.db.expenses.filter((e) => within(e) && e.status === 'CONFIRMED' && e.funding === 'CASH')
         .map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: -e.amountMinor, label: e.description || 'Dépense payée en caisse' })),
       ...ctx.db.payments.filter((e) => within(e) && !e.cancelledAt && cashIds.has(e.methodId))
         .map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: e.amountMinor, label: 'Encaissement en espèces' })),
-    ], personal);
+      ...contributions.map((e) => ({ id: e.id, date: e.date, recordedAt: e.createdAt, amountMinor: e.amountMinor,
+        label: ['Apport · ' + ctx.v.actor(e.memberId).name, e.note].filter(Boolean).join(' · ') })),
+    ], personal, contributions.reduce((sum, e) => sum + e.amountMinor, 0));
   };
   r.get('/money/cash', cash);
   r.post('/money/cash/opening', (ctx) => {
     const i = ctx.parse(cashOpeningInput);
     if (ctx.db.cashOpening) throw new ApiProblem(409, 'INVALID_STATE', 'La caisse a déjà un solde d’ouverture.');
     ctx.db.cashOpening = { amountMinor: i.amountMinor, date: ctx.today, recordedAt: ctx.stamp().createdAt };
+    return cash(ctx);
+  });
+
+  r.post('/money/cash/contributions', (ctx) => {
+    const input = ctx.parse(cashContributionInput);
+    if (!ctx.db.cashOpening) throw new ApiProblem(409, 'INVALID_STATE', 'Enregistre d’abord le solde d’ouverture.');
+    if (!ctx.db.memberships.some((m) => m.userId === input.memberId && m.status === 'ACTIVE')) {
+      throw new ApiProblem(422, 'VALIDATION_FAILED', 'Choisis un associé actif de l’élevage.');
+    }
+    const id = newId();
+    (ctx.db.cashContributions ??= []).push({ ...input, id, date: ctx.today, createdAt: ctx.stamp().createdAt });
+    ctx.log('CashContribution', id, 'a enregistré un apport en espèces', '/argent/caisse');
     return cash(ctx);
   });
 

@@ -234,6 +234,8 @@ model User {
   passwordResetByUserId PasswordReset[] @relation("PasswordReset_userId")
   membershipByUserId    Membership[]    @relation("Membership_userId")
 
+  cashContributions CashContribution[]
+
   @@map("users")
 }
 
@@ -337,6 +339,7 @@ model Farm {
   payments           Payment[]
   stockItems         StockItem[]
   cashOpening        CashOpening?
+  cashContributions  CashContribution[]
   historicalHatches  HistoricalHatch[]
   recurringExpenses  RecurringExpense[]
   expenses           Expense[]
@@ -1294,4 +1297,22 @@ model CashOpening {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("cash_openings")
+}
+
+model CashContribution {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  farmId      String   @map("farm_id") @db.Uuid
+  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  memberId    String   @map("member_id") @db.Uuid
+  member      User     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  date        DateTime @db.Date
+  amountMinor Int      @map("amount_minor")
+  note        String?
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  historical  Boolean  @default(false)
+
+  @@index([farmId, date])
+  @@map("cash_contributions")
 }

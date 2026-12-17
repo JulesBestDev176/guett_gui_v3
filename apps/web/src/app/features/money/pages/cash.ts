@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { CashSummary } from '@guettgui/contracts';
+import type { CashContributionInput, CashSummary, Member } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
@@ -19,6 +19,40 @@ import { PageHeader, StateView } from '../../../shared/ui';
             <p class="hero-label">Espèces en caisse</p>
             <p class="hero-value mt-1">{{ fmt.money(cash.balanceMinor) }}</p>
             <p class="hint">Solde d’ouverture {{ fmt.money(opening.amountMinor) }} · {{ fmt.day(opening.date, { relative: false }) }}</p>
+          </section>
+          <section class="card mt-4">
+            <h2 class="font-semibold">Investissements des associés</h2>
+            <p class="hint mt-1">Apports en espèces depuis l’ouverture</p>
+            <p class="tnum mt-1">{{ fmt.money(cash.contributedMinor) }}</p>
+            @if (session.canWrite()) {
+              @if (showContribution()) {
+                <form class="mt-3" (ngSubmit)="saveContribution()">
+                  <label for="contribution-member" class="label">Associé</label>
+                  <select id="contribution-member" class="field" name="member" [(ngModel)]="memberId" required>
+                    <option value="" disabled>Choisir un associé</option>
+                    @for (member of members.data(); track member.userId) {
+                      @if (member.status === 'ACTIVE') {
+                        <option [value]="member.userId">{{ member.fullName }}</option>
+                      }
+                    }
+                  </select>
+                  @if (members.isError()) {
+                    <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer de charger les associés</button>
+                  }
+                  <label for="contribution-amount" class="label mt-3">Montant ({{ fmt.currency().displaySymbol }})</label>
+                  <input id="contribution-amount" class="field" name="amount" [(ngModel)]="contributionAmount"
+                    [attr.inputmode]="fmt.currency().minorUnits ? 'decimal' : 'numeric'" required />
+                  <label for="contribution-note" class="label mt-3">Note (facultative)</label>
+                  <input id="contribution-note" class="field" name="note" [(ngModel)]="contributionNote" maxlength="1000" />
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary" [disabled]="!memberId() || !contributionMinor() || contribution.isPending()">Enregistrer</button>
+                    <button type="button" class="btn btn-outline" [disabled]="contribution.isPending()" (click)="showContribution.set(false)">Annuler</button>
+                  </div>
+                </form>
+              } @else {
+                <button type="button" class="btn btn-outline mt-3" (click)="showContribution.set(true)">Ajouter un apport</button>
+              }
+            }
           </section>
           <h2 class="section-title">Mouvements de caisse</h2>
           <div class="card-flush">
@@ -42,6 +76,17 @@ import { PageHeader, StateView } from '../../../shared/ui';
             }
           </section>
         }
+        @if (cash.historicalContributions?.length) {
+          <h2 class="section-title">Apports historiques</h2>
+          <div class="card-flush">
+            @for (entry of cash.historicalContributions; track entry.id) {
+              <div class="row">
+                <span class="row-main"><b class="row-title block">{{ entry.memberName }}</b><span class="row-sub">{{ entry.note || 'Apport antérieur au suivi de caisse' }}</span></span>
+                <b class="tnum">{{ fmt.money(entry.amountMinor) }}</b>
+              </div>
+            }
+          </div>
+        }
         <section class="card mt-4">
           <p class="font-semibold">Dépenses payées sur fonds personnels</p>
           <p class="tnum mt-1">{{ fmt.money(cash.personalSpentMinor) }}</p>
@@ -58,16 +103,41 @@ export class CashPage {
   protected readonly session = inject(Session);
   protected readonly q = query<CashSummary>(() => ['cash'], () => '/money/cash');
   protected readonly amount = signal('');
-  protected readonly amountMinor = computed(() => {
-    const match = /^(\d+)(?:[,.](\d+))?$/.exec(this.amount().trim());
+  protected readonly amountMinor = computed(() => this.parseAmount(this.amount()));
+  protected readonly showContribution = signal(false);
+  protected readonly memberId = signal('');
+  protected readonly contributionAmount = signal('');
+  protected readonly contributionNote = signal('');
+  protected readonly contributionMinor = computed(() => this.parseAmount(this.contributionAmount()));
+  protected readonly members = query<Member[]>(() => ['members'], () => this.showContribution() ? '/members' : null);
+  protected readonly contribution = command((api, input: CashContributionInput) => api.post('/money/cash/contributions', input), {
+    success: () => 'Apport ajouté à la caisse',
+  });
+
+  private parseAmount(value: string) {
+    const match = /^(\d+)(?:[,.](\d+))?$/.exec(value.trim());
     const digits = this.fmt.currency().minorUnits;
     if (!match || (match[2]?.length ?? 0) > digits) return null;
     const minor = Number(match[1] + (match[2] ?? '').padEnd(digits, '0'));
     return Number.isSafeInteger(minor) && minor <= 2147483647 ? minor : null;
-  });
+  }
+
   protected readonly opening = command((api, amountMinor: number) => api.post('/money/cash/opening', { amountMinor }), {
     success: () => 'Solde d’ouverture enregistré',
   });
+
+  protected saveContribution() {
+    const amountMinor = this.contributionMinor();
+    if (!amountMinor || !this.memberId() || this.contribution.isPending()) return;
+    this.contribution.mutate({ memberId: this.memberId(), amountMinor, note: this.contributionNote() }, {
+      onSuccess: () => {
+        this.memberId.set('');
+        this.contributionAmount.set('');
+        this.contributionNote.set('');
+        this.showContribution.set(false);
+      },
+    });
+  }
 
   protected saveOpening() {
     const value = this.amountMinor();

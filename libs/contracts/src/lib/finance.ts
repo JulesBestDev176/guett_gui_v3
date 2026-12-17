@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { amountMinor, localDate, nonNegInt, note, posInt, shortText, type ActorRef, type WithMeta } from './common';
+import { amountMinor, localDate, nonNegInt, note, posInt, shortText, uuid, type ActorRef, type WithMeta } from './common';
 
 export const EXPENSE_CATEGORIES = ['FEED', 'VITAMINS', 'MEDICINE', 'VACCINES', 'VET', 'EQUIPMENT', 'ELECTRICITY', 'WATER', 'TRANSPORT', 'LABOUR', 'BREEDERS', 'OTHER'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -8,6 +8,13 @@ export const expenseFunding = z.enum(['CASH', 'PERSONAL']);
 export type ExpenseFunding = z.infer<typeof expenseFunding>;
 export const cashOpeningInput = z.object({ amountMinor: z.number().int().min(0).max(2147483647) }).strict();
 export type CashOpeningInput = z.infer<typeof cashOpeningInput>;
+
+export const cashContributionInput = z.object({
+  memberId: uuid,
+  amountMinor: z.number().int().positive().max(2147483647),
+  note,
+}).strict();
+export type CashContributionInput = z.infer<typeof cashContributionInput>;
 
 export interface CashMovement {
   id: string;
@@ -21,18 +28,20 @@ export interface CashSummary {
   opening: { amountMinor: number; date: string; recordedAt: string } | null;
   balanceMinor: number | null;
   personalSpentMinor: number;
+  contributedMinor: number;
+  historicalContributions: Array<{ id: string; memberName: string; amountMinor: number; note: string | null }>;
   movements: Array<CashMovement & { balanceMinor: number }>;
 }
 
-export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number): CashSummary {
-  if (!opening) return { opening, balanceMinor: null, personalSpentMinor, movements: [] };
+export function cashSummary(opening: CashSummary['opening'], movements: CashMovement[], personalSpentMinor: number, contributedMinor = 0, historicalContributions: CashSummary['historicalContributions'] = []): CashSummary {
+  if (!opening) return { opening, balanceMinor: null, personalSpentMinor, contributedMinor, historicalContributions, movements: [] };
   let balanceMinor = opening.amountMinor;
   const rows = [...movements].sort((a, b) => a.date.localeCompare(b.date)
     || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)).map((entry) => {
     balanceMinor += entry.amountMinor;
     return { ...entry, balanceMinor };
   });
-  return { opening, balanceMinor, personalSpentMinor, movements: rows.reverse() };
+  return { opening, balanceMinor, personalSpentMinor, contributedMinor, historicalContributions, movements: rows.reverse() };
 }
 
 export interface Expense extends WithMeta {

@@ -19,9 +19,17 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
     <div class="page !pb-40">
       @if (q.data(); as b) {
         <div class="card">
-          <p class="text-[15px] font-semibold" [class.text-action]="b.status !== 'CLOSED'">{{ b.status === 'CLOSED' ? 'Clôturé ' + fmt.day(b.closedOn!) : 'Jour ' + b.day }}</p>
-          <h2 class="mt-1 text-[22px] font-semibold">{{ b.incubatorName }} · {{ breed(b.breedId) }}</h2>
-          <p class="tnum mt-1 text-[17px] text-text">{{ b.present }} œufs{{ b.loaded !== b.present ? ' sur ' + b.loaded + ' chargés' : '' }}</p>
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="badge" [class.badge-good]="b.status !== 'CLOSED'" [class.badge-brand]="b.status === 'CLOSED'">{{ b.status === 'CLOSED' ? 'Clôturé' : 'Jour ' + b.day }}</span>
+              <h2 class="mt-2 text-[22px] font-bold leading-tight">{{ b.incubatorName }}</h2>
+              <p class="mt-0.5 text-[15px] text-text">{{ breed(b.breedId) }}</p>
+            </div>
+            <div class="text-right">
+              <p class="font-display tnum text-[28px] font-extrabold">{{ b.present }}</p>
+              <p class="text-[13px] text-detail">{{ b.loaded !== b.present ? 'sur ' + b.loaded + ' chargés' : 'œufs' }}</p>
+            </div>
+          </div>
 
           <ol class="relative mt-5 grid grid-cols-4" aria-label="Étapes">
             <span class="absolute left-[12.5%] right-[12.5%] top-[17px] h-0.5 bg-line" aria-hidden="true"></span>

@@ -21,29 +21,39 @@ import { Pager } from '../../../shared/ui/pager';
       @if (stock.isPending()) {
         <gg-state kind="loading" />
       } @else if (stock.data(); as s) {
-        <section class="grid grid-cols-2 gap-3">
-          <div class="kpi"><span class="kpi-value">{{ fmt.number(s.hatchable) }}</span><span class="kpi-label">Bons à couver</span></div>
-          <div class="kpi"><span class="kpi-value">{{ fmt.number(s.table) }}</span><span class="kpi-label">À vendre / manger</span></div>
+        <section class="hero mt-1">
+          <p class="hero-label">Stock total</p>
+          <p class="hero-value mt-1">{{ fmt.number(s.total) }} <span class="text-[15px] font-semibold text-detail">œufs</span></p>
+          <div class="mt-4 grid grid-cols-2 gap-3 border-t border-brand-line pt-3">
+            <div>
+              <p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-good"></span>Couvables</p>
+              <p class="font-display tnum text-[20px] font-bold">{{ fmt.number(s.hatchable) }}</p>
+            </div>
+            <div class="border-l border-brand-line pl-3">
+              <p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-soon"></span>Table / vente</p>
+              <p class="font-display tnum text-[20px] font-bold">{{ fmt.number(s.table) }}</p>
+            </div>
+          </div>
         </section>
         @if (s.soon > 0) {
-          <p class="alert alert-soon mt-3">
-            <gg-icon name="clock" [size]="20" />{{ s.soon }} œufs bientôt trop vieux pour couver — chargez-les en priorité.
+          <p class="alert alert-soon mt-3 items-center">
+            <gg-icon name="clock" [size]="20" /><span>{{ s.soon }} œufs bientôt trop vieux pour couver — chargez-les en priorité.</span>
           </p>
         }
         @if (s.expired > 0) {
-          <p class="alert alert-bad mt-2">
-            <gg-icon name="warning" [size]="20" />{{ s.expired }} œufs périmés pour la couvaison — à sortir ou consommer.
+          <p class="alert alert-bad mt-2 items-center">
+            <gg-icon name="warning" [size]="20" /><span>{{ s.expired }} œufs périmés pour la couvaison — à sortir ou consommer.</span>
           </p>
         }
       }
 
       <!-- Actions -->
       @if (session.canWrite()) {
-        <div class="mt-3 flex gap-2">
+        <div class="mt-4 flex gap-2">
           <a routerLink="/oeufs/ponte" class="btn btn-primary !min-h-12 flex-1 !text-[16px]">
             <gg-icon name="plus" [size]="20" [stroke]="2.25" />Saisir la ponte
           </a>
-          <a routerLink="/oeufs/sortie" class="btn btn-outline">Sortir</a>
+          <a routerLink="/oeufs/sortie" class="btn btn-outline !min-h-12">Sortir</a>
         </div>
       }
 

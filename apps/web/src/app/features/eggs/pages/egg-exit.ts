@@ -28,10 +28,13 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'SOFT_SHELL' | 'CRACKED' | 'S
       @if (stock.isPending()) {
         <gg-state kind="loading" />
       } @else if (inStock().length) {
-        <h2 class="section-title">Collectes en stock</h2>
+        <h2 class="section-title">Collectes en stock <small>Toucher pour sélectionner</small></h2>
         <div class="card-flush">
           @for (c of inStock(); track c.id) {
-            <div class="row !min-h-16 cursor-pointer" [class.!bg-brand-tint-1]="isSelected(c.id)" (click)="toggle(c)">
+            <div class="row cursor-pointer" [class.!bg-brand-tint]="isSelected(c.id)" [class.!border-l-3]="isSelected(c.id)" [class.!border-l-brand]="isSelected(c.id)" (click)="toggle(c)">
+              @if (isSelected(c.id)) {
+                <span class="flex size-8 items-center justify-center rounded-full bg-brand-tint-2 text-brand-text"><gg-icon name="check" [size]="16" [stroke]="2.5" /></span>
+              }
               <span class="row-main">
                 <span class="row-title block">{{ fmt.day(c.date, { relative: false }) }} · {{ c.poolCode }}</span>
                 <span class="row-sub block tnum">{{ c.lotCode }} · J{{ c.ageDays }} · {{ c.available }} dispo</span>
@@ -39,13 +42,16 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'SOFT_SHELL' | 'CRACKED' | 'S
               @if (isSelected(c.id)) {
                 <gg-stepper [value]="selections()[c.id]!" [max]="c.available" label="Quantité" (click)="$event.stopPropagation()" (valueChange)="onQtyChange(c.id, $event)" />
               } @else {
-                <span class="text-[13px] text-detail">{{ c.available }}</span>
+                <span class="tnum text-[15px] font-semibold">{{ c.available }}</span>
               }
             </div>
           }
         </div>
+        @if (total() > 0) {
+          <p class="hint mt-2 text-center tnum">{{ selectedCount() }} collecte{{ selectedCount() > 1 ? 's' : '' }} · {{ total() }} œuf{{ total() > 1 ? 's' : '' }}</p>
+        }
       } @else {
-        <p class="hint mt-4">Aucun œuf en stock.</p>
+        <gg-state title="Aucun œuf en stock" icon="egg" message="Les collectes disponibles apparaîtront ici." />
       }
     </div>
     <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canSubmit()" (click)="submit()">Sortir {{ total() }} œufs</button></div>
@@ -75,6 +81,7 @@ export class EggExitPage {
   protected readonly selections = signal<Record<string, number>>({});
 
   protected readonly total = computed(() => Object.values(this.selections()).reduce((a, q) => a + q, 0));
+  protected readonly selectedCount = computed(() => Object.keys(this.selections()).length);
   protected readonly canSubmit = computed(() => !!this.type() && this.total() > 0 && !this.save.isPending() && !this.save.isSuccess());
   protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, `Sortie d'œufs`), { success: (result) => result.queued ? `Sortie gardée en attente d'envoi` : `${this.total()} œufs sortis du stock` });
 

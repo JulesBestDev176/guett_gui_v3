@@ -41,7 +41,8 @@
   --radius-sheet: 30px;
 
   --shadow-fab: 0 8px 20px rgb(22 128 62 / 0.28);
-  --shadow-card: 0 1px 2px rgb(31 32 36 / 0.03);
+  --shadow-card: 0 1px 3px rgb(31 32 36 / 0.04), 0 1px 2px rgb(31 32 36 / 0.06);
+  --shadow-card-hover: 0 4px 12px rgb(31 32 36 / 0.08), 0 1px 3px rgb(31 32 36 / 0.06);
   --shadow-seg: 0 1px 2px rgb(28 25 23 / 0.12);
 
   --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -139,6 +140,12 @@
     border-radius: var(--radius-card);
     padding: 18px;
     box-shadow: var(--shadow-card);
+    transition: box-shadow 180ms ease, border-color 180ms ease;
+  }
+  a.card:hover,
+  button.card:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--color-line-strong);
   }
   /* Bloc vedette (bénéfice, stock, remplissage) : aplat vert très clair, pas de dégradé. */
   .hero {
@@ -146,10 +153,17 @@
     border: 1px solid var(--color-brand-line);
     border-radius: 26px;
     padding: 20px;
+    transition: box-shadow 180ms ease;
+  }
+  a.hero:hover {
+    box-shadow: 0 4px 16px rgb(17 152 74 / 0.1);
   }
   .hero-neutral {
     background: rgb(31 32 36 / 0.035);
     border-color: rgb(31 32 36 / 0.06);
+  }
+  a.hero-neutral:hover {
+    box-shadow: 0 4px 16px rgb(31 32 36 / 0.06);
   }
   .hero-label {
     font-size: 13px;
@@ -331,6 +345,7 @@
     background: transparent;
     border: 0;
     text-align: left;
+    transition: background 120ms ease;
   }
   .row + .row {
     border-top: 1px solid var(--color-line);
@@ -411,6 +426,9 @@
   textarea.field {
     padding: 12px 14px;
     min-height: 96px;
+  }
+  .field:hover:not(:focus) {
+    border-color: var(--color-dash);
   }
   .field:focus {
     outline: none;
@@ -505,6 +523,16 @@
     background: #fff;
     text-align: left;
     color: var(--color-ink);
+    text-decoration: none;
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 180ms ease, border-color 180ms ease, transform 120ms ease;
+  }
+  .choice:hover:not(:disabled) {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--color-brand-line);
+  }
+  .choice:active:not(:disabled) {
+    transform: scale(0.98);
   }
   .choice[aria-checked='true'] {
     border: 2px solid var(--color-brand);
@@ -522,8 +550,18 @@
     border-radius: var(--radius-card);
     background: #fff;
     border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-card);
     text-decoration: none;
     color: inherit;
+    transition: box-shadow 180ms ease, border-color 180ms ease, transform 180ms ease;
+  }
+  a.kpi:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--color-line-strong);
+    transform: translateY(-1px);
+  }
+  a.kpi:active {
+    transform: translateY(0);
   }
   .kpi-value {
     font-family: var(--font-display);
@@ -546,6 +584,7 @@
   .gauge > span {
     background: var(--color-income);
     border-radius: 4px;
+    transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .gauge-expense > span {
     background: var(--color-expense);

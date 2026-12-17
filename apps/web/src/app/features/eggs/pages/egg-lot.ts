@@ -15,14 +15,14 @@ type LotDetail = EggLot & { collections: EggCollection[]; movements: Array<{ id:
     <gg-page-header [title]="q.data()?.code ?? 'Lot d’œufs'" />
     <div class="page">
       @if (q.data(); as l) {
-        <div class="card">
-          <dl class="dl">
-            <dt>Période</dt><dd>{{ fmt.day(l.startDate, { relative: false }) }} – {{ fmt.day(l.endDate, { relative: false }) }}</dd>
-            <dt>Ramassés</dt><dd>{{ l.collected }}</dd>
-            <dt>Utilisables</dt><dd>{{ l.usable }}</dd>
-            <dt>En stock</dt><dd>{{ l.available }}</dd>
-          </dl>
-        </div>
+        <section class="hero">
+          <p class="text-[13px] font-medium text-detail">{{ fmt.day(l.startDate, { relative: false }) }} – {{ fmt.day(l.endDate, { relative: false }) }}</p>
+          <div class="mt-2 grid grid-cols-3 gap-3">
+            <div><p class="font-display tnum text-[24px] font-extrabold">{{ l.collected }}</p><p class="text-[13px] text-detail">Ramassés</p></div>
+            <div class="border-l border-brand-line pl-3"><p class="font-display tnum text-[24px] font-extrabold">{{ l.usable }}</p><p class="text-[13px] text-detail">Utilisables</p></div>
+            <div class="border-l border-brand-line pl-3"><p class="font-display tnum text-[24px] font-extrabold" [class.text-good]="l.available > 0">{{ l.available }}</p><p class="text-[13px] text-detail">En stock</p></div>
+          </div>
+        </section>
         <h2 class="section-title">Collectes</h2>
         <div class="card-flush">
           @for (c of shownCollections(); track c.id) {

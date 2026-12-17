@@ -33,7 +33,7 @@ import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
                 </div>
                 <p class="text-right"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="text-[15px] text-text">libres / {{ i.capacity }}</span></p>
               </a>
-              <div class="gauge mt-3" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' œufs sur ' + i.capacity">
+              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' œufs sur ' + i.capacity">
                 <span [style.width.%]="(i.occupied / i.capacity) * 100"></span>
               </div>
 

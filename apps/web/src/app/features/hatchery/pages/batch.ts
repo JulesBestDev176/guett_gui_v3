@@ -6,6 +6,7 @@ import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import type { Incubator } from '@guettgui/contracts';
 import { AuditMeta, ForecastChip, Icon, PageHeader, StateView, type IconName } from '../../../shared/ui';
+import { diffDays } from '@guettgui/domain';
 import { batchQuery, breedsQuery } from '../data-access/hatchery';
 
 /** Maquette « Chargement » : jour, frise Chargé → Mirage → Éclosion → Fin, poussins attendus, actions. */
@@ -63,7 +64,7 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
         <h2 class="section-title">Œufs chargés</h2>
         <div class="card-flush">
           @for (s of b.sources; track s.collectionId) {
-            <div class="row !min-h-12 text-[15px]"><span class="row-main">Pondus {{ fmt.day(s.collectionDate, { relative: false }) }} · lot {{ s.lotCode }}</span><span class="tnum font-semibold">{{ s.quantity }}</span></div>
+            <div class="row !min-h-12 text-[15px]"><span class="row-main">Pondus {{ fmt.day(s.collectionDate, { relative: false }) }} · lot {{ s.lotCode }} · <span class="tnum">J{{ sourceAge(s.collectionDate) }}</span></span><span class="tnum font-semibold">{{ s.quantity }}</span></div>
           }
         </div>
 
@@ -121,6 +122,10 @@ export class BatchPage {
     const done = i?.turningToday.filter((t) => t.done).at(-1);
     return done?.doneBy ? ` · ${done.doneBy.name} a retourné à ${done.doneAt ? this.fmt.time(done.doneAt) : done.time}` : '';
   });
+
+  sourceAge(collectionDate: string): number {
+    return diffDays(this.fmt.today(), collectionDate);
+  }
 
   breed(id: string) {
     return this.breeds.data()?.find((b) => b.id === id)?.name ?? '';

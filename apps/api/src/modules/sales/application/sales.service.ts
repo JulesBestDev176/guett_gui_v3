@@ -466,7 +466,7 @@ export class SalesService implements OnModuleInit {
   /** Numéro lisible `CMD-<année>-<nnn>` (compteur atomique de l'élevage). */
   private async nextCode(db: Db, today: LocalDate): Promise<string> {
     const n = await this.seq.next(db, 'order');
-    return `CMD-${today.slice(0, 4)}-${String(n).padStart(3, '0')}`;
+    return `CMD-${today.slice(0, 4)}-${String(n).padStart(4, '0')}`;
   }
 
   private async resolveCustomer(db: Db, i: { customerId?: string; newCustomer?: { name: string; phone?: string; channelId?: string } }): Promise<string> {

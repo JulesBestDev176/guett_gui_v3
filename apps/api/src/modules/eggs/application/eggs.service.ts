@@ -1,7 +1,7 @@
 import type { PageWindow } from '../../../core/pagination';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { EggCollection as CollectionDto, EggCollectionInput, EggExitInput, EggLot as EggLotDto, EggStockSummary, FarmSettings, LayingDay } from '@guettgui/contracts';
-import { addDays, closeLotOnSettingChange, eggAge, eggFreshness, eggLotCode, fertilityOf, isValidForIncubation, lotPeriodFor, type LocalDate } from '@guettgui/domain';
+import { addDays, closeLotOnSettingChange, eggAge, eggFreshness, eggLotCode, fertilityOf, isValidForIncubation, lotPeriodFor, lotSeqNumber, type LocalDate } from '@guettgui/domain';
 import { AuditService, created, touched } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
 import { fromLocal, toLocal } from '../../../core/dates';
@@ -71,8 +71,11 @@ export class EggsService implements OnModuleInit {
     if (i.date > today) unprocessable('VALIDATION_FAILED', 'La date ne peut pas être dans le futur');
     if (i.damaged > i.collected) unprocessable('VALIDATION_FAILED', 'Plus d’abîmés que d’œufs ramassés');
     return this.prisma.tx(async (db) => {
-      const settings = await this.breeding.settings(db);
       const p = (await db.breederPool.findFirst({ where: { id: i.poolId, farmId } })) ?? notFound('Pool');
+      // Sérialise le choix du lot et la création pour cette race dans l'élevage.
+      const lockKey = farmId + ':egg-lot:' + p.breedId;
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const settings = await this.breeding.settings(db);
       const existing = await db.eggCollection.findFirst({ where: { farmId, poolId: p.id, collectedOn: fromLocal(i.date) } });
       if (existing) {
         // R-P-1 : une seule saisie par pool et par jour ; on la corrige (écriture conditionnelle).
@@ -91,15 +94,32 @@ export class EggsService implements OnModuleInit {
         const row = await db.eggCollection.findUniqueOrThrow({ where: { id: existing.id } });
         return (await this.view.collections(db, [row], today, settings))[0]!;
       }
-      const breed = await this.breeding.breed(db, p.breedId);
-      const open = await db.eggLot.findFirst({ where: { farmId, breedId: p.breedId }, orderBy: { startDate: 'desc' } });
-      const openPeriod = open ? { startDate: toLocal(open.startDate), endDate: toLocal(open.endDate), lotDays: open.lotDays } : null;
-      const { period, isNew } = lotPeriodFor(i.date, settings.eggLotDays, openPeriod);
-      let lotId = open?.id;
-      if (isNew || !open || (openPeriod && i.date < openPeriod.startDate)) {
-        const n = await this.seq.next(db, `eggLot:${p.breedId}`);
+      const day = fromLocal(i.date);
+      const scope = { farmId, breedId: p.breedId };
+      const current = await db.eggLot.findFirst({
+        where: { ...scope, startDate: { lte: day }, endDate: { gte: day } },
+        orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+      });
+      let lotId = current?.id;
+      if (!current) {
+        const next = await db.eggLot.findFirst({
+          where: { ...scope, startDate: { gt: day } },
+          orderBy: { startDate: 'asc' },
+          select: { startDate: true },
+        });
+        const breed = await this.breeding.breed(db, p.breedId);
+        const { period } = lotPeriodFor(i.date, settings.eggLotDays);
+        const endDate = next && toLocal(next.startDate) <= period.endDate
+          ? addDays(toLocal(next.startDate), -1) : period.endDate;
+        const key = 'eggLot:' + p.breedId;
+        // Reprend aussi les numéros des lots ajoutés par un import.
+        const existingMax = await db.eggLot.findMany({ where: { farmId, breedId: p.breedId }, select: { code: true } });
+        const highest = existingMax.reduce((max, l) => Math.max(max, lotSeqNumber(l.code)), 0);
+        if (highest) await this.seq.atLeast(db, key, highest);
+        const n = await this.seq.next(db, key);
         const lot = await db.eggLot.create({
-          data: { ...created(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), n), breedId: p.breedId, poolId: null, startDate: fromLocal(period.startDate), endDate: fromLocal(period.endDate), lotDays: period.lotDays },
+          data: { ...created(), code: eggLotCode(breed.shortCode, n),
+            breedId: p.breedId, poolId: null, startDate: day, endDate: fromLocal(endDate), lotDays: period.lotDays },
         });
         lotId = lot.id;
       }

@@ -25,8 +25,8 @@ describe('eggs', () => {
     expect(closeLotOnSettingChange(lot, '2026-12-04').endDate).toBe('2026-12-03');
   });
   it('R-P-3 code de lot', () => {
-    expect(eggLotCode('GOL', 2026, 12)).toBe('L-GOL-2026-012');
-    expect(eggLotCode('GOL', 2026, 12, 'G2')).toBe('L-GOL-2026-012-G2');
+    expect(eggLotCode('GOL', 1)).toBe('LPGOL1');
+    expect(eggLotCode('GOL', 42)).toBe('LPGOL42');
   });
   it('R-P-4 âge en jours', () => {
     expect(eggAge('2026-12-01', '2026-12-08')).toBe(7);

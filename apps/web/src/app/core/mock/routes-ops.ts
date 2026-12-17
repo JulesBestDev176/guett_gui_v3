@@ -6,7 +6,7 @@ import {
 } from '@guettgui/contracts';
 import {
   addDays, batchCalendar, checkCandling, checkLoad, diffDays, eggAge, eggFreshness, eggLotCode, fertilityOf,
-  isValidForIncubation, lotPeriodFor, placesFreedByCandling, proposeFifo, type LocalDate,
+  isValidForIncubation, lotPeriodFor, lotSeqNumber, placesFreedByCandling, proposeFifo, type LocalDate,
 } from '@guettgui/domain';
 import { newId, type DbBatch, type DbBreederPool, type DbCollection, type DbRearingLot } from './db';
 import { ApiProblem, notFound, versionCheck, type Ctx, type MockServer } from './server';
@@ -149,12 +149,20 @@ export function registerOps(s: MockServer): void {
     }
     const settings = ctx.db.farm.settings;
     const breed = by(ctx.db.breeds, pool.breedId, 'Race');
-    const open = ctx.db.eggLots.filter((l) => l.breedId === pool.breedId).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
-    const { period, isNew } = lotPeriodFor(i.date, settings.eggLotDays, open ? { startDate: open.startDate, endDate: open.endDate, lotDays: open.lotDays } : null);
-    let lotId = open?.id;
-    if (isNew || !open || i.date < open.startDate) {
-      const seq = ctx.seq(`eggLot:${pool.breedId}`);
-      const lot = { id: newId(), ...ctx.stamp(), code: eggLotCode(breed.shortCode, Number(i.date.slice(0, 4)), seq), breedId: pool.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };
+    const lots = ctx.db.eggLots.filter((l) => l.breedId === pool.breedId)
+      .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.id.localeCompare(a.id));
+    const current = lots.find((lot) => lot.startDate <= i.date && lot.endDate >= i.date);
+    let lotId = current?.id;
+    if (!current) {
+      const next = [...lots].reverse().find((lot) => lot.startDate > i.date);
+      const { period } = lotPeriodFor(i.date, settings.eggLotDays);
+      const endDate = next && next.startDate <= period.endDate ? addDays(next.startDate, -1) : period.endDate;
+      const maxNumber = lots.reduce((max, lot) => Math.max(max, lotSeqNumber(lot.code)), 0);
+      const key = 'eggLot:' + pool.breedId;
+      ctx.db.seq[key] = Math.max(ctx.db.seq[key] ?? 0, maxNumber);
+      const seq = ctx.seq(key);
+      const lot = { id: newId(), ...ctx.stamp(), code: eggLotCode(breed.shortCode, seq),
+        breedId: pool.breedId, poolId: null, startDate: period.startDate, endDate, lotDays: period.lotDays };
       ctx.db.eggLots.push(lot);
       lotId = lot.id;
     }
@@ -363,7 +371,7 @@ export function registerOps(s: MockServer): void {
       // R-L-3 : date d'éclosion la plus ancienne de toutes les origines.
       const ids = new Set(i.sources.map((s) => s.batchId));
       const hatchedOn = ctx.db.hatches.filter((h) => ids.has(h.batchId)).map((h) => h.date).sort()[0] ?? i.date;
-      lot = { id: newId(), ...ctx.stamp(), code: `P-${breed.shortCode}-${i.date.slice(0, 4)}-${String(ctx.seq(`rearingLot:${breedId}`)).padStart(3, '0')}`, breedId, hatchedOn, housingId: housing.id, sex: 'MIXED', goal: 'MIXED', status: 'ACTIVE', parentId: null };
+      lot = { id: newId(), ...ctx.stamp(), code: `LE${breed.shortCode}${ctx.seq(`rearingLot:${breedId}`)}`, breedId, hatchedOn, housingId: housing.id, sex: 'MIXED', goal: 'MIXED', status: 'ACTIVE', parentId: null };
       ctx.db.rearingLots.push(lot);
     } else {
       lot = by(ctx.db.rearingLots, i.target.lotId, 'Lot');

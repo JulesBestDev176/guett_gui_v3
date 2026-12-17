@@ -5,14 +5,14 @@ import type { EggCollection } from '@guettgui/contracts';
 import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
+import { Icon, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
 
-type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED';
+type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'SOFT_SHELL' | 'CRACKED' | 'SMALL' | 'DIRTY' | 'DEFORMED' | 'GIFT' | 'OTHER';
 
-/** Œufs consommés à la maison, cassés ou jetés : on prend les plus anciens d'abord. */
+/** Sortie d'œufs : l'utilisateur choisit la collecte et la quantité. */
 @Component({
   selector: 'gg-egg-exit',
-  imports: [FormsModule, PageHeader, StateView, Stepper],
+  imports: [FormsModule, PageHeader, StateView, Stepper, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Sortir des œufs" />
@@ -24,36 +24,90 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED';
           <option [ngValue]="option.value">{{ option.label }}</option>
         }
       </select>
-      <div class="card mt-4 py-6">
-        <p class="mb-4 text-center text-[15px] text-text">Nombre d’œufs</p>
-        <gg-stepper size="lg" [(value)]="qty" [max]="available()" label="Nombre d’œufs" />
-        <p class="hint mt-3 text-center">{{ available() }} en stock · les plus anciens partent d’abord</p>
-      </div>
-      @if (stock.isPending()) { <gg-state kind="loading" /> }
+
+      @if (stock.isPending()) {
+        <gg-state kind="loading" />
+      } @else if (inStock().length) {
+        <h2 class="section-title">Collectes en stock</h2>
+        <div class="card-flush">
+          @for (c of inStock(); track c.id) {
+            <div class="row !min-h-16 cursor-pointer" [class.!bg-brand-tint-1]="isSelected(c.id)" (click)="toggle(c)">
+              <span class="row-main">
+                <span class="row-title block">{{ fmt.day(c.date, { relative: false }) }} · {{ c.poolCode }}</span>
+                <span class="row-sub block tnum">{{ c.lotCode }} · J{{ c.ageDays }} · {{ c.available }} dispo</span>
+              </span>
+              @if (isSelected(c.id)) {
+                <gg-stepper [value]="selections()[c.id]!" [max]="c.available" label="Quantité" (click)="$event.stopPropagation()" (valueChange)="onQtyChange(c.id, $event)" />
+              } @else {
+                <span class="text-[13px] text-detail">{{ c.available }}</span>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="hint mt-4">Aucun œuf en stock.</p>
+      }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || qty() > available() || !type() || save.isPending() || save.isSuccess()" (click)="submit()">Sortir {{ qty() }} œufs</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canSubmit()" (click)="submit()">Sortir {{ total() }} œufs</button></div>
   `,
 })
 export class EggExitPage {
-  private readonly fmt = inject(Format);
+  protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
-  protected readonly types: Option<ExitType>[] = [{ value: 'HOUSEHOLD', label: 'Mangés à la maison' }, { value: 'LOSS', label: 'Cassés / perdus' }, { value: 'EXPIRED', label: 'Trop vieux' }];
+  protected readonly types: Option<ExitType>[] = [
+    { value: 'HOUSEHOLD', label: 'Mangés à la maison' },
+    { value: 'LOSS', label: 'Cassés / perdus' },
+    { value: 'EXPIRED', label: 'Trop vieux' },
+    { value: 'SOFT_SHELL', label: 'Coquille molle' },
+    { value: 'CRACKED', label: 'Fêlés' },
+    { value: 'SMALL', label: 'Trop petits (non matures)' },
+    { value: 'DIRTY', label: 'Sales / souillés' },
+    { value: 'DEFORMED', label: 'Difformes' },
+    { value: 'GIFT', label: 'Donnés' },
+    { value: 'OTHER', label: 'Autre' },
+  ];
   protected readonly type = signal<ExitType | null>(null);
-  protected readonly qty = signal(0);
   protected readonly stock = query<EggCollection[]>(() => ['egg-collections', 'stock'], () => '/egg-collections', () => ({ inStock: true }));
-  protected readonly available = computed(() => (this.stock.data() ?? []).reduce((a, c) => a + c.available, 0));
-  protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, 'Sortie d’œufs'), { success: (result) => result.queued ? 'Sortie gardée en attente d’envoi' : `${this.qty()} œufs sortis du stock` });
+  protected readonly inStock = computed(() => [...(this.stock.data() ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)));
+
+  /** Map collectionId → quantity selected */
+  protected readonly selections = signal<Record<string, number>>({});
+
+  protected readonly total = computed(() => Object.values(this.selections()).reduce((a, q) => a + q, 0));
+  protected readonly canSubmit = computed(() => !!this.type() && this.total() > 0 && !this.save.isPending() && !this.save.isSuccess());
+  protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, `Sortie d'œufs`), { success: (result) => result.queued ? `Sortie gardée en attente d'envoi` : `${this.total()} œufs sortis du stock` });
+
+  protected isSelected(id: string): boolean {
+    return id in this.selections();
+  }
+
+  protected toggle(c: EggCollection) {
+    const sel = { ...this.selections() };
+    if (c.id in sel) {
+      delete sel[c.id];
+    } else {
+      sel[c.id] = c.available;
+    }
+    this.selections.set(sel);
+  }
+
+  protected onQtyChange(id: string, qty: number) {
+    const sel = { ...this.selections() };
+    if (qty <= 0) {
+      delete sel[id];
+    } else {
+      sel[id] = qty;
+    }
+    this.selections.set(sel);
+  }
 
   submit() {
     const type = this.type();
-    if (!type || this.qty() <= 0 || this.qty() > this.available()) return;
-    let rest = this.qty();
-    const items = [...(this.stock.data() ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1)).flatMap((c) => {
-      const q = Math.min(rest, c.available);
-      rest -= q;
-      return q > 0 ? [{ collectionId: c.id, quantity: q }] : [];
-    });
+    if (!type || this.total() <= 0) return;
+    const items = Object.entries(this.selections())
+      .filter(([, q]) => q > 0)
+      .map(([collectionId, quantity]) => ({ collectionId, quantity }));
     this.save.mutate({ date: this.fmt.today(), type, items }, { onSuccess: () => void this.router.navigateByUrl('/oeufs') });
   }
 }

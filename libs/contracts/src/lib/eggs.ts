@@ -60,11 +60,11 @@ export const eggCollectionInput = z.object({
 }).strict().refine((v) => v.damaged <= v.collected, { message: 'Plus d’œufs abîmés que ramassés', path: ['damaged'] });
 export type EggCollectionInput = z.infer<typeof eggCollectionInput>;
 
-export type EggMovementType = 'INCUBATION' | 'SALE_HATCHING' | 'SALE_TABLE' | 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'ADJUSTMENT';
+export type EggMovementType = 'INCUBATION' | 'SALE_HATCHING' | 'SALE_TABLE' | 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'ADJUSTMENT' | 'SOFT_SHELL' | 'CRACKED' | 'SMALL' | 'DIRTY' | 'DEFORMED' | 'GIFT' | 'OTHER';
 
 export const eggExitInput = z.object({
   date: localDate,
-  type: z.enum(['HOUSEHOLD', 'LOSS', 'EXPIRED', 'ADJUSTMENT']),
+  type: z.enum(['HOUSEHOLD', 'LOSS', 'EXPIRED', 'ADJUSTMENT', 'SOFT_SHELL', 'CRACKED', 'SMALL', 'DIRTY', 'DEFORMED', 'GIFT', 'OTHER']),
   items: z.array(z.object({ collectionId: z.string().uuid(), quantity: posInt })).min(1),
   reason: note,
 }).strict();

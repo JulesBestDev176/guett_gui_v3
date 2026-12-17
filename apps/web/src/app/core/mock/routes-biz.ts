@@ -190,7 +190,7 @@ export function registerBiz(s: MockServer): void {
     const i = ctx.parse(orderInput);
     const customerId = findCustomer(ctx, i);
     const year = ctx.today.slice(0, 4);
-    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${year}-${String(ctx.seq('order')).padStart(3, '0')}`, customerId, status: 'RESERVED', wantedOn: i.wantedOn, notes: i.notes ?? null, quickSale: false, cancelReason: null };
+    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${year}-${String(ctx.seq('order')).padStart(4, '0')}`, customerId, status: 'RESERVED', wantedOn: i.wantedOn, notes: i.notes ?? null, quickSale: false, cancelReason: null };
     ctx.db.orders.push(o);
     for (const l of i.lines) {
       const price = l.unitPriceMinor ?? resolvePrice(ctx.db.prices, { breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, on: i.wantedOn })?.unitPriceMinor;
@@ -292,7 +292,7 @@ export function registerBiz(s: MockServer): void {
       if (!anon) { anon = { id: newId(), ...ctx.stamp(), name: 'Client de passage', phone: null, zone: null, channelId: null, notes: null, anonymized: false }; ctx.db.customers.push(anon); }
       customerId = anon.id;
     }
-    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${ctx.today.slice(0, 4)}-${String(ctx.seq('order')).padStart(3, '0')}`, customerId, status: 'DELIVERED', wantedOn: i.date, notes: null, quickSale: true, cancelReason: null };
+    const o: DbOrder = { id: newId(), ...ctx.stamp(), code: `CMD-${ctx.today.slice(0, 4)}-${String(ctx.seq('order')).padStart(4, '0')}`, customerId, status: 'DELIVERED', wantedOn: i.date, notes: null, quickSale: true, cancelReason: null };
     ctx.db.orders.push(o);
     const line: DbOrderLine = { id: newId(), orderId: o.id, breedId: i.breedId, product: i.product, ageBracketId: i.ageBracketId, sex: 'MIXED', quantity: i.quantity, unitPriceMinor: i.unitPriceMinor, reservedKind: null, reservedRef: null };
     ctx.db.orderLines.push(line);

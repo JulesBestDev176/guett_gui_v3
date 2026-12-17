@@ -28,7 +28,7 @@ type LotDetail = EggLot & { collections: EggCollection[]; movements: Array<{ id:
           @for (c of shownCollections(); track c.id) {
             <div class="row !min-h-14">
               <span class="row-main">
-                <span class="row-title block">{{ fmt.day(c.date, { relative: false }) }} · {{ c.poolCode }}</span>
+                <span class="row-title block">{{ fmt.day(c.date, { relative: false }) }} · {{ c.poolCode }} · <span class="tnum">J{{ c.ageDays }}</span></span>
                 <span class="row-sub block">{{ c.collected }} ramassés{{ c.damaged ? ' · ' + c.damaged + ' abîmés' : '' }} · {{ c.meta.createdBy.name }}</span>
               </span>
               <span class="flex flex-col items-end gap-1">

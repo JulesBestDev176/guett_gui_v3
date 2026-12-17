@@ -144,7 +144,7 @@ export class FlockService implements OnModuleInit {
         const hatchedOn = firstHatch;
         const n = await this.seq.next(db, `rearingLot:${breedId}`);
         lot = await db.rearingLot.create({
-          data: { ...created(), code: `P-${breed.shortCode}-${i.date.slice(0, 4)}-${String(n).padStart(3, '0')}`, breedId, hatchedOn: fromLocal(hatchedOn), housingId: housing.id, sex: 'MIXED', goal: 'MIXED', status: 'ACTIVE', initialCount: qty, currentCount: qty },
+          data: { ...created(), code: `LE${breed.shortCode}${n}`, breedId, hatchedOn: fromLocal(hatchedOn), housingId: housing.id, sex: 'MIXED', goal: 'MIXED', status: 'ACTIVE', initialCount: qty, currentCount: qty },
         });
       } else {
         const existing = (await db.rearingLot.findFirst({ where: { id: i.target.lotId, farmId } })) ?? notFound('Lot');

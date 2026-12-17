@@ -93,10 +93,20 @@ export function closeLotOnSettingChange(lot: LotPeriod, changedOn: LocalDate): L
   return { ...lot, endDate: lastDay };
 }
 
-/** R-P-3 : code d'un lot d'œufs. */
-export function eggLotCode(breedCode: string, year: number, seq: number, groupCode?: string): string {
-  const base = `L-${breedCode}-${year}-${String(seq).padStart(3, '0')}`;
-  return groupCode ? `${base}-${groupCode}` : base;
+/** R-P-3 : code d'un lot d'œufs. Format compact : LP{race}{n}. */
+export function eggLotCode(breedCode: string, seq: number): string {
+  return `LP${breedCode}${seq}`;
+}
+
+/** Code d'un lot d'éclosion/croissance. Format compact : LE{race}{n}. */
+export function rearingLotCode(breedCode: string, seq: number): string {
+  return `LE${breedCode}${seq}`;
+}
+
+/** Extrait le numéro de séquence d'un code de lot (LP…, LE…, ou ancien L-…-nnn). */
+export function lotSeqNumber(code: string): number {
+  const m = code.match(/(\d+)$/);
+  return m ? Number(m[1]) : 0;
 }
 
 export interface StockCollection {

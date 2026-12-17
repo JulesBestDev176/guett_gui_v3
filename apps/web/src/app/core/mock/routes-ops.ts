@@ -154,12 +154,12 @@ export function registerOps(s: MockServer): void {
     const current = lots.find((lot) => lot.startDate <= i.date && lot.endDate >= i.date);
     let lotId = current?.id;
     if (!current) {
-      const next = lots.findLast((lot) => lot.startDate > i.date);
+      const next = [...lots].reverse().find((lot) => lot.startDate > i.date);
       const { period } = lotPeriodFor(i.date, settings.eggLotDays);
       const endDate = next && next.startDate <= period.endDate ? addDays(next.startDate, -1) : period.endDate;
       const maxNumber = lots.reduce((max, lot) => Math.max(max, lotSeqNumber(lot.code)), 0);
       const key = 'eggLot:' + pool.breedId;
-      ctx.db.sequences[key] = Math.max(ctx.db.sequences[key] ?? 0, maxNumber);
+      ctx.db.seq[key] = Math.max(ctx.db.seq[key] ?? 0, maxNumber);
       const seq = ctx.seq(key);
       const lot = { id: newId(), ...ctx.stamp(), code: eggLotCode(breed.shortCode, seq),
         breedId: pool.breedId, poolId: null, startDate: period.startDate, endDate, lotDays: period.lotDays };

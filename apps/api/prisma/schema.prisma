@@ -52,6 +52,13 @@ enum EggMovementType {
   LOSS
   EXPIRED
   ADJUSTMENT
+  SOFT_SHELL
+  CRACKED
+  SMALL
+  DIRTY
+  DEFORMED
+  GIFT
+  OTHER
 }
 
 enum IncubatorType {

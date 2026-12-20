@@ -255,7 +255,7 @@ export class RegisterPage {
 
   protected phonePlaceholder(): string {
     const country = this.countries.data()?.find((c) => c.countryCode === this.countryCode);
-    if (!country) return '+221 77 000 00 00';
+    if (!country) return '';
     if (!isSupportedCountry(country.countryCode)) return '';
     return parsePhoneNumberFromString(country.phoneExample ?? '', country.countryCode as never)
       ?.formatInternational() ?? '';

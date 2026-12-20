@@ -93,7 +93,7 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
         </div>
       }
       @if (kind() === 'birds' && hasBatchSelection()) {
-        <div class="card mt-4 flex items-center justify-between">
+        <div class="card mt-3 flex items-center justify-between">
           <span class="font-medium text-forecast">Livraison prevue</span>
           <span class="tnum font-semibold">{{ fmt.day(derivedDate(), { relative: false }) }}</span>
         </div>

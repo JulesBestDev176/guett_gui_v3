@@ -41,7 +41,7 @@ import { Pager } from '../../../shared/ui/pager';
 
       <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
 
-      <details class="card mt-4">
+      <details class="card mt-3">
         <summary class="min-h-11 cursor-pointer py-2 font-semibold">
           Éclosions historiques
           @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(summary.data()?.historical ?? 0) }} éclos</span> }

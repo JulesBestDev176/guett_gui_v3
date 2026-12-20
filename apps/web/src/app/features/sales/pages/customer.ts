@@ -28,7 +28,7 @@ import { whatsappLink } from '../data-access/sales';
             </dd>
           </dl>
           @if (c.phone) {
-            <div class="mt-4 grid grid-cols-2 gap-2">
+            <div class="mt-4 grid grid-cols-2 gap-3">
               <a class="btn btn-primary" [href]="'tel:' + c.phone.replace(' ', '')">
                 <gg-icon name="phone" [size]="20" />Appeler
               </a>

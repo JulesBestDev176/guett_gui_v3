@@ -25,7 +25,7 @@ import { Pager } from '../../../shared/ui/pager';
         <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
       </a>
 
-      <div class="mt-5"><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
+      <div class="mt-4"><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucune commande" icon="calendar" /></div> }
       @else {

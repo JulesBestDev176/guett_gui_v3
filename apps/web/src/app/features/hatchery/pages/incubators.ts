@@ -30,7 +30,7 @@ interface Overview {
 
       <!-- KPIs couveuses -->
       @if (q.data()?.length) {
-        <div class="grid grid-cols-2 gap-2 mb-1">
+        <div class="grid grid-cols-2 gap-3">
           <div class="kpi">
             <span class="kpi-label">Remplissage</span>
             <span class="kpi-value">{{ fmt.number(totalOccupied()) }}<span class="text-[14px] font-semibold text-detail"> / {{ fmt.number(totalCapacity()) }}</span></span>
@@ -45,30 +45,29 @@ interface Overview {
         </div>
 
         @if (overview.data(); as o) {
-          <div class="grid grid-cols-2 gap-2 mt-2">
+          <div class="grid grid-cols-2 gap-3 mt-3">
             @for (b of o.byBreed; track b.breedId) {
               <div class="kpi">
-                <span class="kpi-label">Fecondite{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
+                <span class="kpi-label">Fécondité{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
                 <span class="kpi-value"><gg-rate [rate]="b.fertility" /></span>
               </div>
               <div class="kpi">
-                <span class="kpi-label">Eclosion{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
+                <span class="kpi-label">Éclosion{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
                 <span class="kpi-value"><gg-rate [rate]="b.hatch" /></span>
               </div>
             }
           </div>
           @if (o.expectedNextMonth) {
-            <div class="card mt-2 flex items-center gap-3 !border-dashed !border-dash">
+            <div class="card mt-3 flex items-center gap-3 !border-dashed !border-dash">
               <gg-icon name="chick" color="var(--color-text)" />
-              <span class="flex-1 text-[15px] text-text">Poussins attendus ce mois</span>
+              <span class="flex min-w-0 flex-1 flex-col items-start gap-1"><span class="text-[15px] text-text">Poussins attendus ce mois</span><gg-forecast /></span>
               <b class="tnum text-[22px]">&#8776; {{ o.expectedNextMonth.value }}</b>
-              <gg-forecast />
             </div>
           }
           @if (o.capacity; as c) {
             @if (c.value.eggsLostPerDay > 0.5) {
-              <p class="alert alert-soon mt-2 items-center">
-                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} oeufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places de plus.</span>
+              <p class="alert alert-soon mt-3 items-center">
+                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} œufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places de plus.</span>
               </p>
             }
           }
@@ -79,7 +78,7 @@ interface Overview {
 
       @if (q.isPending()) { <gg-state kind="loading" /> }
       @else if (!q.data()?.length) {
-        <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les parametres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>
+        <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les paramètres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>
       } @else {
         <div class="flex flex-col gap-3">
           @for (i of q.data(); track i.id) {

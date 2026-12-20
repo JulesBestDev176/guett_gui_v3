@@ -18,7 +18,7 @@ import { batchQuery } from '../data-access/hatchery';
       @if (q.data(); as b) {
         <span class="label">Pourquoi ?</span>
         <gg-chips [options]="reasons" [(value)]="reason" label="Motif" />
-        <div class="card mt-4 py-6">
+        <div class="card mt-3 py-6">
           <p class="mb-4 text-center text-[15px] text-text">Œufs retirés</p>
           <gg-stepper size="lg" [(value)]="qty" [max]="b.present" label="Œufs retirés" />
           <p class="hint mt-3 text-center">{{ b.present }} œufs dans ce chargement</p>

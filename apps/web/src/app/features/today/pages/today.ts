@@ -61,7 +61,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
 
         <h2 class="section-title">Production sur la période</h2>
         @if (productionTotals(); as totals) {
-          <section class="grid grid-cols-2 gap-2.5" aria-label="Production sur la période">
+          <section class="grid grid-cols-2 gap-3" aria-label="Production sur la période">
             <a routerLink="/oeufs" class="kpi"><span class="kpi-value">{{ fmt.number(totals.eggs) }}</span><span class="kpi-label">Œufs collectés</span></a>
             <a routerLink="/ventes" class="kpi"><span class="kpi-value">{{ fmt.number(totals.birdsSold) }}</span><span class="kpi-label">Sujets livrés</span></a>
           </section>
@@ -70,7 +70,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
         } @else { <gg-state kind="loading" /> }
 
         <h2 class="section-title">Stock actuel <a routerLink="/oeufs" class="font-sans text-[14px] font-semibold text-brand-text no-underline">Détails →</a></h2>
-        <section class="grid grid-cols-3 gap-2.5" aria-label="Stock actuel et places disponibles">
+        <section class="grid grid-cols-3 gap-3" aria-label="Stock actuel et places disponibles">
           <a routerLink="/oeufs" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="egg" [size]="24" /></span><span class="kpi-value">{{ fmt.number(t.kpis.eggsInStock) }}</span><span class="kpi-label">Œufs</span></a>
           <a routerLink="/couveuses" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="incubator" [size]="22" /></span><span class="kpi-value">{{ fmt.number(t.kpis.freePlaces) }}</span><span class="kpi-label">Places libres</span></a>
           <a routerLink="/lots" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="chick" [size]="24" /></span><span class="kpi-value">{{ fmt.number(t.kpis.chicks) }}</span><span class="kpi-label">Poussins</span></a>

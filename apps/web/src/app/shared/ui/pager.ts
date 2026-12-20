@@ -3,6 +3,7 @@ import type { WritableSignal } from '@angular/core';
 
 @Component({
   selector: 'gg-pager',
+  host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (page()() > 1 || hasNext()) {

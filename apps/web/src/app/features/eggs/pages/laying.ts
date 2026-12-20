@@ -49,7 +49,7 @@ import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared
           <p class="alert alert-soon mt-3"><gg-icon name="edit" [size]="20" />Déjà saisi ({{ c.collected }} œufs). Vous allez corriger ce chiffre.</p>
         }
 
-        <div class="card mt-4 py-6">
+        <div class="card mt-3 py-6">
           <p class="mb-1 text-center text-[15px] text-text">Œufs ramassés</p>
           @if (historyBase(); as base) {
             <p class="mb-4 text-center text-[13px] text-detail">Moyenne 7 j : {{ base }} œufs</p>

@@ -47,7 +47,7 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
         @if (l.healthAlert) { <a routerLink="/sante/episodes/nouveau" [queryParams]="{ lot: l.id }" class="alert alert-bad mt-3"><gg-icon name="warning" [size]="20" />Mortalité anormale : signaler un problème de santé</a> }
 
         @if (session.canWrite() && l.status === 'ACTIVE') {
-          <div class="mt-3 grid grid-cols-3 gap-2">
+          <div class="mt-3 grid grid-cols-3 gap-3">
             <a routerLink="/lots/deces" [queryParams]="{ lot: l.id }" class="choice !items-center !text-center text-[14px]"><gg-icon name="chick" badge="minus" />Décès</a>
             <a routerLink="/ventes/commandes/nouvelle" class="choice !items-center !text-center text-[14px]"><gg-icon name="calendar" badge="plus" />Commander</a>
             <button type="button" class="choice !items-center !text-center text-[14px]" (click)="open('move')"><gg-icon name="house" />Déplacer</button>

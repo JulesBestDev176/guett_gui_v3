@@ -23,13 +23,13 @@ import { PageHeader } from '../../../shared/ui';
       </select>
 
       @if (category() && !requiredKind()) {
-        <label class="card mt-4 flex min-h-14 items-center gap-3">
+        <label class="card mt-3 flex min-h-14 items-center gap-3">
           <input type="checkbox" [ngModel]="trackStock()" (ngModelChange)="trackStock.set($event)" name="trackStock" />
           Ajouter cet achat au stock
         </label>
       }
       @if (usesStock()) {
-        <section class="card mt-4" aria-labelledby="stock-heading">
+        <section class="card mt-3" aria-labelledby="stock-heading">
           <h2 id="stock-heading" class="font-semibold">Entrée en stock</h2>
           <label class="label mt-3" for="item">Article</label>
           <select id="item" class="field" [ngModel]="itemId()" (ngModelChange)="itemId.set($event)" name="item" required>

@@ -49,7 +49,7 @@ interface Overview {
           </p>
         }
         @if (s.expired > 0) {
-          <p class="alert alert-bad mt-2 items-center">
+          <p class="alert alert-bad mt-3 items-center">
             <gg-icon name="warning" [size]="20" /><span>{{ s.expired }} oeufs perimes pour la couvaison — a sortir ou consommer.</span>
           </p>
         }
@@ -63,7 +63,7 @@ interface Overview {
         <div class="skeleton h-[180px]"></div>
       } @else if (dailyTotals().length) {
         <!-- KPIs ponte -->
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-3 gap-3">
           <div class="kpi">
             <span class="kpi-label">Total</span>
             <span class="kpi-value">{{ fmt.number(layingTotal()) }}</span>

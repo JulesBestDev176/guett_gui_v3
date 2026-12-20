@@ -18,10 +18,10 @@ import { batchQuery } from '../data-access/hatchery';
         <label class="label" for="hatch-date">Date de l'éclosion</label>
         <input id="hatch-date" class="field" type="date" [ngModel]="date()" (ngModelChange)="date.set($event)" [min]="b.calendar.loadedOn" [max]="fmt.today()" />
         @if (isEarly()) {
-          <p class="alert alert-info mt-2 items-center"><gg-icon name="clock" [size]="18" /><span>Éclosion en avance — c'est normal, certains poussins éclosent avant le jour prévu.</span></p>
+          <p class="alert alert-info mt-3 items-center"><gg-icon name="clock" [size]="18" /><span>Éclosion en avance — c'est normal, certains poussins éclosent avant le jour prévu.</span></p>
         }
 
-        <div class="card mt-4 py-6">
+        <div class="card mt-3 py-6">
           <p class="mb-4 text-center text-[15px] text-text">Poussins vivants et en forme</p>
           <gg-stepper size="lg" [(value)]="alive" [max]="b.present" label="Poussins vivants" />
         </div>

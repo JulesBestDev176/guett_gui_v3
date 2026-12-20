@@ -43,7 +43,7 @@ import { breedsQuery } from '../data-access/hatchery';
           </div>
         }
 
-        <div class="card mt-4">
+        <div class="card mt-3">
           <div class="flex items-baseline justify-between"><span class="text-[15px] text-text">Places</span><span class="tnum"><b class="text-[20px]">{{ total() }}</b> <span class="text-text">/ {{ p.free }} libres</span></span></div>
           <div class="gauge mt-2"><span [style.width.%]="p.free ? (min(total(), p.free) / p.free) * 100 : 0" [style.background]="over() ? 'var(--color-bad)' : null"></span></div>
           <dl class="dl mt-4">

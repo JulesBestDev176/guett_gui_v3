@@ -31,7 +31,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
           </dl>
           @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les oeufs ne seront pas fecondables.</p> }
           @if (session.canWrite()) {
-            <div class="mt-4 grid grid-cols-2 gap-2">
+            <div class="mt-4 grid grid-cols-2 gap-3">
               <button type="button" class="choice !items-center !text-center text-[14px]" (click)="openAdd()"><gg-icon name="plus" />Ajouter</button>
               <button type="button" class="choice !items-center !text-center text-[14px]" (click)="openExit()"><gg-icon name="minus" />Sortie</button>
             </div>
@@ -85,7 +85,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         </div>
         @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
-      <div class="card-flush mt-4">
+      <div class="card-flush mt-3">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>

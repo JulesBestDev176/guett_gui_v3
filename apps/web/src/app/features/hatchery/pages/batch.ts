@@ -109,7 +109,7 @@ export class BatchPage {
   private readonly inc = query<Incubator>(() => ['incubator', this.q.data()?.incubatorId], () => (this.q.data() ? `/incubators/${this.q.data()!.incubatorId}` : null));
 
   protected readonly alive = computed(() => (this.q.data()?.hatches ?? []).reduce((a, h) => a + h.alive + h.weak, 0));
-  protected readonly canHatch = computed(() => { const b = this.q.data(); return !!b && this.fmt.today() >= b.calendar.hatchStartOn && b.present > 0; });
+  protected readonly canHatch = computed(() => { const b = this.q.data(); return !!b && b.present > 0; });
   protected readonly canClose = computed(() => { const b = this.q.data(); return !!b && b.readyToTransfer === 0 && (b.hatched > 0 || this.fmt.today() >= b.calendar.closeOn); });
 
   protected readonly steps = computed(() => {

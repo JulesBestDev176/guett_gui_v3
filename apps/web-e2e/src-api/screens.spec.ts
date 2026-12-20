@@ -21,7 +21,8 @@ test('tous les écrans répondent sans erreur sur l’API', async ({ page }) => 
   await page.getByLabel('Nom de l’élevage').fill('Ferme Scan');
   await page.getByLabel('Votre nom').fill('Moussa Scan');
   await page.getByLabel('Téléphone ou e-mail').fill(email);
-  await page.getByLabel('Mot de passe').fill('motdepasse1');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse1');
+  await page.getByLabel('Confirmer le mot de passe', { exact: true }).fill('motdepasse1');
   await page.locator('input[name="terms"]').check();
   await page.getByRole('button', { name: 'Créer mon élevage' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Paramètres');

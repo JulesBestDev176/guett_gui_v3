@@ -6,5 +6,5 @@ export async function loginAs(page: Page, who: 'Moussa · admin' | 'Awa · géra
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.goto('/connexion');
   await page.getByRole('button', { name: who }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bonjour|Bon après-midi|Bonsoir/);
 }

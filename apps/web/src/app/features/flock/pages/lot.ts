@@ -21,10 +21,11 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
         <div class="card">
           <div class="flex items-baseline justify-between">
             <p><span class="tnum text-[32px] font-semibold">{{ l.current }}</span> <span class="text-text">sujets</span></p>
-            <span class="badge">{{ l.bracketLabel ?? l.ageDays + ' j' }}</span>
+            <span class="badge">{{ l.ageDays }} j</span>
           </div>
           <dl class="dl mt-3">
             <dt>Nés le</dt><dd>{{ fmt.day(l.hatchedOn, { relative: false }) }}</dd>
+            @if (l.bracketLabel) { <dt>Tranche de prix</dt><dd>{{ l.bracketLabel }}</dd> }
             <dt>Bâtiment</dt><dd>{{ l.housingName ?? '—' }}</dd>
             <dt>Au départ</dt><dd>{{ l.initial }}</dd>
             <dt>Morts</dt><dd>{{ l.deaths }}</dd>
@@ -32,17 +33,15 @@ type Action = 'move' | 'adjust' | 'split' | 'promote' | 'weigh' | null;
             @if (l.reserved) { <dt>Réservés</dt><dd class="text-soon">{{ l.reserved }}</dd> }
             <dt>Mortalité</dt><dd><gg-rate [rate]="l.mortality" /></dd>
           </dl>
-          @if (l.origins.length) {
-            <div class="mt-3 border-t border-dash pt-3">
-              <p class="hint mb-1">{{ l.mixedOrigins ? 'Origines' : 'Lot d’éclosion' }}</p>
-              @for (o of l.origins; track o.batchId) {
-                <a [routerLink]="['/chargements', o.batchId]" class="flex items-center justify-between py-1 text-[14px]">
-                  <span class="font-medium text-link">Chargement {{ o.batchCode }}</span>
-                  <span class="tnum text-text">{{ o.quantity }} sujets</span>
-                </a>
-              }
-            </div>
-          }
+          <div class="mt-3 border-t border-dash pt-3">
+            <p class="hint mb-1">{{ l.mixedOrigins ? 'Origines' : 'Lot d’éclosion' }}</p>
+            @for (o of l.origins; track o.batchId) {
+              <a [routerLink]="['/chargements', o.batchId]" class="flex items-center justify-between py-1 text-[14px]">
+                <span class="font-medium text-link">Chargement {{ o.batchCode }}</span>
+                <span class="tnum text-text">{{ fmt.number(o.quantity) }} {{ o.quantity === 1 ? 'poussin' : 'poussins' }}</span>
+              </a>
+            } @empty { <span>Non renseigné</span> }
+          </div>
         </div>
         @if (l.healthAlert) { <a routerLink="/sante/episodes/nouveau" [queryParams]="{ lot: l.id }" class="alert alert-bad mt-3"><gg-icon name="warning" [size]="20" />Mortalité anormale : signaler un problème de santé</a> }
 
@@ -155,7 +154,6 @@ export class LotPage {
   protected grams = '';
   protected reason = '';
   protected readonly titles: Record<NonNullable<Action>, string> = { move: 'Déplacer le lot', adjust: 'Corriger l’effectif', split: 'Séparer par sexe', promote: 'Garder comme reproducteurs', weigh: 'Pesée' };
-
   avg() {
     return Math.round(Number(this.grams) / this.sample());
   }

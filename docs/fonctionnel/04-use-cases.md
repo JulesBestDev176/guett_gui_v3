@@ -161,7 +161,7 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-22 — Enregistrer un épisode et un traitement
 - **Acteur :** Membre.
-- **Scénario :** 1. Lot/animal › « Problème de santé ». 2. Symptômes, nombre de malades, gravité, photos. 3. « Ajouter un traitement » : produit/remède, dose + unité, voie, durée, **origine du conseil**, quantité utilisée (sortie de stock). 4. Date de suivi → tâche. 5. À la fin : résultat, effets indésirables, clôture.
+- **Scénario :** 1. Lot de poussins ou groupe de reproducteurs › « Problème de santé ». 2. Symptômes, nombre de malades, gravité, photos. 3. « Ajouter un traitement » : produit/remède, dose + unité, voie, durée, **origine du conseil**, quantité utilisée (sortie de stock). 4. Date de suivi → tâche. 5. À la fin : résultat, effets indésirables, clôture.
 - **Variantes :** signes graves → bandeau vétérinaire.
 - **Règles :** R-S-2 → R-S-5.
 

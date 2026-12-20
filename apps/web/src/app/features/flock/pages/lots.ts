@@ -30,6 +30,7 @@ import { Pager } from '../../../shared/ui/pager';
               <span class="row-icon"><gg-icon [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [badge]="l.healthAlert ? 'bad' : null" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
+                @if (l.bracketLabel) { <span class="row-sub block">Tranche de prix · {{ l.bracketLabel }}</span> }
                 <span class="row-sub block">{{ ageLabel(l.ageDays) }} · {{ l.housingName ?? 'sans bâtiment' }}{{ l.sex !== 'MIXED' ? ' · ' + (l.sex === 'MALE' ? 'coqs' : 'poules') : '' }}</span>
               </span>
               <span class="text-right"><b class="tnum block text-[18px]">{{ l.current }}</b>@if (l.reserved) { <span class="text-[13px] text-soon">{{ l.reserved }} réservés</span> }</span>

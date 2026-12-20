@@ -1,6 +1,6 @@
 import { estimateHatchDate, type PurchaseAgeUnit } from '../data-access/purchase-age';
 import { diffDays } from '@guettgui/domain';
-import { ChangeDetectionStrategy, Component, inject, input, signal, type Signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Breed, BreederPool, BreederPoolEventDto } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';

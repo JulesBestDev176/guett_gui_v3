@@ -38,17 +38,17 @@ import { Pager } from '../../../shared/ui/pager';
     </div>
 
     <gg-sheet [(open)]="sheetAdd" title="Nouveau client">
-      <label class="hint mb-1 block">Nom *</label>
-      <input class="field" [class.border-warn]="submitted() && nameErr()" placeholder="ex. Amadou Diallo" [ngModel]="newName()" (ngModelChange)="newName.set($event)" aria-label="Nom" />
+      <label class="hint mb-1 block" for="cust-name">Nom *</label>
+      <input id="cust-name" class="field" [class.border-warn]="submitted() && nameErr()" placeholder="ex. Amadou Diallo" [ngModel]="newName()" (ngModelChange)="newName.set($event)" aria-label="Nom" />
       @if (submitted() && nameErr()) { <p class="hint text-warn mt-1">{{ nameErr() }}</p> }
 
-      <label class="hint mb-1 mt-3 block">Telephone</label>
-      <input class="field" [class.border-warn]="submitted() && phoneErr()" placeholder="ex. +221 77 123 45 67" type="tel" [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" aria-label="Telephone" />
+      <label class="hint mb-1 mt-3 block" for="cust-phone">Telephone</label>
+      <input id="cust-phone" class="field" [class.border-warn]="submitted() && phoneErr()" placeholder="ex. +221 77 123 45 67" type="tel" [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" aria-label="Telephone" />
       @if (submitted() && phoneErr()) { <p class="hint text-warn mt-1">{{ phoneErr() }}</p> }
       <p class="hint mt-1">Tout format accepte (+221, +33, +1…)</p>
 
-      <label class="hint mb-1 mt-3 block">Zone / Quartier</label>
-      <input class="field" placeholder="ex. Medina" [ngModel]="newZone()" (ngModelChange)="newZone.set($event)" aria-label="Zone" />
+      <label class="hint mb-1 mt-3 block" for="cust-zone">Zone / Quartier</label>
+      <input id="cust-zone" class="field" placeholder="ex. Medina" [ngModel]="newZone()" (ngModelChange)="newZone.set($event)" aria-label="Zone" />
 
       <button class="btn btn-primary mt-4" [disabled]="save.isPending()" (click)="create()">
         {{ save.isPending() ? 'Ajout...' : 'Ajouter' }}

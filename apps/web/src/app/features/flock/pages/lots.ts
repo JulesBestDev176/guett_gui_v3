@@ -12,7 +12,7 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Lots" kicker="Production" [main]="true" />
+    <gg-page-header title="Lots" [main]="true" />
     <div class="page">
       <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">

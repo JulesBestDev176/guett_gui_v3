@@ -14,7 +14,7 @@ import { Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper }
   imports: [FormsModule, RouterLink, Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Reproducteurs" kicker="Production" [main]="true" />
+    <gg-page-header title="Reproducteurs" [main]="true" />
     <div class="page">
       <gg-production-nav />
       @if (raceTabs().length > 1) {

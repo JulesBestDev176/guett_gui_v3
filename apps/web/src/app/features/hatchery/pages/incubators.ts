@@ -24,7 +24,7 @@ interface Overview {
   imports: [RouterLink, Icon, PageHeader, ProductionNav, RateView, ForecastChip, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Couveuses" kicker="Production" [main]="true" />
+    <gg-page-header title="Couveuses" [main]="true" />
     <div class="page">
       <gg-production-nav />
 

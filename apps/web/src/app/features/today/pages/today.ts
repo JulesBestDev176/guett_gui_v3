@@ -88,10 +88,10 @@ const TASK_ICON: Record<TaskKind, IconName> = {
             @for (task of t.tasks; track task.id) {
               <a [routerLink]="path(task.route)" [queryParams]="params(task.route)" class="row">
                 <span class="row-icon"><gg-icon [name]="icon(task.kind)" [size]="22" /></span>
-                <span class="row-main"><span class="row-title block">{{ task.label }}</span>@if (task.detail && task.kind !== ‘LAYING’) { <span class="row-sub block">{{ task.detail }}</span> }</span>
-                @if (task.status === ‘LATE’) { <span class="badge badge-bad">Retard</span> }
+                <span class="row-main"><span class="row-title block">{{ task.label }}</span>@if (task.detail && task.kind !== 'LAYING') { <span class="row-sub block">{{ task.detail }}</span> }</span>
+                @if (task.status === 'LATE') { <span class="badge badge-bad">Retard</span> }
                 @else if (task.time) { <span class="badge tnum">{{ task.time }}</span> }
-                @else if (task.kind === ‘LAYING’) { <span class="badge tnum">{{ task.detail }}</span> }
+                @else if (task.kind === 'LAYING') { <span class="badge tnum">{{ task.detail }}</span> }
                 <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
               </a>
             }

@@ -5,7 +5,7 @@ import { query } from '../../../core/api/queries';
 import { pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, ProductionNav, RateView, StateView } from '../../../shared/ui';
+import { Icon, PageHeader, ProductionNav, RateView, Segmented, StateView } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
 
 interface Overview {
@@ -18,10 +18,10 @@ interface Overview {
 
 @Component({
   selector: 'gg-eggs',
-  imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, RateView, StateView],
+  imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, RateView, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Oeufs" kicker="Production" [main]="true" />
+    <gg-page-header title="Œufs" [main]="true" />
     <div class="page">
       <gg-production-nav />
 
@@ -57,11 +57,7 @@ interface Overview {
 
       <!-- Statistiques de ponte -->
       <h2 class="section-title">Statistiques de ponte <small>{{ layingPeriodLabel() }}</small></h2>
-      <div class="mb-3 flex gap-1.5">
-        @for (p of periods; track p.value) {
-          <button type="button" class="chip !min-h-[36px] !px-3 !text-[13px]" [attr.aria-pressed]="layingDays() === p.value" (click)="layingDays.set(p.value)">{{ p.label }}</button>
-        }
-      </div>
+      <div class="mb-3"><gg-segmented [options]="periods" [value]="layingDays()" (valueChange)="layingDays.set($event ?? 14)" label="Période de ponte" /></div>
 
       @if (laying.isPending()) {
         <div class="skeleton h-[180px]"></div>

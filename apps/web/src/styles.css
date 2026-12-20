@@ -2,8 +2,8 @@
 @import '@fontsource-variable/bricolage-grotesque';
 @import 'tailwindcss';
 
-/* Jetons du système « Aube » (maquette Claude Design, déc. 2026) : clair, teintes à faible opacité,
-   vert du logo Guett Gui en accent. Changer la marque = changer ces jetons seulement. */
+/* Jetons du système « Prairie » (maquette Claude Design v4, déc. 2026) : fond pierre, cartes blanches
+   sans bordure, une seule couleur d’accent (vert Guett Gui). Changer la marque = changer ces jetons seulement. */
 @theme {
   --font-sans: 'Onest Variable', 'Onest', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Onest Variable', system-ui, sans-serif;
@@ -15,16 +15,16 @@
   --color-brand-tint-2: rgb(17 152 74 / 0.14);
   --color-brand-line: rgb(17 152 74 / 0.18);
   --color-action-hover: #137338;
-  --color-ink: #1f2024;
-  --color-ink-2: #3a3d44;
-  --color-text: #45474d;
-  --color-detail: #6b6d73;
-  --color-dash: #a7a9ae;
-  --color-line: #efeeea;
-  --color-line-strong: #e6e5e0;
-  --color-canvas: #fafaf8;
-  --color-tile: #f3f2ee;
-  --color-tile-2: #f7f6f3;
+  --color-ink: #141815;
+  --color-ink-2: #2e332f;
+  --color-text: #4b524d;
+  --color-detail: #636a65;
+  --color-dash: #a9afaa;
+  --color-line: #e9ebe7;
+  --color-line-strong: #dfe2dd;
+  --color-canvas: #f2f3f0;
+  --color-tile: #eaece8;
+  --color-tile-2: #f6f7f4;
   --color-good: #1e7a4c;
   --color-good-tint: rgb(30 122 76 / 0.08);
   --color-soon: #8a5a00;
@@ -33,16 +33,17 @@
   --color-bad-tint: rgb(180 52 74 / 0.07);
   --color-forecast: #5b4bc4;
   --color-forecast-tint: rgb(91 75 196 / 0.06);
-  --color-expense: #e99c88;
-  --color-income: #6cc08d;
+  --color-expense: #e5866f;
+  --color-income: #3fae6c;
 
   --radius-card: 22px;
+  --radius-hero: 26px;
   --radius-tile: 16px;
   --radius-sheet: 30px;
 
   --shadow-fab: 0 8px 20px rgb(22 128 62 / 0.28);
-  --shadow-card: 0 1px 3px rgb(31 32 36 / 0.04), 0 1px 2px rgb(31 32 36 / 0.06);
-  --shadow-card-hover: 0 4px 12px rgb(31 32 36 / 0.08), 0 1px 3px rgb(31 32 36 / 0.06);
+  --shadow-card: 0 1px 2px rgb(20 24 21 / 0.05), 0 8px 22px -14px rgb(20 24 21 / 0.18);
+  --shadow-card-hover: 0 2px 4px rgb(20 24 21 / 0.06), 0 14px 30px -14px rgb(20 24 21 / 0.24);
   --shadow-seg: 0 1px 2px rgb(28 25 23 / 0.12);
 
   --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -110,7 +111,12 @@
   h2,
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--color-brand-tint-2);
+    color: var(--color-ink);
   }
 }
 
@@ -136,7 +142,7 @@
   }
   .card {
     background: #fff;
-    border: 1px solid var(--color-line);
+    border: 1px solid transparent;
     border-radius: var(--radius-card);
     padding: 18px;
     box-shadow: var(--shadow-card);
@@ -145,25 +151,21 @@
   a.card:hover,
   button.card:hover {
     box-shadow: var(--shadow-card-hover);
-    border-color: var(--color-line-strong);
   }
-  /* Bloc vedette (bénéfice, stock, remplissage) : aplat vert très clair, pas de dégradé. */
+  /* Bloc vedette (solde, stock, remplissage) : carte blanche plus grande, le chiffre porte la hiérarchie. */
   .hero {
-    background: var(--color-brand-tint);
-    border: 1px solid var(--color-brand-line);
-    border-radius: 26px;
+    background: #fff;
+    border: 1px solid transparent;
+    border-radius: var(--radius-hero);
     padding: 20px;
+    box-shadow: var(--shadow-card);
     transition: box-shadow 180ms ease;
   }
   a.hero:hover {
-    box-shadow: 0 4px 16px rgb(17 152 74 / 0.1);
+    box-shadow: var(--shadow-card-hover);
   }
   .hero-neutral {
-    background: rgb(31 32 36 / 0.035);
-    border-color: rgb(31 32 36 / 0.06);
-  }
-  a.hero-neutral:hover {
-    box-shadow: 0 4px 16px rgb(31 32 36 / 0.06);
+    background: #fff;
   }
   .hero-label {
     font-size: 13px;
@@ -175,7 +177,7 @@
     font-size: 44px;
     font-weight: 800;
     line-height: 1.05;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
   .tile {
@@ -191,7 +193,8 @@
   }
   .card-flush {
     background: #fff;
-    border: 1px solid var(--color-line);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-card);
     border-radius: var(--radius-card);
     overflow: hidden;
   }
@@ -499,12 +502,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding-inline: 0.35rem;
+    padding-inline: 0.4rem;
     border-radius: 12px;
     color: var(--color-text);
-    font-size: 0.8125rem;
+    font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
+    text-decoration: none;
+  }
+  .seg > button:not([aria-checked='true']):hover:not(:disabled),
+  .seg > a:not([aria-current='page']):hover {
+    color: var(--color-ink);
   }
   .seg > button[aria-checked='true'],
   .seg > a[aria-current='page'] {
@@ -549,7 +557,7 @@
     padding: 14px;
     border-radius: var(--radius-card);
     background: #fff;
-    border: 1px solid var(--color-line);
+    border: 1px solid transparent;
     box-shadow: var(--shadow-card);
     text-decoration: none;
     color: inherit;
@@ -557,7 +565,6 @@
   }
   a.kpi:hover {
     box-shadow: var(--shadow-card-hover);
-    border-color: var(--color-line-strong);
     transform: translateY(-1px);
   }
   a.kpi:active {

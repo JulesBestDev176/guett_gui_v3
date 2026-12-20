@@ -4,7 +4,7 @@ import type { ForecastValue, HistoricalHatch, RateValue } from '@guettgui/contra
 import { addDays } from '@guettgui/domain';
 import { query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { ForecastChip, PageHeader, RateView, StateView } from '../../../shared/ui';
+import { ForecastChip, Icon, PageHeader, RateView, Segmented, StateView } from '../../../shared/ui';
 
 interface Overview {
   from: string;
@@ -16,21 +16,17 @@ interface Overview {
 
 @Component({
   selector: 'gg-reports',
-  imports: [FormsModule, ForecastChip, PageHeader, RateView, StateView],
+  imports: [FormsModule, ForecastChip, Icon, PageHeader, RateView, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Bilans" [wide]="true" />
     <div class="page page-wide">
-      <label class="label" for="report-period">Période</label>
-      <select id="report-period" class="field" [ngModel]="period()" (ngModelChange)="period.set($event)">
-        <option value="30">30 jours</option><option value="90">3 mois</option>
-        <option value="year">Année civile</option><option value="all">Toutes périodes</option>
-      </select>
+      <gg-segmented [options]="periodOptions" [value]="period()" (valueChange)="period.set($event ?? 'all')" label="Période des bilans" />
       @if (period() === 'year') {
         <div class="mt-2 flex items-center justify-between gap-2">
-          <button type="button" class="btn btn-outline !w-auto" aria-label="Année précédente" [disabled]="year() <= 1" (click)="shiftYear(-1)">‹</button>
+          <button type="button" class="btn btn-outline !w-auto" aria-label="Année précédente" [disabled]="year() <= 1" (click)="shiftYear(-1)"><gg-icon name="back" [size]="20" /></button>
           <span class="tnum">{{ year() }}</span>
-          <button type="button" class="btn btn-outline !w-auto" aria-label="Année suivante" [disabled]="year() >= currentYear" (click)="shiftYear(1)">›</button>
+          <button type="button" class="btn btn-outline !w-auto" aria-label="Année suivante" [disabled]="year() >= currentYear" (click)="shiftYear(1)"><gg-icon name="chevron" [size]="20" /></button>
         </div>
       }
       @if (q.data(); as r) {
@@ -74,6 +70,12 @@ export class ReportsPage {
   protected readonly fmt = inject(Format);
   protected readonly currentYear = Number(this.fmt.today().slice(0, 4));
   protected readonly period = signal<'30' | '90' | 'year' | 'all'>('all');
+  protected readonly periodOptions: Array<{ value: '30' | '90' | 'year' | 'all'; label: string }> = [
+    { value: '30', label: '30 j' },
+    { value: '90', label: '3 mois' },
+    { value: 'year', label: 'Année' },
+    { value: 'all', label: 'Tout' },
+  ];
   protected readonly year = signal(this.currentYear);
   protected readonly selectedYear = computed(() => String(this.year()).padStart(4, '0'));
   protected readonly from = computed(() => this.period() === 'all' ? '0001-01-01'

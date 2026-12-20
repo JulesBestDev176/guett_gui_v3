@@ -91,14 +91,14 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
     <gg-sheet [(open)]="sheetAdd" title="Ajouter en stock">
       @if (q.data(); as s) {
         @if (isContinuous(s)) {
-          <label class="hint mb-1 block">Quantite ({{ 'unit' | label: s.unit }})</label>
-          <input class="field" type="number" min="0.1" step="0.5" [(ngModel)]="addQty" placeholder="ex. 25" aria-label="Quantite" />
+          <label class="hint mb-1 block" for="add-qty">Quantite ({{ 'unit' | label: s.unit }})</label>
+          <input id="add-qty" class="field" type="number" min="0.1" step="0.5" [(ngModel)]="addQty" placeholder="ex. 25" aria-label="Quantite" />
         } @else {
-          <label class="hint mb-1 block">Nombre de {{ 'unit' | label: s.unit }}</label>
-          <input class="field" type="number" min="1" step="1" [(ngModel)]="addCount" placeholder="ex. 5" aria-label="Quantite" />
+          <label class="hint mb-1 block" for="add-count">Nombre de {{ 'unit' | label: s.unit }}</label>
+          <input id="add-count" class="field" type="number" min="1" step="1" [(ngModel)]="addCount" placeholder="ex. 5" aria-label="Quantite" />
         }
-        <label class="hint mb-1 mt-3 block">Date</label>
-        <input class="field" type="date" [(ngModel)]="addDate" [max]="fmt.today()" aria-label="Date" />
+        <label class="hint mb-1 mt-3 block" for="add-date">Date</label>
+        <input id="add-date" class="field" type="date" [(ngModel)]="addDate" [max]="fmt.today()" aria-label="Date" />
         <button class="btn btn-primary mt-4" [disabled]="!addDate || addInvalid(s) || cmdAdd.isPending()" (click)="doAdd(s)">
           {{ cmdAdd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
         </button>
@@ -109,8 +109,8 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
     <gg-sheet [(open)]="sheetStart" title="Ouvrir le suivant">
       @if (q.data(); as s) {
         <p class="hint mb-3">{{ s.pendingCount }} {{ 'unit' | label: s.unit }} en reserve · ouverture du plus ancien en premier.</p>
-        <label class="hint mb-1 block">Date d'ouverture</label>
-        <input class="field" type="date" [(ngModel)]="startDate" [max]="fmt.today()" aria-label="Date" />
+        <label class="hint mb-1 block" for="start-date">Date d'ouverture</label>
+        <input id="start-date" class="field" type="date" [(ngModel)]="startDate" [max]="fmt.today()" aria-label="Date" />
         <button class="btn btn-primary mt-4" [disabled]="!startDate || cmdStart.isPending()" (click)="doStart()">
           {{ cmdStart.isPending() ? 'Enregistrement...' : 'Ouvrir' }}
         </button>
@@ -121,14 +121,14 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
     <gg-sheet [(open)]="sheetClose" [title]="closeTitle()">
       @if (q.data(); as s) {
         @if (isContinuous(s)) {
-          <label class="hint mb-1 block">Quantite restante ({{ 'unit' | label: s.unit }})</label>
-          <input class="field" type="number" min="0" [max]="openQtyStr(s)" step="0.5" [(ngModel)]="closeRemainingQty" placeholder="ex. 2.5" aria-label="Quantite restante" />
+          <label class="hint mb-1 block" for="close-qty">Quantite restante ({{ 'unit' | label: s.unit }})</label>
+          <input id="close-qty" class="field" type="number" min="0" [max]="openQtyStr(s)" step="0.5" [(ngModel)]="closeRemainingQty" placeholder="ex. 2.5" aria-label="Quantite restante" />
           @if (closeRemainingQty !== null && s.openQty !== null && closeRemainingQty > s.openQty) {
             <p class="hint text-warn mt-1">Ne peut pas depasser {{ s.openQty }} {{ 'unit' | label: s.unit }}</p>
           }
         }
-        <label class="hint mb-1 mt-3 block">Date de fermeture</label>
-        <input class="field" type="date" [(ngModel)]="closeDate" [min]="startedOnStr(s)" [max]="fmt.today()" aria-label="Date" />
+        <label class="hint mb-1 mt-3 block" for="close-date">Date de fermeture</label>
+        <input id="close-date" class="field" type="date" [(ngModel)]="closeDate" [min]="startedOnStr(s)" [max]="fmt.today()" aria-label="Date" />
         @if (closeDateError(s)) { <p class="hint text-warn mt-1">{{ closeDateError(s) }}</p> }
         <button class="btn btn-primary mt-4" [disabled]="!closeDate || !!closeDateError(s) || closeInvalid(s) || cmdClose.isPending()" (click)="doClose(s)">
           {{ cmdClose.isPending() ? 'Enregistrement...' : 'Terminer' }}

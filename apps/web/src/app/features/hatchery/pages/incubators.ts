@@ -1,27 +1,85 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Incubator } from '@guettgui/contracts';
+import type { ForecastValue, Incubator, RateValue } from '@guettgui/contracts';
 import { ApiError } from '../../../core/api/api';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Toasts } from '../../../core/ui/toast';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { Icon, PageHeader, ProductionNav, StateView } from '../../../shared/ui';
+import { query } from '../../../core/api/queries';
+import { ForecastChip, Icon, PageHeader, ProductionNav, RateView, StateView } from '../../../shared/ui';
 import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
 
-/** Maquette « Couveuses » : places libres, jauge, retournements du jour, prochain évènement. */
+interface Overview {
+  from: string;
+  to: string;
+  byBreed: Array<{ breedId: string; name: string; eggs: number; fertility: RateValue; hatch: RateValue; mortality: RateValue }>;
+  capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; chicksPerMonth: number }; reliability: string } | null;
+  expectedNextMonth: ForecastValue;
+}
+
 @Component({
   selector: 'gg-incubators',
-  imports: [RouterLink, Icon, PageHeader, ProductionNav, StateView],
+  imports: [RouterLink, Icon, PageHeader, ProductionNav, RateView, ForecastChip, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Couveuses" kicker="Production" [main]="true" />
     <div class="page">
       <gg-production-nav />
+
+      <!-- KPIs couveuses -->
+      @if (q.data()?.length) {
+        <div class="grid grid-cols-2 gap-2 mb-1">
+          <div class="kpi">
+            <span class="kpi-label">Remplissage</span>
+            <span class="kpi-value">{{ fmt.number(totalOccupied()) }}<span class="text-[14px] font-semibold text-detail"> / {{ fmt.number(totalCapacity()) }}</span></span>
+            <div class="gauge mt-1" [class.gauge-soon]="totalFree() > 0 && totalFree() <= 10" [class.gauge-bad]="totalFree() === 0">
+              <span [style.width.%]="totalCapacity() ? (totalOccupied() / totalCapacity()) * 100 : 0"></span>
+            </div>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Places libres</span>
+            <span class="kpi-value" [class.text-good]="totalFree() > 10" [class.text-soon]="totalFree() > 0 && totalFree() <= 10" [class.text-bad]="totalFree() === 0">{{ fmt.number(totalFree()) }}</span>
+          </div>
+        </div>
+
+        @if (overview.data(); as o) {
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            @for (b of o.byBreed; track b.breedId) {
+              <div class="kpi">
+                <span class="kpi-label">Fecondite{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
+                <span class="kpi-value"><gg-rate [rate]="b.fertility" /></span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Eclosion{{ o.byBreed.length > 1 ? ' ' + b.name : '' }}</span>
+                <span class="kpi-value"><gg-rate [rate]="b.hatch" /></span>
+              </div>
+            }
+          </div>
+          @if (o.expectedNextMonth) {
+            <div class="card mt-2 flex items-center gap-3 !border-dashed !border-dash">
+              <gg-icon name="chick" color="var(--color-text)" />
+              <span class="flex-1 text-[15px] text-text">Poussins attendus ce mois</span>
+              <b class="tnum text-[22px]">&#8776; {{ o.expectedNextMonth.value }}</b>
+              <gg-forecast />
+            </div>
+          }
+          @if (o.capacity; as c) {
+            @if (c.value.eggsLostPerDay > 0.5) {
+              <p class="alert alert-soon mt-2 items-center">
+                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} oeufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places de plus.</span>
+              </p>
+            }
+          }
+        }
+
+        <h2 class="section-title">Mes couveuses</h2>
+      }
+
       @if (q.isPending()) { <gg-state kind="loading" /> }
       @else if (!q.data()?.length) {
-        <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les paramètres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>
+        <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les parametres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>
       } @else {
         <div class="flex flex-col gap-3">
           @for (i of q.data(); track i.id) {
@@ -33,7 +91,7 @@ import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
                 </div>
                 <p class="text-right"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="text-[15px] text-text">libres / {{ i.capacity }}</span></p>
               </a>
-              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' œufs sur ' + i.capacity">
+              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' oeufs sur ' + i.capacity">
                 <span [style.width.%]="(i.occupied / i.capacity) * 100"></span>
               </div>
 
@@ -55,7 +113,7 @@ import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
                 @if (i.nextEvent; as e) {
                   <a [routerLink]="['/chargements', e.batchId]" class="flex flex-1 items-center gap-2 text-[15px]" [class.text-soon]="e.isToday" [class.text-bad]="e.isLate" [class.font-semibold]="e.isToday || e.isLate">
                     <gg-icon [name]="e.kind === 'CANDLING' ? 'candle' : e.kind === 'HATCH' ? 'eggCracked' : e.kind === 'TRANSFER' ? 'chick' : 'flag'" [size]="20" />
-                    {{ label(e.kind) }} n° {{ e.batchNumber }} · {{ e.isLate ? 'En retard' : fmt.day(e.date) }}
+                    {{ label(e.kind) }} n{{ '\u00b0' }} {{ e.batchNumber }} · {{ e.isLate ? 'En retard' : fmt.day(e.date) }}
                   </a>
                 } @else { <span class="flex-1 text-[15px] text-detail">Vide</span> }
                 @if (session.canWrite() && i.status === 'ACTIVE' && i.free > 0) {
@@ -78,11 +136,21 @@ export class IncubatorsPage {
   protected readonly q = incubatorsQuery();
   protected readonly label = eventLabel;
 
+  protected readonly overview = query<Overview>(
+    () => ['reports', 'overview-hatchery'],
+    () => '/reports/overview',
+    () => ({ from: '0001-01-01', to: this.fmt.today() }),
+  );
+
+  protected readonly totalCapacity = computed(() => (this.q.data() ?? []).reduce((a, i) => a + i.capacity, 0));
+  protected readonly totalOccupied = computed(() => (this.q.data() ?? []).reduce((a, i) => a + i.occupied, 0));
+  protected readonly totalFree = computed(() => this.totalCapacity() - this.totalOccupied());
+
   async turn(i: Incubator, time: string) {
     try {
       const r = await this.outbox.send(`/incubators/${i.id}/turnings`, { date: this.fmt.today(), time }, `Retournement ${i.name} ${time}`);
       void this.qc.invalidateQueries();
-      this.toasts.show(r.queued ? 'Retournement gardé, envoi au retour du réseau' : `Retournement de ${time} noté`, r.queued ? 'info' : 'ok');
+      this.toasts.show(r.queued ? 'Retournement garde, envoi au retour du reseau' : `Retournement de ${time} note`, r.queued ? 'info' : 'ok');
     } catch (e) {
       this.toasts.error(e instanceof ApiError ? e.message : 'Erreur inattendue');
     }

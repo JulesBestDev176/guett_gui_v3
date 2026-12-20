@@ -73,6 +73,8 @@ jobs:
         working-directory: apps/api
         run: npx prisma generate
         env: { DATABASE_URL: postgresql://ci@localhost/ci }
+      - name: Migration des reproducteurs (PostgreSQL jetable)
+        run: node --test apps/api/test/breeder-pool-migration.test.mjs
       - name: Règles métier R-… sur l'API construite
         run: npx nx test api
 
@@ -107,6 +109,9 @@ jobs:
           --health-cmd "pg_isready -U guettgui" --health-interval 5s --health-retries 20
     env:
       DATABASE_URL: postgresql://guettgui:guettgui@localhost:5434/guettgui
+      RESEND_API_KEY: re_test_placeholder
+      EMAIL_FROM: tests@example.com
+      EMAIL_OUTBOX_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -119,7 +124,15 @@ jobs:
           npx nx build api
           node dist/apps/api/seed.js
           (cd apps/api && PORT=3000 AUTH_THROTTLE_FACTOR=20 nohup node ../../dist/apps/api/main.js > ../../api.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/v1/ready && break; sleep 1; done
+          ready=false
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/v1/ready; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "L'API n'est pas prête après 60 secondes."
+            exit 1
+          fi
       - name: Parcours sur l'API
         run: npx playwright test -c apps/web-e2e/playwright.api.config.mts --reporter=line
       - name: Journal de l'API

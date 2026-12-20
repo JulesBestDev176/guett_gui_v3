@@ -10,7 +10,8 @@ test.describe.serial('Intégration : élevage neuf sur l’API', () => {
     await page.getByLabel('Votre nom').fill('Awa Test');
     await page.getByLabel('Pays').selectOption('SN');
     await page.getByLabel('Téléphone ou e-mail').fill(email);
-    await page.getByLabel('Mot de passe').fill('motdepasse1');
+    await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse1');
+    await page.getByLabel('Confirmer le mot de passe', { exact: true }).fill('motdepasse1');
     await page.locator('input[name="terms"]').check();
     await page.getByRole('button', { name: 'Créer mon élevage' }).click();
     // Un élevage neuf s'ouvre sur ses paramètres (races, couveuses à déclarer).

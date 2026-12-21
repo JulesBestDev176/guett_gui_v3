@@ -17,13 +17,13 @@ test.describe.serial('Intégration : élevage neuf sur l’API', () => {
     // Un élevage neuf s'ouvre sur ses paramètres (races, couveuses à déclarer).
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Paramètres');
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour Awa');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/(Bonjour|Bon après-midi|Bonsoir), Awa/);
   });
 
   test('la session survit au rechargement (refresh en cookie httpOnly)', async ({ page }) => {
     await login(page, email);
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour Awa');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/(Bonjour|Bon après-midi|Bonsoir), Awa/);
   });
 
   test('race → groupe → animaux → ponte', async ({ page }) => {
@@ -66,5 +66,5 @@ async function login(page: import('@playwright/test').Page, email: string) {
   await page.getByLabel('Téléphone ou e-mail').fill(email);
   await page.getByLabel('Mot de passe').fill('motdepasse1');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bonjour|Bon après-midi|Bonsoir/);
 }

@@ -33,24 +33,14 @@ export function newBreed(c: Client, params: Partial<typeof BREED_PARAMS> = {}) {
   return c.ok('POST', '/breeds', { name: `Race ${code()}`, shortCode: code(), params: { ...BREED_PARAMS, ...params } });
 }
 
-/** Crée un groupe d'une race. */
-export function newGroup(c: Client, breedId: string) {
-  return c.ok('POST', '/groups', { code: `G${code()}`, name: `Groupe ${code()}`, breedId });
+/** Ajoute des reproducteurs « déjà là » au groupe de la race (créé au besoin) et renvoie le groupe. */
+export function addBreeders(c: Client, breedId: string, males: number, females: number, date: string) {
+  return c.ok('POST', `/breeds/${breedId}/breeder-pool/add`, { date, type: 'PURCHASE', males, females, hatchedOn: addDays(date, -240) });
 }
 
-/** Crée un animal « déjà là » de la race donnée. */
-export function newAnimal(c: Client, breedId: string, sex: 'MALE' | 'FEMALE', today: string) {
-  return c.ok('POST', '/animals', { sex, breedId, origin: 'INITIAL_IMPORT', hatchedOn: addDays(today, -300) });
-}
-
-/** Affecte un animal à un groupe à partir d'une date. */
-export function assign(c: Client, groupId: string, animalId: string, from: string) {
-  return c.ok('POST', `/groups/${groupId}/assign`, { animalId, from });
-}
-
-/** Saisit la ponte d'un groupe pour un jour. */
-export function collect(c: Client, groupId: string, date: string, collected: number, damaged = 0) {
-  return c.ok('POST', '/egg-collections', { date, groupId, collected, damaged });
+/** Saisit la ponte d'un groupe de reproducteurs pour un jour. */
+export function collect(c: Client, poolId: string, date: string, collected: number, damaged = 0) {
+  return c.ok('POST', '/egg-collections', { date, poolId, collected, damaged });
 }
 
 /** Retrouve une collecte par id (liste du jour de collecte). */

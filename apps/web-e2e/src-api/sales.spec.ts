@@ -18,7 +18,7 @@ test.describe.serial('Intégration : élevage en production', () => {
     await page.getByLabel('Téléphone ou e-mail').fill(s.email);
     await page.getByLabel('Mot de passe').fill(s.password);
     await page.getByRole('button', { name: 'Se connecter' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bonjour|Bon après-midi|Bonsoir/);
   };
 
   test('fiches et listes avec données : aucune erreur', async ({ page }) => {

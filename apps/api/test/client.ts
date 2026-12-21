@@ -61,15 +61,9 @@ export async function addMember(admin: Client, role: 'ADMIN' | 'MANAGER' | 'VIEW
   return { c: m, email };
 }
 
-/** Prépare la production minimale : race, groupe (1 coq + n poules), ramassages. */
-export async function production(c: Client, today: string, opts: { females?: number } = {}) {
+/** Prépare la production minimale : race et son groupe de reproducteurs (1 coq + n poules). */
+export async function production(c: Client, today: string, opts: { males?: number; females?: number } = {}) {
   const breed = await c.ok('POST', '/breeds', { name: `Race ${seq++}`, shortCode: `R${seq}`, params: { candlingDay: 7, hatchStartDay: 21, restHours: 24, closeDay: 23, turningStopDay: 18, maturityDays: 150 } });
-  const group = await c.ok('POST', '/groups', { code: `G${seq++}`, name: 'Groupe 1', breedId: breed.id });
-  const animals: any[] = [];
-  for (const sex of ['MALE', ...Array(opts.females ?? 4).fill('FEMALE')]) {
-    const a = await c.ok('POST', '/animals', { sex, breedId: breed.id, origin: 'INITIAL_IMPORT', hatchedOn: addDays(today, -300) });
-    await c.ok('POST', `/groups/${group.id}/assign`, { animalId: a.id, from: addDays(today, -60) });
-    animals.push(a);
-  }
-  return { breed, group, animals };
+  const group = await c.ok('POST', `/breeds/${breed.id}/breeder-pool/add`, { date: addDays(today, -60), type: 'PURCHASE', males: opts.males ?? 1, females: opts.females ?? 4, hatchedOn: addDays(today, -300) });
+  return { breed, group };
 }

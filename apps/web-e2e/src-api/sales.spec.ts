@@ -16,7 +16,7 @@ test.describe.serial('Intégration : élevage en production', () => {
   const login = async (page: Page) => {
     await page.goto('/connexion');
     await page.getByLabel('Téléphone ou e-mail').fill(s.email);
-    await page.getByLabel('Mot de passe').fill(s.password);
+    await page.getByLabel('Mot de passe', { exact: true }).fill(s.password);
     await page.getByRole('button', { name: 'Se connecter' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/Bonjour|Bon après-midi|Bonsoir/);
   };
@@ -25,7 +25,7 @@ test.describe.serial('Intégration : élevage en production', () => {
     const problems = watch(page);
     await login(page);
     const routes = ['/', '/alertes', '/activite', '/oeufs', '/couveuses', `/couveuses/${s.incubatorId}`, `/chargements/${s.batchId}`,
-      '/lots', `/lots/${s.lotId}`, '/reproducteurs', `/groupes/${s.groupId}`, `/animaux/${s.animalId}`,
+      '/lots', `/lots/${s.lotId}`, '/reproducteurs', `/reproducteurs/${s.poolId}`,
       '/ventes', '/ventes/disponibilites', '/ventes/prix', '/clients', `/clients/${s.customerId}`, '/argent', '/bilans', '/sante'];
     for (const r of routes) {
       const before = problems.length;
@@ -37,7 +37,8 @@ test.describe.serial('Intégration : élevage en production', () => {
     expect(problems, problems.join('\n')).toEqual([]);
   });
 
-  test('UC-11 vente rapide d’œufs de table → encaissée dans Argent', async ({ page }) => {
+  // L'écran « Vente rapide » (/ventes/rapide) a été retiré du front ; à réactiver s'il revient (F-13-6, T3.8).
+  test.fixme('UC-11 vente rapide d’œufs de table → encaissée dans Argent', async ({ page }) => {
     const problems = watch(page);
     await login(page);
     await page.goto('/ventes/rapide');

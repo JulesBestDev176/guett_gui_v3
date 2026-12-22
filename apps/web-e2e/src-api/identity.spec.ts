@@ -28,9 +28,10 @@ test('l’inscription confirme le mot de passe, garde le champ indépendant et s
   const submit = page.getByRole('button', { name: 'Créer mon élevage' });
   await expect(submit).toBeDisabled();
   await confirmation.fill('MotDePasseDifferent');
-  await expect(page.getByText('Les mots de passe ne correspondent pas.')).toBeVisible();
-  await expect(submit).toBeEnabled();
-  await submit.click();
+  await confirmation.blur();
+  await expect(page.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
+  await page.locator('input[name="terms"]').check();
+  await expect(submit).toBeDisabled();
   expect(registerBodies).toHaveLength(0);
 
   await expect(password).toHaveAttribute('type', 'password');
@@ -38,7 +39,7 @@ test('l’inscription confirme le mot de passe, garde le champ indépendant et s
   await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
   await expect(password).toHaveAttribute('type', 'text');
   await expect(confirmation).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Afficher la confirmation du mot de passe' }).click();
+  await page.getByRole('button', { name: 'Afficher la confirmation' }).click();
   await expect(confirmation).toHaveAttribute('type', 'text');
   await page.getByRole('button', { name: 'Masquer le mot de passe' }).click();
   await expect(password).toHaveAttribute('type', 'password');
@@ -74,7 +75,7 @@ test('l’acceptation d’invitation confirme le mot de passe sans l’envoyer d
   await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
   await expect(password).toHaveAttribute('type', 'text');
   await expect(confirmation).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Afficher la confirmation du mot de passe' }).click();
+  await page.getByRole('button', { name: 'Afficher la confirmation' }).click();
   await expect(confirmation).toHaveAttribute('type', 'text');
 
   await confirmation.fill('MotDePasse123');
@@ -111,7 +112,7 @@ test('la réinitialisation ne divulgue pas le jeton et refuse le formulaire sans
   await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
   await expect(password).toHaveAttribute('type', 'text');
   await expect(confirmation).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Afficher la confirmation du mot de passe' }).click();
+  await page.getByRole('button', { name: 'Afficher la confirmation' }).click();
   await expect(confirmation).toHaveAttribute('type', 'text');
 
   await confirmation.fill('MotDePasse123');

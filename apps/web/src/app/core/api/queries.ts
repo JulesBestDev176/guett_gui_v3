@@ -31,7 +31,8 @@ export function pagedQuery<T>(
     data: computed(() => request.data()?.items),
     hasNext: computed(() => request.data()?.hasNext ?? false),
     isPending: () => request.isPending(), isError: () => request.isError(),
-    error: request.error, refetch: () => request.refetch(),
+    // Lire une propriété du résultat évalue les options : à différer, sinon une clé liée à un input.required() casse à la construction.
+    error: () => request.error(), refetch: () => request.refetch(),
     page,
   };
 }

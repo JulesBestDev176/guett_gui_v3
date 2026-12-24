@@ -131,7 +131,6 @@ export function seedDb(today: LocalDate): Db {
       const key = `${g.breedId}`;
       const { period, isNew } = lotPeriodFor(d, settings.eggLotDays, openLots[key] ?? null);
       if (isNew) {
-        const year = Number(d.slice(0, 4));
         const breed = g.breedId === gol.id ? gol : rbw;
         lotSeq[key] = (lotSeq[key] ?? 0) + 1;
         const lot = { id: newId(), ...audit(A, d, '07:40'), code: eggLotCode(breed.shortCode, lotSeq[key]!), breedId: g.breedId, poolId: null, startDate: period.startDate, endDate: period.endDate, lotDays: period.lotDays };

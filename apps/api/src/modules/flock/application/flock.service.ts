@@ -316,7 +316,7 @@ export class FlockService implements OnModuleInit {
       const total = i.males + i.females;
       if (total > l.currentCount) conflict('INSUFFICIENT_AVAILABLE', `Le lot n'a que ${l.currentCount} sujets`);
       await this.decrement(db, l.id, total, i.date, 'PROMOTION', `${i.males}♂ ${i.females}♀`);
-      await this.breeding.addToPool(db, l.breedId, i.males, i.females, i.date as LocalDate, l.id);
+      await this.breeding.addToPool(db, l.breedId, i.males, i.females, i.date as LocalDate, l.id, toLocal(l.hatchedOn));
       await this.audit.log(db, { entityType: 'RearingLot', entityId: l.id, summary: `a promu ${total} sujets de ${l.code} vers les reproducteurs (${i.males}♂ ${i.females}♀)`, route: `/lots/${l.id}`, action: 'ACTION' });
       return this.lotDto(db, l.id);
     });

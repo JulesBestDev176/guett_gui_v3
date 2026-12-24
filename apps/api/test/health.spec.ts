@@ -19,12 +19,13 @@ describe('Santé (R-S)', () => {
     expect(after.deaths).toBe(2);
   });
 
-  it('R-S-1 un décès peut viser un animal ; cause suspectée et confirmée restent distinctes', async () => {
+  it('R-S-1 un décès peut viser les reproducteurs ; cause suspectée et confirmée restent distinctes', async () => {
     const { c, today } = await sharedFarm();
-    const { animals } = await production(c, today, { females: 1 });
-    const hen = animals[1];
-    await c.ok('POST', `/animals/${hen.id}/events`, { type: 'DEATH', date: today, reason: 'Trouvée morte' });
-    expect((await c.ok('GET', `/animals/${hen.id}`)).status).toBe('DEAD');
+    const { group } = await production(c, today, { females: 1 });
+    const pool = await c.ok('POST', `/breeder-pools/${group.id}/exits`, { date: today, type: 'DEATH', sex: 'FEMALE', quantity: 1, reason: 'Trouvée morte' });
+    expect(pool.females).toBe(0);
+    expect(pool.events.find((e: any) => e.type === 'DEATH')).toMatchObject({ date: today, sex: 'FEMALE', quantity: 1, reason: 'Trouvée morte' });
+    expect((await c.post(`/breeder-pools/${group.id}/exits`, { date: today, type: 'DEATH', sex: 'FEMALE', quantity: 1 })).status).toBe(409);
     // Épisode sur un lot : soupçon puis diagnostic confirmé, deux champs ; les décès de la période y sont comptés.
     const { lot } = await rearingLot(c, today, 30);
     const ep = await c.ok('POST', '/health/episodes', { target: { kind: 'LOT', ref: lot.id }, startedOn: today, symptoms: ['Diarrhée'], suspicion: 'Coccidiose' });
@@ -39,8 +40,8 @@ describe('Santé (R-S)', () => {
   it('R-S-2 un traitement a une cible, un produit, une dose saisie et l’origine du conseil obligatoire', async () => {
     const { c, today } = await sharedFarm();
     const { lot } = await rearingLot(c, today, 20);
-    const { group, animals } = await production(c, today, { females: 1 });
-    const targets = [{ kind: 'LOT', ref: lot.id }, { kind: 'GROUP', ref: group.id }, { kind: 'ANIMAL', ref: animals[0].id }];
+    const { group } = await production(c, today, { females: 1 });
+    const targets = [{ kind: 'LOT', ref: lot.id }, { kind: 'BREEDER_POOL', ref: group.id }];
     for (const target of targets) {
       const ep = await c.ok('POST', '/health/episodes', { target, startedOn: today, symptoms: ['Toux'] });
       const t = { date: today, productName: 'Oxytétracycline', dose: '1 g par litre d’eau', adviceSource: 'VETERINARIAN' };

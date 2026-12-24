@@ -14,7 +14,7 @@ describe('Lots d’élevage (R-L)', () => {
     const lot = await c.ok('POST', '/transfers', { date: today, sources: [{ batchId: b.id, quantity: 20 }], target: { kind: 'NEW', housingId: h.id }, vaccinate: false });
     expect(lot.initial).toBe(20);
     expect(lot.current).toBe(20);
-    expect(lot.origins).toEqual([{ batchCode: expect.any(String), quantity: 20 }]);
+    expect(lot.origins).toEqual([{ batchId: b.id, batchCode: expect.any(String), quantity: 20 }]);
     // Plus que les vivants restants (10) : refusé, rien n'est sorti.
     const over = await c.post('/transfers', { date: today, sources: [{ batchId: b.id, quantity: 11 }], target: { kind: 'EXISTING', lotId: lot.id }, vaccinate: false });
     expect(over.status).toBe(409);
@@ -97,7 +97,7 @@ describe('Lots d’élevage (R-L)', () => {
     await c.ok('POST', `/rearing-lots/${lot.id}/adjust`, { date: today, delta: 2, reason: 'Recomptage' });
     await c.ok('POST', `/rearing-lots/${lot.id}/adjust`, { date: today, delta: -1, reason: 'Recomptage' });
     await c.ok('POST', `/rearing-lots/${lot.id}/split`, { date: today, males: 5, females: 0 });
-    await c.ok('POST', `/rearing-lots/${lot.id}/promote`, { date: today, count: 1, sex: 'FEMALE' });
+    await c.ok('POST', `/rearing-lots/${lot.id}/promote`, { date: today, males: 0, females: 1 });
     await c.ok('POST', '/quick-sales', { date: today, breedId: breed.id, product: 'BIRD', ageBracketId: null, quantity: 4, unitPriceMinor: 1000, methodId: method.id, lotId: lot.id });
     const l = await lotOf(c, lot.id);
     expect(l.initial).toBe(50);
@@ -146,37 +146,31 @@ describe('Lots d’élevage (R-L)', () => {
     }
   });
 
-  it('R-L-6 promotion : le lot diminue d’un par sujet ; l’animal hérite race, date d’éclosion et pères probables', async () => {
+  it('R-L-6 promotion : le lot diminue du nombre promu ; le groupe de la race reçoit des « nés ici » datés de l’éclosion du lot', async () => {
     const { c, today } = await sharedFarm();
     const { lot, breed, group } = await rearingLot(c, today, 10);
-    const before = await c.ok<any[]>('GET', '/animals');
-    const after = await c.ok('POST', `/rearing-lots/${lot.id}/promote`, { date: today, count: 2, sex: 'MALE' });
-    expect(after.current).toBe(8);
-    const born = (await c.ok<any[]>('GET', '/animals')).filter((a) => !before.some((b) => b.id === a.id));
-    expect(born).toHaveLength(2);
-    const sires = (await c.ok<any[]>('GET', '/animals')).filter((a) => before.some((b) => b.id === a.id) && a.sex === 'MALE');
-    for (const a of born) {
-      expect(a.origin).toBe('BORN_ON_FARM');
-      expect(a.breedId).toBe(breed.id);
-      expect(a.sex).toBe('MALE');
-      expect(a.hatchedOn).toBe(lot.hatchedOn);
-      // Le coq du groupe d'origine des œufs est un père probable.
-      expect(a.probableSires.length).toBeGreaterThan(0);
-      expect(sires.some((s) => a.probableSires.includes(s.id) || a.probableSires.includes(s.tag))).toBe(true);
+    const after = await c.ok('POST', `/rearing-lots/${lot.id}/promote`, { date: today, males: 2, females: 3 });
+    expect(after.current).toBe(5);
+    const pool = await c.ok('GET', `/breeder-pools/${group.id}`);
+    expect(pool.breedId).toBe(breed.id);
+    expect({ males: pool.males, females: pool.females }).toEqual({ males: group.males + 2, females: group.females + 3 });
+    const born = pool.events.filter((e: any) => e.type === 'BORN');
+    expect(born.map((e: any) => [e.sex, e.quantity]).sort()).toEqual([['FEMALE', 3], ['MALE', 2]]);
+    for (const e of born) {
+      expect(e.date).toBe(today);
+      expect(e.hatchedOn).toBe(lot.hatchedOn);
     }
-    void group;
+    expect((await c.post(`/rearing-lots/${lot.id}/promote`, { date: today, males: 6, females: 0 })).status).toBe(409);
+    expect((await c.post(`/rearing-lots/${lot.id}/promote`, { date: today, males: 0, females: 0 })).status).toBe(422);
   });
 
-  it('R-L-6 promotion depuis un sous-lot trié : les pères probables restent connus', async () => {
+  it('R-L-6 promotion depuis un sous-lot trié : la date d’éclosion d’origine est conservée', async () => {
     const { c, today } = await sharedFarm();
-    const { lot } = await rearingLot(c, today, 10);
+    const { lot, group } = await rearingLot(c, today, 10);
     const [females] = await c.ok<any[]>('POST', `/rearing-lots/${lot.id}/split`, { date: today, males: 0, females: 6 });
-    const before = await c.ok<any[]>('GET', '/animals');
-    await c.ok('POST', `/rearing-lots/${females.id}/promote`, { date: today, count: 1, sex: 'FEMALE' });
-    const born = (await c.ok<any[]>('GET', '/animals')).filter((a) => !before.some((b) => b.id === a.id));
-    expect(born).toHaveLength(1);
-    expect(born[0].hatchedOn).toBe(lot.hatchedOn);
-    expect(born[0].probableSires.length).toBeGreaterThan(0);
+    await c.ok('POST', `/rearing-lots/${females.id}/promote`, { date: today, males: 0, females: 1 });
+    const pool = await c.ok('GET', `/breeder-pools/${group.id}`);
+    expect(pool.events.filter((e: any) => e.type === 'BORN')).toEqual([expect.objectContaining({ sex: 'FEMALE', quantity: 1, hatchedOn: lot.hatchedOn })]);
     expect((await lotOf(c, females.id)).current).toBe(5);
   });
 

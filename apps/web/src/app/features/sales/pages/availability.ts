@@ -59,7 +59,7 @@ import { breedsQuery, whatsappLink } from '../data-access/sales';
       } @else if (row(); as r) {
 
         <!-- Tableau certain / prévu / réservé -->
-        <div class="card-flush mt-4">
+        <div class="card-flush mt-3">
           <div class="row !min-h-14">
             <span class="row-main">{{ stockLabel(r) }}</span>
             <b class="tnum">{{ r.certain }}</b>

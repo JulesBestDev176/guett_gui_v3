@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query-experimental';
@@ -227,21 +227,24 @@ export class RegisterPage {
     farm: false, name: false, id: false, pw: false, confirm: false, terms: false,
   };
 
-  protected readonly strength = computed(() => passwordStrength(this.password));
-  protected readonly strengthColor = computed(() => {
+  // `password` est lié par ngModel (pas un signal) : un computed() resterait figé sur sa première lecture.
+  protected strength(): number {
+    return passwordStrength(this.password);
+  }
+  protected strengthColor(): string {
     const s = this.strength();
     if (s <= 1) return 'bg-bad';
     if (s === 2) return 'bg-soon';
     if (s === 3) return 'bg-income';
     return 'bg-good';
-  });
-  protected readonly strengthLabel = computed(() => {
+  }
+  protected strengthLabel(): string {
     const s = this.strength();
     if (s <= 1) return 'Très faible — ajoutez des chiffres, majuscules ou symboles.';
     if (s === 2) return 'Faible — allongez le mot de passe.';
     if (s === 3) return 'Correct.';
     return 'Fort.';
-  });
+  }
 
   protected get canSubmit(): boolean {
     return !!this.farmName.trim() &&
@@ -255,7 +258,7 @@ export class RegisterPage {
 
   protected phonePlaceholder(): string {
     const country = this.countries.data()?.find((c) => c.countryCode === this.countryCode);
-    if (!country) return '+221 77 000 00 00';
+    if (!country) return '';
     if (!isSupportedCountry(country.countryCode)) return '';
     return parsePhoneNumberFromString(country.phoneExample ?? '', country.countryCode as never)
       ?.formatInternational() ?? '';

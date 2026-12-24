@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test';
  * aucune erreur dans la console (forme des réponses identique au mode démo).
  */
 const ROUTES = ['/', '/alertes', '/activite', '/synchronisation', '/plus', '/compte', '/oeufs', '/oeufs/ponte', '/oeufs/sortie',
-  '/couveuses', '/lots', '/lots/deces', '/reproducteurs', '/animaux/nouveau', '/ventes', '/ventes/disponibilites',
-  '/ventes/commandes/nouvelle', '/ventes/rapide', '/ventes/prix', '/clients', '/argent', '/argent/depense', '/stocks',
+  '/couveuses', '/lots', '/lots/deces', '/reproducteurs', '/ventes', '/ventes/disponibilites',
+  '/ventes/commandes/nouvelle', '/ventes/prix', '/clients', '/argent', '/argent/depense', '/stocks',
   '/sante', '/sante/episodes/nouveau', '/bilans', '/parametres', '/parametres/elevage', '/parametres/membres',
   '/parametres/races', '/parametres/couveuses', '/parametres/batiments'];
 
@@ -18,10 +18,11 @@ test('tous les écrans répondent sans erreur sur l’API', async ({ page }) => 
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message.slice(0, 200)}`));
 
   await page.goto('/inscription');
-  await page.getByLabel('Nom de l’élevage').fill('Ferme Scan');
+  await page.getByLabel("Nom de l'élevage").fill('Ferme Scan');
   await page.getByLabel('Votre nom').fill('Moussa Scan');
   await page.getByLabel('Téléphone ou e-mail').fill(email);
-  await page.getByLabel('Mot de passe').fill('motdepasse1');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse1');
+  await page.getByLabel('Confirmer le mot de passe', { exact: true }).fill('motdepasse1');
   await page.locator('input[name="terms"]').check();
   await page.getByRole('button', { name: 'Créer mon élevage' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Paramètres');

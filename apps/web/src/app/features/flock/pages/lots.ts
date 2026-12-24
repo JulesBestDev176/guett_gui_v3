@@ -12,7 +12,7 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Lots" kicker="Production" [main]="true" />
+    <gg-page-header title="Lots" [main]="true" />
     <div class="page">
       <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">
@@ -30,6 +30,7 @@ import { Pager } from '../../../shared/ui/pager';
               <span class="row-icon"><gg-icon [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [badge]="l.healthAlert ? 'bad' : null" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
+                @if (l.bracketLabel) { <span class="row-sub block">Tranche de prix · {{ l.bracketLabel }}</span> }
                 <span class="row-sub block">{{ ageLabel(l.ageDays) }} · {{ l.housingName ?? 'sans bâtiment' }}{{ l.sex !== 'MIXED' ? ' · ' + (l.sex === 'MALE' ? 'coqs' : 'poules') : '' }}</span>
               </span>
               <span class="text-right"><b class="tnum block text-[18px]">{{ l.current }}</b>@if (l.reserved) { <span class="text-[13px] text-soon">{{ l.reserved }} réservés</span> }</span>
@@ -41,7 +42,7 @@ import { Pager } from '../../../shared/ui/pager';
 
       <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
 
-      <details class="card mt-4">
+      <details class="card mt-3">
         <summary class="min-h-11 cursor-pointer py-2 font-semibold">
           Éclosions historiques
           @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(summary.data()?.historical ?? 0) }} éclos</span> }

@@ -17,11 +17,11 @@ const TASK_ICON: Record<TaskKind, IconName> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <header class="flex items-center gap-1 pb-2 pt-[max(14px,env(safe-area-inset-top))]">
-        <a routerLink="/plus" class="mr-2 rounded-full" aria-label="Menu et compte"><gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="44" /></a>
+      <header class="flex items-center gap-2 pb-3 pt-[max(14px,env(safe-area-inset-top))]">
+        <a routerLink="/plus" class="mr-1 rounded-full ring-2 ring-brand-tint ring-offset-2 ring-offset-canvas" aria-label="Menu et compte"><gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="46" /></a>
         <div class="min-w-0 flex-1">
           <p class="text-[13px] font-medium text-detail first-letter:uppercase">{{ dateLabel() }}</p>
-          <h1 class="truncate text-[22px] font-extrabold">Bonjour {{ session.firstName() }}</h1>
+          <h1 class="truncate text-[22px] font-extrabold leading-tight">{{ greeting() }}, {{ session.firstName() }}</h1>
         </div>
         <gg-sync /><gg-bell />
       </header>
@@ -61,7 +61,7 @@ const TASK_ICON: Record<TaskKind, IconName> = {
 
         <h2 class="section-title">Production sur la période</h2>
         @if (productionTotals(); as totals) {
-          <section class="grid grid-cols-2 gap-2.5" aria-label="Production sur la période">
+          <section class="grid grid-cols-2 gap-3" aria-label="Production sur la période">
             <a routerLink="/oeufs" class="kpi"><span class="kpi-value">{{ fmt.number(totals.eggs) }}</span><span class="kpi-label">Œufs collectés</span></a>
             <a routerLink="/ventes" class="kpi"><span class="kpi-value">{{ fmt.number(totals.birdsSold) }}</span><span class="kpi-label">Sujets livrés</span></a>
           </section>
@@ -69,14 +69,20 @@ const TASK_ICON: Record<TaskKind, IconName> = {
           <gg-state kind="error" message="Impossible de charger la production."><button retry class="btn btn-outline" (click)="production.refetch()">Réessayer</button></gg-state>
         } @else { <gg-state kind="loading" /> }
 
-        <h2 class="section-title">Stock actuel <a routerLink="/oeufs" class="font-sans text-[14px] font-semibold text-brand-text">Détails</a></h2>
-        <section class="grid grid-cols-3 gap-2.5" aria-label="Stock actuel et places disponibles">
-          <a routerLink="/oeufs" class="kpi"><span class="tile !size-10"><gg-icon name="egg" [size]="24" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.eggsInStock) }}</span><span class="kpi-label">Œufs</span></a>
-          <a routerLink="/couveuses" class="kpi"><span class="tile !size-10"><gg-icon name="incubator" [size]="22" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.freePlaces) }}</span><span class="kpi-label">Places libres</span></a>
-          <a routerLink="/lots" class="kpi"><span class="tile !size-10"><gg-icon name="chick" [size]="24" /></span><span class="kpi-value mt-1">{{ fmt.number(t.kpis.chicks) }}</span><span class="kpi-label">Poussins</span></a>
+        <h2 class="section-title">Stock actuel <a routerLink="/oeufs" class="font-sans text-[14px] font-semibold text-brand-text no-underline">Détails →</a></h2>
+        <section class="grid grid-cols-3 gap-3" aria-label="Stock actuel et places disponibles">
+          <a routerLink="/oeufs" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="egg" [size]="24" /></span><span class="kpi-value">{{ fmt.number(t.kpis.eggsInStock) }}</span><span class="kpi-label">Œufs</span></a>
+          <a routerLink="/couveuses" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="incubator" [size]="22" /></span><span class="kpi-value">{{ fmt.number(t.kpis.freePlaces) }}</span><span class="kpi-label">Places libres</span></a>
+          <a routerLink="/lots" class="kpi !gap-3 !pb-4"><span class="tile !size-10"><gg-icon name="chick" [size]="24" /></span><span class="kpi-value">{{ fmt.number(t.kpis.chicks) }}</span><span class="kpi-label">Poussins</span></a>
         </section>
 
-        <h2 class="section-title">À faire aujourd’hui <small>{{ t.doneCount }} sur {{ t.doneCount + t.tasks.length }} {{ t.doneCount > 1 ? 'faits' : 'fait' }}</small></h2>
+        <h2 class="section-title">À faire aujourd’hui</h2>
+        @if (t.doneCount + t.tasks.length > 0) {
+          <div class="mb-3 flex items-center gap-3">
+            <div class="gauge flex-1"><span [style.width.%]="t.tasks.length === 0 ? 100 : (t.doneCount / (t.doneCount + t.tasks.length)) * 100" class="!bg-good"></span></div>
+            <span class="tnum text-[13px] font-semibold text-detail">{{ t.doneCount }}/{{ t.doneCount + t.tasks.length }}</span>
+          </div>
+        }
         @if (t.tasks.length) {
           <div class="card-flush">
             @for (task of t.tasks; track task.id) {
@@ -91,13 +97,13 @@ const TASK_ICON: Record<TaskKind, IconName> = {
             }
           </div>
         } @else {
-          <div class="alert alert-good items-center"><gg-icon name="check" /><span class="font-medium">Tout est fait pour aujourd’hui.</span></div>
+          <div class="alert alert-good items-center gap-3"><gg-icon name="check" [size]="22" /><span class="font-semibold">Tout est fait pour aujourd’hui !</span></div>
         }
 
         <h2 class="section-title">Accès rapide</h2>
-        <nav class="grid grid-cols-4 gap-2.5" aria-label="Accès rapide">
+        <nav class="grid grid-cols-4 gap-2" aria-label="Accès rapide">
           @for (l of shortcuts; track l.path) {
-            <a [routerLink]="l.path" class="flex flex-col items-center gap-1.5 rounded-[18px] border border-line bg-white px-0.5 py-3 text-center text-[11px] font-medium leading-tight text-ink-2 no-underline hover:bg-tile-2">
+            <a [routerLink]="l.path" class="flex flex-col items-center gap-2 rounded-[var(--radius-card)] bg-white px-1 py-3.5 text-center text-[12px] font-medium leading-tight text-ink-2 no-underline shadow-[var(--shadow-card)] transition-all duration-150 hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 active:translate-y-0">
               <span class="tile !size-10"><gg-icon [name]="l.icon" [size]="22" /></span>{{ l.label }}
             </a>
           }
@@ -174,6 +180,10 @@ export class TodayPage {
     { path: '/parametres', label: 'Réglages', icon: 'settings' },
   ];
   protected readonly dateLabel = computed(() => this.fmt.day(this.q.data()?.date ?? this.fmt.today(), { relative: false, weekday: true }));
+  protected readonly greeting = computed(() => {
+    const h = new Date().getHours();
+    return h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+  });
 
   icon(k: TaskKind): IconName {
     return TASK_ICON[k] ?? 'list';

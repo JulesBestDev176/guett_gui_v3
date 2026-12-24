@@ -58,8 +58,8 @@ export class BreedingFacade {
   }
 
   /** Transfère N♂ + M♀ d'un lot vers le pool de la race (appelé par FlockService.promote). */
-  async addToPool(db: Db, breedId: string, males: number, females: number, date: LocalDate, lotId: string): Promise<void> {
-    return this.service.promoteToPool(db, breedId, males, females, date, lotId);
+  async addToPool(db: Db, breedId: string, males: number, females: number, date: LocalDate, lotId: string, hatchedOn: LocalDate): Promise<void> {
+    return this.service.promoteToPool(db, breedId, males, females, date, lotId, hatchedOn);
   }
 
   /** Retourne l'id du pool d'une race (utile pour la collecte d'œufs). */

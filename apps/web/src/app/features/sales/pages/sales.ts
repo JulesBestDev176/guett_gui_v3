@@ -16,11 +16,16 @@ import { Pager } from '../../../shared/ui/pager';
     <gg-page-header title="Ventes" [main]="true" />
     <div class="page">
       @if (session.canWrite()) {
-        <a routerLink="/ventes/commandes/nouvelle" class="choice !items-center !text-center w-full"><gg-icon name="calendar" badge="plus" [size]="28" /><b>Nouvelle commande</b></a>
+        <a routerLink="/ventes/commandes/nouvelle" class="btn btn-primary !min-h-14"><gg-icon name="plus" [size]="22" [stroke]="2.25" />Nouvelle commande</a>
       }
-      <a routerLink="/ventes/disponibilites" class="card mt-3 flex items-center gap-3"><gg-icon name="share" /><span class="flex-1 font-medium">Disponibilités de la semaine</span><gg-icon name="chevron" [size]="20" color="var(--color-dash)" /></a>
 
-      <div class="mt-5"><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
+      <a routerLink="/ventes/disponibilites" class="card mt-3 flex items-center gap-3 no-underline">
+        <span class="tile !size-10"><gg-icon name="share" [size]="20" /></span>
+        <span class="flex-1"><span class="row-title block">Disponibilités</span><span class="row-sub block">Voir ce qui est vendable cette semaine</span></span>
+        <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
+      </a>
+
+      <div class="mt-4"><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucune commande" icon="calendar" /></div> }
       @else {

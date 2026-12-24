@@ -33,7 +33,7 @@ export default defineConfig({
   },
   webServer: {
     // Les parcours tournent sur l'API simulée du navigateur (configuration de développement).
-    command: 'npx nx run web:serve --configuration=development',
+    command: 'npx nx run web:serve:development',
     url: getReadyUrl('http://localhost:4200'),
     reuseExistingServer: true,
     cwd: workspaceRoot,

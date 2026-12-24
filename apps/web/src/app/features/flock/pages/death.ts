@@ -26,13 +26,13 @@ import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../sha
             </button>
           }
         </div>
-        <div class="card mt-4 py-6">
+        <div class="card mt-3 py-6">
           <p class="mb-4 text-center text-[15px] text-text">Morts</p>
           <gg-stepper size="lg" [(value)]="qty" [min]="1" [max]="selected()?.current ?? 1" label="Nombre de morts" />
         </div>
         <span class="label mt-4">Cause (si connue)</span>
         <gg-chips [options]="causes" [(value)]="cause" label="Cause" />
-        @if (bigLoss()) { <p class="alert alert-soon mt-4">C’est beaucoup d’un coup. Pensez à signaler un problème de santé et à appeler un vétérinaire.</p> }
+        @if (bigLoss()) { <p class="alert alert-soon mt-3">C’est beaucoup d’un coup. Pensez à signaler un problème de santé et à appeler un vétérinaire.</p> }
       } @else { <gg-state kind="loading" /> }
     </div>
     <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!lotId() || !qty() || saving()" (click)="submit()">Noter {{ qty() }} {{ qty() > 1 ? 'morts' : 'mort' }}</button></div>

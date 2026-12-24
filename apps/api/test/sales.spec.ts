@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+﻿import { describe, expect, it, vi } from 'vitest';
 import { addDays, type Client, production } from './client';
 import { bracketFor, customer, freshFarm, lotOf, paymentMethod, rearingLot, sharedFarm } from './support-business';
 
@@ -125,8 +125,8 @@ describe('Ventes (R-V)', () => {
     const { breed, group } = await production(c, today);
     const method = await paymentMethod(c);
     void method;
-    await c.ok('POST', '/egg-collections', { date: addDays(today, -10), groupId: group.id, collected: 30, damaged: 0 });
-    await c.ok('POST', '/egg-collections', { date: addDays(today, -2), groupId: group.id, collected: 42, damaged: 2 });
+    await c.ok('POST', '/egg-collections', { date: addDays(today, -10), poolId: group.id, collected: 30, damaged: 0 });
+    await c.ok('POST', '/egg-collections', { date: addDays(today, -2), poolId: group.id, collected: 42, damaged: 2 });
     // Ponte moyenne sur 14 jours = (30 + 40) / 14 = 5 œufs utilisables par jour.
     let hatching = await eggRow(c, breed.id, today, 'HATCHING_EGG');
     expect(hatching.certain).toBe(40); // les œufs de J-10 sont trop vieux pour couver
@@ -152,8 +152,8 @@ describe('Ventes (R-V)', () => {
     const { c, today } = await sharedFarm();
     const { breed, group } = await production(c, today);
     const method = await paymentMethod(c);
-    const old = await c.ok('POST', '/egg-collections', { date: addDays(today, -3), groupId: group.id, collected: 20, damaged: 0 });
-    const recent = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), groupId: group.id, collected: 20, damaged: 0 });
+    const old = await c.ok('POST', '/egg-collections', { date: addDays(today, -3), poolId: group.id, collected: 20, damaged: 0 });
+    const recent = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), poolId: group.id, collected: 20, damaged: 0 });
     await c.ok('POST', '/quick-sales', { date: today, breedId: breed.id, product: 'TABLE_EGG', ageBracketId: null, quantity: 25, unitPriceMinor: 100, methodId: method.id });
     expect((await collectionOn(c, addDays(today, -3), old.id)).available).toBe(0);
     expect((await collectionOn(c, addDays(today, -1), recent.id)).available).toBe(15);
@@ -167,8 +167,8 @@ describe('Ventes (R-V)', () => {
     const { c, today } = await sharedFarm();
     const { breed, group } = await production(c, today);
     const method = await paymentMethod(c);
-    const tooOld = await c.ok('POST', '/egg-collections', { date: addDays(today, -9), groupId: group.id, collected: 20, damaged: 0 });
-    const fresh = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), groupId: group.id, collected: 10, damaged: 0 });
+    const tooOld = await c.ok('POST', '/egg-collections', { date: addDays(today, -9), poolId: group.id, collected: 20, damaged: 0 });
+    const fresh = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), poolId: group.id, collected: 10, damaged: 0 });
     const sale = (quantity: number, product = 'HATCHING_EGG', breedId = breed.id) => c.post('/quick-sales', { date: today, breedId, product, ageBracketId: null, quantity, unitPriceMinor: 150, methodId: method.id });
     expect((await sale(12)).status).toBe(409);
     expect((await sale(8)).status).toBe(201);
@@ -176,12 +176,8 @@ describe('Ventes (R-V)', () => {
     expect((await collectionOn(c, addDays(today, -1), fresh.id)).available).toBe(2);
     // Groupe sans coq : œufs non fécondés, jamais vendus à couver (mais à manger, oui).
     const b2 = await c.ok('POST', '/breeds', { name: `Race sans coq ${Date.now()}`, shortCode: `SC${Math.floor(Math.random() * 900 + 100)}`, params: { candlingDay: 7, hatchStartDay: 21, restHours: 24, closeDay: 23, turningStopDay: 18, maturityDays: 150 } });
-    const g2 = await c.ok('POST', '/groups', { code: `GS${Math.floor(Math.random() * 9000)}`, name: 'Poules seules', breedId: b2.id });
-    for (let k = 0; k < 2; k++) {
-      const a = await c.ok('POST', '/animals', { sex: 'FEMALE', breedId: b2.id, origin: 'INITIAL_IMPORT', hatchedOn: addDays(today, -300) });
-      await c.ok('POST', `/groups/${g2.id}/assign`, { animalId: a.id, from: addDays(today, -60) });
-    }
-    const nf = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), groupId: g2.id, collected: 10, damaged: 0 });
+    const g2 = await c.ok('POST', `/breeds/${b2.id}/breeder-pool/add`, { date: addDays(today, -60), type: 'PURCHASE', males: 0, females: 2, hatchedOn: addDays(today, -300) });
+    const nf = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), poolId: g2.id, collected: 10, damaged: 0 });
     expect(nf.fertility).toBe('NON_FERTILE');
     expect((await sale(1, 'HATCHING_EGG', b2.id)).status).toBe(409);
     expect((await sale(4, 'TABLE_EGG', b2.id)).status).toBe(201);

@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { breederEventCounts, type AddBreedersInput, type Breed as BreedDto, type BreederPool as PoolDto, type BreedInput, type BreederExitInput, type BreederEventEditInput } from '@guettgui/contracts';
 import type { LocalDate } from '@guettgui/domain';
-import { AuditService, created, touched } from '../../../core/audit.service';
+import { AuditService, created, touched, type Change } from '../../../core/audit.service';
 import { Context } from '../../../core/context';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { FarmTime } from '../../../core/farm-time.service';
-import { MetaService } from '../../../core/meta.service';
+import { checkVersion, MetaService } from '../../../core/meta.service';
 import { PrismaService, type Db } from '../../../core/prisma.service';
 import { SequenceService } from '../../../core/sequence.service';
 import { Prisma } from '../../../generated/prisma/client';
@@ -79,13 +79,15 @@ export class BreedingService {
     const farmId = Context.farmId();
     const row = await this.prisma.tx(async (db) => {
       const b = (await db.breed.findFirst({ where: { id, farmId } })) ?? notFound('Race');
+      checkVersion(b);
       if (i.shortCode && i.shortCode !== b.shortCode && (await db.breed.findFirst({ where: { farmId, shortCode: i.shortCode } }))) conflict('VALIDATION_FAILED', 'Ce code est déjà utilisé');
+      const changes: Change[] = Object.entries(i).filter(([, v]) => v !== undefined).map(([k, v]) => ({ field: k, before: (b as unknown as Record<string, unknown>)[k], after: v }));
       const params = i.params ? { ...(b.params as Record<string, unknown>), ...i.params } : (b.params as Prisma.InputJsonValue);
       const updated = await db.breed.update({
         where: { id: b.id },
         data: { name: i.name ?? undefined, shortCode: i.shortCode ?? undefined, notes: i.notes ?? undefined, params: params as Prisma.InputJsonValue, ...touched() },
       });
-      await this.audit.log(db, { entityType: 'Breed', entityId: b.id, summary: `a modifié la race ${updated.name}`, route: '/parametres/races', action: 'UPDATE' });
+      await this.audit.log(db, { entityType: 'Breed', entityId: b.id, summary: `a modifié la race ${updated.name}`, route: '/parametres/races', action: 'UPDATE', changes });
       return updated;
     });
     return this.view.breed(row);
@@ -218,14 +220,15 @@ export class BreedingService {
   }
 
   /** Appelée par la façade lors d'une promotion de lot → pool. Dans la transaction de l'appelant. */
-  async promoteToPool(db: Db, breedId: string, males: number, females: number, date: LocalDate, lotId: string): Promise<void> {
+  async promoteToPool(db: Db, breedId: string, males: number, females: number, date: LocalDate, lotId: string, hatchedOn: LocalDate): Promise<void> {
     const farmId = Context.farmId();
     const p = await this.findOrCreatePool(db, breedId);
     await db.breederPool.update({
       where: { id: p.id },
       data: { maleCount: { increment: males }, femaleCount: { increment: females }, ...touched() },
     });
-    if (males > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(date), type: 'BORN', sex: 'MALE', quantity: males, lotId, subGroup: null, reason: null } });
-    if (females > 0) await db.breederPoolEvent.create({ data: { ...created(), farmId, poolId: p.id, date: fromLocal(date), type: 'BORN', sex: 'FEMALE', quantity: females, lotId, subGroup: null, reason: null } });
+    const born = { ...created(), farmId, poolId: p.id, date: fromLocal(date), hatchedOn: fromLocal(hatchedOn), type: 'BORN' as const, lotId, subGroup: null, reason: null };
+    if (males > 0) await db.breederPoolEvent.create({ data: { ...born, sex: 'MALE', quantity: males } });
+    if (females > 0) await db.breederPoolEvent.create({ data: { ...born, sex: 'FEMALE', quantity: females } });
   }
 }

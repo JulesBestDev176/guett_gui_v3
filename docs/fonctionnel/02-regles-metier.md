@@ -30,21 +30,23 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 | R-M-3   | Une invitation expire [72 h] et ne sert qu'une fois.                                        |
 | R-M-4   | Un membre désactivé perd l'accès immédiatement (sessions révoquées).                         |
 
-## Cheptel, générations, groupes
+## Reproducteurs (groupe par race)
+
+Les reproducteurs ne sont pas identifiés individuellement : chaque race a **un** groupe de reproducteurs, compté en mâles et femelles, dont l'historique est fait d'entrées (achat, nés ici) et de sorties (décès, vente, réforme).
 
 | ID      | Règle                                                                                                                                                                     |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-C-1   | Un animal acheté (mâle **ou** femelle) a un fournisseur, une date d'achat et une lignée déclarée (« inconnue » autorisée mais signalée). Génération = G0.           |
+| R-C-1   | Une entrée de reproducteurs (achat ou nés ici) a une date qui n'est pas dans le futur, au moins un mâle ou une femelle, et une date d'éclosion facultative jamais postérieure à l'entrée. |
 | R-C-1b  | Les préférences d'origine (mâles achetés, femelles gardées…) n'interdisent aucune saisie : elles orientent seulement les recommandations du plan de renouvellement. |
-| R-C-1c  | Un groupe a une seule race ; un reproducteur affecté doit être de cette race (sinon avertissement et confirmation, pour les croisements volontaires).               |
-| R-C-2   | Un animal né ici a un lot d'élevage d'origine ; génération = max(génération des parents connus ou probables) + 1.                                                         |
-| R-C-3   | **Pères probables** d'un sujet né ici = mâles affectés au groupe d'origine des œufs, à la date de collecte des œufs de son chargement d'origine. Jamais présentés comme certains. |
-| R-C-4   | Une affectation à un groupe a une date de début ; la fin d'une affectation précède le début de la suivante (pas de double appartenance simultanée).                       |
-| R-C-5   | La composition d'un groupe à une date D = affectations avec `début ≤ D` et (`fin` vide ou `fin ≥ D`).                                                                     |
+| R-C-1c  | Un seul groupe de reproducteurs par race et par élevage : toute entrée d'une race va dans son groupe, créé au besoin.                                              |
+| R-C-2   | Un reproducteur né ici vient d'une promotion d'un lot d'élevage (R-L-6) : l'entrée « né ici » est rattachée au lot et porte sa date d'éclosion. Génération = max(génération des parents connus ou probables) + 1 (calcul de `libs/domain`, non affiché tant que les reproducteurs ne sont pas identifiés). |
+| R-C-5   | Effectif d'un groupe, par sexe = Σ entrées − Σ sorties ; jamais négatif, y compris en saisies simultanées ; une correction d'historique qui le rendrait négatif est refusée.  |
 | R-C-6   | Ratio affiché = femelles actives / mâles actifs ; alerte si aucun mâle actif ou si le ratio sort de [3–5].                                                                |
-| R-C-7   | Avertissement de consanguinité si le mâle est père certain/probable, grand-père certain/probable d'une femelle du groupe, ou de même lignée déclarée que le père d'une femelle. L'éleveur confirme avec motif ; la décision est tracée. |
-| R-C-8   | « Aucun risque connu » n'est jamais affiché si la généalogie d'un des animaux est incomplète : on affiche « données insuffisantes » et ce qui manque.                      |
-| R-C-9   | Un animal vendu, mort ou réformé ne peut plus être affecté ; ses affectations ouvertes sont fermées à la date de l'événement.                                              |
+| R-C-7   | *Suspendue tant que les reproducteurs ne sont pas identifiés.* Avertissement de consanguinité si le mâle est père certain/probable, grand-père certain/probable d'une femelle du groupe, ou de même lignée déclarée que le père d'une femelle. L'éleveur confirme avec motif ; la décision est tracée. |
+| R-C-8   | *Suspendue tant que les reproducteurs ne sont pas identifiés.* « Aucun risque connu » n'est jamais affiché si la généalogie d'un des animaux est incomplète : on affiche « données insuffisantes » et ce qui manque. |
+| R-C-9   | Une sortie (décès, vente, réforme) a une date, un sexe et une quantité > 0 ; elle ne dépasse jamais l'effectif du sexe visé ; elle reste dans l'historique du groupe.     |
+
+Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un sujet) et R-C-4 (affectations successives d'un animal à des groupes).
 
 ## Ponte, lots, stock d'œufs
 
@@ -60,7 +62,7 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 | R-P-7   | Alerte « bientôt périmé » quand l'âge atteint [5 j] avec du disponible ; « périmé » au-delà de [7 j] avec du disponible.                     |
 | R-P-8   | La proposition de chargement prend les collectes valides de la plus ancienne à la plus récente (FIFO) ; l'utilisateur peut modifier.       |
 | R-P-9   | Une sortie ne dépasse jamais le disponible (contrôle atomique en base).                                                                    |
-| R-P-10  | Nature d'une collecte : **fécondable** si le groupe a au moins un mâle actif à la date de collecte (R-C-5), sinon **non fécondée**. Un œuf non fécondé n'est jamais chargé en couveuse ni vendu comme œuf à couver. |
+| R-P-10  | Nature d'une collecte : **fécondable** si le groupe de reproducteurs de la race compte au moins un mâle au moment de la saisie (R-C-5), sinon **non fécondée**. Un œuf non fécondé n'est jamais chargé en couveuse ni vendu comme œuf à couver. |
 | R-P-11  | Vente d'œufs à couver : seulement des collectes fécondables d'âge ≤ [7 j] ; vente d'œufs de consommation : toute collecte apte d'âge ≤ [21 j]. |
 
 ## Couveuses et chargements
@@ -100,7 +102,7 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 | R-L-3   | La date d'éclosion d'un lot = date de la première éclosion de ses chargements ; l'âge en découle.                                         |
 | R-L-4   | Effectif courant = initial + entrées − décès − ventes livrées − réformes − sorties par tri − promotions ± ajustements ; jamais négatif.    |
 | R-L-5   | Tri par sexe : le lot parent diminue, le(s) sous-lot(s) héritent date d'éclosion, origines et parent.                                    |
-| R-L-6   | Promotion : un sujet devient un animal individuel ; le lot diminue de 1 ; l'animal hérite race, date d'éclosion, lot, pères probables.   |
+| R-L-6   | Promotion : N mâles et M femelles passent au groupe de reproducteurs de la race du lot ; le lot diminue de N + M ; l'entrée « né ici » hérite la date d'éclosion du lot (R-C-2). |
 | R-L-7   | L'occupation d'une poussinière ne dépasse pas sa capacité sans confirmation.                                                              |
 | R-L-8   | La sortie propose la vaccination J1 du protocole ; elle peut être reportée mais reste une tâche ouverte.                                  |
 
@@ -136,8 +138,8 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 
 | ID      | Règle                                                                                                                         |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| R-S-1   | Un décès est rattaché à un lot ou à un animal, avec quantité, date, cause suspectée et/ou confirmée (champs distincts).        |
-| R-S-2   | Un traitement a une cible (animal, groupe, lot), un produit, une dose + unité **saisies** et l'**origine du conseil** obligatoire. |
+| R-S-1   | Un décès est rattaché à un lot ou à un groupe de reproducteurs, avec quantité, date, cause suspectée et/ou confirmée (champs distincts).        |
+| R-S-2   | Un traitement a une cible (lot ou groupe de reproducteurs), un produit, une dose + unité **saisies** et l'**origine du conseil** obligatoire. |
 | R-S-3   | L'application ne propose jamais de dose calculée.                                                                             |
 | R-S-4   | Un remède traditionnel affiche toujours son niveau de validation ; il n'est jamais présenté comme efficace.                    |
 | R-S-5   | Signes graves ou mortalité du jour > [3 %] d'un lot → bandeau « consulter rapidement un vétérinaire » + biosécurité.          |

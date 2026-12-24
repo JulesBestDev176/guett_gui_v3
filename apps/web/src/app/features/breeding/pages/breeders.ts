@@ -14,7 +14,7 @@ import { Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper }
   imports: [FormsModule, RouterLink, Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Reproducteurs" kicker="Production" [main]="true" />
+    <gg-page-header title="Reproducteurs" [main]="true" />
     <div class="page">
       <gg-production-nav />
       @if (raceTabs().length > 1) {
@@ -70,7 +70,7 @@ import { Icon, PageHeader, ProductionNav, Segmented, Sheet, StateView, Stepper }
         </div>
         @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
-      <div class="card-flush mt-4">
+      <div class="card-flush mt-3">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>

@@ -27,7 +27,7 @@ import { Pager } from '../../../shared/ui/pager';
       </div>
       }
       @if (q.data(); as s) {
-        <section class="hero mt-4" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Solde de la période">
+        <section class="hero mt-3" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Solde de la période">
           <p class="hero-label">Solde de la période</p>
           <p class="hero-value mt-1" [class.text-bad]="s.balanceMinor < 0">{{ s.balanceMinor > 0 ? '+' : '' }}{{ fmt.money(s.balanceMinor) }}</p>
           @if (s.receivedMinor > 0 && s.balanceMinor >= 0) { <p class="mt-1 text-[13px] text-detail">Marge de {{ fmt.percent(s.balanceMinor / s.receivedMinor) }} sur ce qui est encaissé</p> }

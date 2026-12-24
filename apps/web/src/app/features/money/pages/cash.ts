@@ -21,7 +21,7 @@ import { Pager } from '../../../shared/ui/pager';
             <p class="hero-value mt-1">{{ fmt.money(cash.balanceMinor) }}</p>
             <p class="hint">Solde d’ouverture {{ fmt.money(opening.amountMinor) }} · {{ fmt.day(opening.date, { relative: false }) }}</p>
           </section>
-          <section class="card mt-4">
+          <section class="card mt-3">
             <h2 class="font-semibold">Investissements des associés</h2>
             <p class="hint mt-1">Apports en espèces depuis l’ouverture</p>
             <p class="tnum mt-1">{{ fmt.money(cash.contributedMinor) }}</p>
@@ -84,7 +84,7 @@ import { Pager } from '../../../shared/ui/pager';
             }
           </section>
         }
-        <section class="card mt-4">
+        <section class="card mt-3">
           <p class="font-semibold">Dépenses payées sur fonds personnels</p>
           <p class="tnum mt-1">{{ fmt.money(cash.personalSpentMinor) }}</p>
           <p class="hint mt-1">Ces dépenses figurent dans les finances et ne diminuent pas les espèces en caisse.</p>

@@ -55,7 +55,7 @@ export async function hatchedBatches(c: Client, today: string, hatches: Array<{ 
     let colOn = addDays(loadOn, -1);
     while (used.has(colOn)) colOn = addDays(colOn, -1);
     used.add(colOn);
-    const col = await c.ok('POST', '/egg-collections', { date: colOn, groupId: group.id, collected: eggs, damaged: 0 });
+    const col = await c.ok('POST', '/egg-collections', { date: colOn, poolId: group.id, collected: eggs, damaged: 0 });
     const batch = await c.ok('POST', `/incubators/${incubator.id}/batches`, { date: loadOn, breedId: breed.id, sources: [{ collectionId: col.id, quantity: eggs }] });
     await c.ok('POST', `/batches/${batch.id}/candlings`, { date: addDays(loadOn, 7), examined: eggs, fertile: eggs, clear: 0, dead: 0, doubtful: 0 });
     await c.ok('POST', `/batches/${batch.id}/hatches`, { date: hatchOn, alive: h.alive, weak: 0, deadAtHatch: eggs - h.alive });

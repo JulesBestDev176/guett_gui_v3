@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 /** Prépare par l'API un élevage avec de la production (race, groupe, ponte, couvée, lot, prix, client). */
 const BASE = process.env['API_URL'] ?? 'http://localhost:3000/api/v1';
 
-export interface Seeded { email: string; password: string; lotId: string; batchId: string; customerId: string; incubatorId: string; groupId: string; animalId: string; breedId: string }
+export interface Seeded { email: string; password: string; lotId: string; batchId: string; customerId: string; incubatorId: string; poolId: string; breedId: string }
 
 export async function seedFarm(): Promise<Seeded> {
   let token = '';
@@ -22,16 +22,10 @@ export async function seedFarm(): Promise<Seeded> {
   token = (await call<{ accessToken: string }>('POST', '/auth/register', { farmName: 'Ferme Données', fullName: 'Moussa Données', identifier: email, password, countryCode: 'SN', acceptTerms: true })).accessToken;
   const T = (await call<{ today: string }>('GET', '/me')).today;
   const breed = await call<{ id: string }>('POST', '/breeds', { name: 'Race test', shortCode: 'RT', params: { candlingDay: 7, hatchStartDay: 21, restHours: 24, closeDay: 23, turningStopDay: 18, maturityDays: 150 } });
-  const group = await call<{ id: string }>('POST', '/groups', { code: 'G1', name: 'Groupe 1', breedId: breed.id });
-  let animalId = '';
-  for (const sex of ['MALE', 'FEMALE', 'FEMALE', 'FEMALE']) {
-    const a = await call<{ id: string }>('POST', '/animals', { sex, breedId: breed.id, origin: 'INITIAL_IMPORT', hatchedOn: add(T, -300) });
-    animalId ||= a.id;
-    await call('POST', `/groups/${group.id}/assign`, { animalId: a.id, from: add(T, -60) });
-  }
-  const c1 = await call<{ id: string }>('POST', '/egg-collections', { date: add(T, -23), groupId: group.id, collected: 100, damaged: 0 });
-  await call('POST', '/egg-collections', { date: add(T, -2), groupId: group.id, collected: 40, damaged: 1 });
-  await call('POST', '/egg-collections', { date: add(T, -1), groupId: group.id, collected: 60, damaged: 0 });
+  const pool = await call<{ id: string }>('POST', `/breeds/${breed.id}/breeder-pool/add`, { date: add(T, -60), type: 'PURCHASE', males: 1, females: 3, hatchedOn: add(T, -300) });
+  const c1 = await call<{ id: string }>('POST', '/egg-collections', { date: add(T, -23), poolId: pool.id, collected: 100, damaged: 0 });
+  await call('POST', '/egg-collections', { date: add(T, -2), poolId: pool.id, collected: 40, damaged: 1 });
+  await call('POST', '/egg-collections', { date: add(T, -1), poolId: pool.id, collected: 60, damaged: 0 });
   const inc = await call<{ id: string }>('POST', '/incubators', { name: 'Couveuse 1', type: 'AUTOMATIC', capacity: 200, turnsPerDay: 3 });
   const batch = await call<{ id: string }>('POST', `/incubators/${inc.id}/batches`, { date: add(T, -22), breedId: breed.id, sources: [{ collectionId: c1.id, quantity: 100 }] });
   await call('POST', `/batches/${batch.id}/candlings`, { date: add(T, -15), examined: 100, fertile: 90, clear: 10, dead: 0, doubtful: 0 });
@@ -44,5 +38,5 @@ export async function seedFarm(): Promise<Seeded> {
   await call('POST', '/prices', { breedId: breed.id, product: 'BIRD', ageBracketId: br.id, sex: 'MIXED', unitPriceMinor: 1500, validFrom: add(T, -10) });
   await call('POST', '/prices', { breedId: null, product: 'TABLE_EGG', ageBracketId: null, sex: 'MIXED', unitPriceMinor: 100, validFrom: add(T, -30) });
   const cust = await call<{ id: string }>('POST', '/customers', { name: 'Fatou Cliente', phone: '77 123 45 67', zone: 'Thiès' });
-  return { email, password, lotId: lot.id, batchId: batch.id, customerId: cust.id, incubatorId: inc.id, groupId: group.id, animalId, breedId: breed.id };
+  return { email, password, lotId: lot.id, batchId: batch.id, customerId: cust.id, incubatorId: inc.id, poolId: pool.id, breedId: breed.id };
 }

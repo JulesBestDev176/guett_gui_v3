@@ -12,9 +12,13 @@ import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
   template: `
     <gg-page-header title="Menu" [main]="true" />
     <div class="page">
-      <a routerLink="/compte" class="card flex items-center gap-3 no-underline">
-        <gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="52" />
-        <span class="min-w-0 flex-1"><b class="block truncate font-display text-[17px]">{{ session.me()?.user?.fullName }}</b><span class="text-[13px] text-detail">{{ session.farm()?.name }}</span></span>
+      <a routerLink="/compte" class="card flex items-center gap-4 no-underline !py-5">
+        <gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="56" />
+        <span class="min-w-0 flex-1">
+          <b class="block truncate font-display text-[18px]">{{ session.me()?.user?.fullName }}</b>
+          <span class="mt-0.5 block text-[14px] text-detail">{{ session.farm()?.name }}</span>
+          <span class="badge badge-brand mt-2 !text-[11px]">{{ session.me()?.role === 'ADMIN' ? 'Administrateur' : session.me()?.role === 'MANAGER' ? 'Gérant' : 'Lecture seule' }}</span>
+        </span>
         <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
       </a>
       @if (pwa.canInstall()) {

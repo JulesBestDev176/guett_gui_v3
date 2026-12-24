@@ -28,7 +28,7 @@ import { breedsQuery } from '../data-access/hatchery';
               }
             </div>
           }
-          <div class="card mt-4 py-6">
+          <div class="card mt-3 py-6">
             <p class="mb-4 text-center text-[15px] text-text">Poussins sortis</p>
             <gg-stepper size="lg" [(value)]="qty" [max]="current()?.readyToTransfer ?? 0" label="Poussins sortis" />
           </div>
@@ -38,7 +38,7 @@ import { breedsQuery } from '../data-access/hatchery';
 
           @if (target() === 'NEW') {
             <h2 class="section-title">Poussinière</h2>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-3">
               @for (h of brooders(); track h.id) {
                 <button type="button" role="radio" class="choice" [attr.aria-checked]="housingId() === h.id" [disabled]="h.free < qty()" (click)="housingId.set(h.id)">
                   <b>{{ h.name }}</b><span class="hint">{{ h.free }} places libres</span>
@@ -53,7 +53,7 @@ import { breedsQuery } from '../data-access/hatchery';
             </div>
           }
 
-          <label class="card mt-4 flex min-h-14 items-center gap-3">
+          <label class="card mt-3 flex min-h-14 items-center gap-3">
             <input type="checkbox" class="size-6 accent-[#c2410c]" [checked]="vaccinate()" (change)="vaccinate.set($any($event.target).checked)" />
             <gg-icon name="syringe" /><span class="flex-1 font-medium">Vaccin fait à la sortie</span>
           </label>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, model } from '@angular/core';
 import { Icon } from './icon';
 
 /**
@@ -38,6 +38,14 @@ export class Stepper {
   readonly size = input<'lg' | 'sm'>('sm');
   readonly label = input('Quantité');
   protected readonly atMax = computed(() => this.max() !== null && this.value() >= this.max()!);
+
+  constructor() {
+    // Clamp la valeur quand le max diminue dynamiquement.
+    effect(() => {
+      const m = this.max();
+      if (m !== null && this.value() > m) this.value.set(Math.max(this.min(), m));
+    });
+  }
 
   step(d: number) {
     this.set(this.value() + d);

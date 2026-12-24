@@ -23,11 +23,11 @@ import { batchQuery } from '../data-access/hatchery';
 
         <div class="card mt-3 py-6">
           <p class="mb-4 text-center text-[15px] text-text">Poussins vivants et en forme</p>
-          <gg-stepper size="lg" [(value)]="alive" [max]="b.present" label="Poussins vivants" />
+          <gg-stepper size="lg" [(value)]="alive" [max]="b.present - weak() - dead()" label="Poussins vivants" />
         </div>
         <div class="card-flush mt-3">
-          <div class="row"><span class="row-main"><span class="row-title block">Faibles</span><span class="row-sub block">Vivants mais à surveiller</span></span><gg-stepper [(value)]="weak" [max]="b.present" label="Poussins faibles" /></div>
-          <div class="row"><span class="row-main"><span class="row-title block">Morts à l'éclosion</span></span><gg-stepper [(value)]="dead" [max]="b.present" label="Morts à l'éclosion" /></div>
+          <div class="row"><span class="row-main"><span class="row-title block">Faibles</span><span class="row-sub block">Vivants mais à surveiller</span></span><gg-stepper [(value)]="weak" [max]="b.present - alive() - dead()" label="Poussins faibles" /></div>
+          <div class="row"><span class="row-main"><span class="row-title block">Morts à l'éclosion</span></span><gg-stepper [(value)]="dead" [max]="b.present - alive() - weak()" label="Morts à l'éclosion" /></div>
         </div>
         <p class="hint mt-3 px-1">{{ b.present - total() }} œufs resteront en couveuse. Vous pourrez noter d'autres éclosions plus tard.</p>
         @if (total() > b.present) { <p class="alert alert-bad mt-3">Plus d'éclosions que d'œufs présents ({{ b.present }}).</p> }

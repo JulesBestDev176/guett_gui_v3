@@ -31,7 +31,7 @@ import { breedsQuery } from '../data-access/hatchery';
                   <span class="row-title block">{{ fmt.day(r.date) }} · {{ r.available }} œufs</span>
                   <span class="mt-1 inline-flex"><span class="badge" [class.badge-bad]="r.freshness === 'EXPIRED'" [class.badge-soon]="r.freshness === 'SOON'" [class.badge-good]="r.freshness === 'FRESH'">{{ freshness(r.ageDays) }}</span></span>
                 </span>
-                <gg-stepper [value]="qty()[r.collectionId] ?? 0" (valueChange)="setQty(r.collectionId, $event)" [max]="r.available" [label]="'Œufs du ' + fmt.day(r.date)" />
+                <gg-stepper [value]="qty()[r.collectionId] ?? 0" (valueChange)="setQty(r.collectionId, $event)" [max]="maxFor(r.collectionId, r.available)" [label]="'Œufs du ' + fmt.day(r.date)" />
               </div>
             }
             @for (o of p.tooOld; track o.date) {
@@ -98,6 +98,14 @@ export class LoadPage {
 
   setQty(id: string, v: number) {
     this.qty.update((q) => ({ ...q, [id]: v }));
+  }
+
+  /** Plafond par ligne : min(œufs disponibles, places libres restantes + ce qui est déjà sélectionné sur cette ligne). */
+  maxFor(id: string, available: number): number {
+    const free = this.proposal.data()?.free ?? 0;
+    const current = this.qty()[id] ?? 0;
+    const othersTotal = this.total() - current;
+    return Math.min(available, Math.max(0, free - othersTotal));
   }
 
   freshness(age: number): string {

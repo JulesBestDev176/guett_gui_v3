@@ -43,16 +43,16 @@ export class Api {
   }
 
   post<T>(path: string, body: unknown = {}, idempotencyKey: string = crypto.randomUUID(), skipAuthRefresh = false): Promise<T> {
-    return this.run(this.http.post<T>(environment.apiBase + path, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }), context: new HttpContext().set(SKIP_AUTH_REFRESH, skipAuthRefresh) }));
+    return this.run(this.http.post<T>(environment.apiBase + path, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey, 'ngsw-bypass': 'true' }), context: new HttpContext().set(SKIP_AUTH_REFRESH, skipAuthRefresh) }));
   }
 
   patch<T>(path: string, body: unknown, version?: number): Promise<T> {
-    const headers = version !== undefined ? new HttpHeaders({ 'If-Match': `"${version}"` }) : undefined;
+    const headers = new HttpHeaders({ 'ngsw-bypass': 'true', ...(version !== undefined ? { 'If-Match': `"${version}"` } : {}) });
     return this.run(this.http.patch<T>(environment.apiBase + path, body, { headers }));
   }
 
   delete<T = void>(path: string): Promise<T> {
-    return this.run(this.http.delete<T>(environment.apiBase + path));
+    return this.run(this.http.delete<T>(environment.apiBase + path, { headers: new HttpHeaders({ 'ngsw-bypass': 'true' }) }));
   }
 
   private async run<T>(o: import('rxjs').Observable<T>): Promise<T> {

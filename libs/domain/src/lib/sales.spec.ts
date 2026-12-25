@@ -1,4 +1,4 @@
-import { availability, bracketFor, customerBalance, expectedChicks, orderStatusFromDeliveries, resolvePrice, serveReservations, type PriceItem } from './sales';
+import { availability, birdReservations, bracketFor, customerBalance, eggAvailability, expectedChicks, orderStatusFromDeliveries, resolvePrice, serveReservations, type PriceItem } from './sales';
 
 const brackets = [
   { id: 'd1', code: '1J', label: '1 jour', minDays: 0, maxDays: 3 },
@@ -27,6 +27,21 @@ describe('sales', () => {
     expect(availability(0, 14, 6)).toMatchObject({ available: 8, includesForecast: true });
     expect(availability(17, 0, 6)).toMatchObject({ available: 11, includesForecast: false });
     expect(availability(2, 0, 6).available).toBe(0);
+  });
+  it('R-V-3 R-V-4 une réservation ne pèse que sur sa source', () => {
+    const line = (id: string, kind: 'LOT' | 'BATCH' | 'WAITLIST' | null, hatchedOn: string | null) => ({ id, product: 'BIRD' as const, ageBracketId: 'd1', remaining: 6, kind, hatchedOn });
+    const lines = [line('à venir', 'BATCH', '2026-12-28'), line('présent', 'LOT', '2026-12-24'), line('attente', 'WAITLIST', null), line('ancienne', null, null)];
+    const held = (bracket: string, on: string) => birdReservations(lines, brackets, bracket, on).map((l) => l.id);
+    expect(held('d1', '2026-12-25')).toEqual(['présent', 'ancienne']);
+    expect(held('d1', '2026-12-29')).toEqual(['à venir', 'ancienne']);
+    expect(held('w1', '2026-12-29')).toEqual(['présent']);
+  });
+  it('R-V-11 chaque œuf compte une seule fois, à couver ou à manger', () => {
+    const q = { stock: 87, hatchable: 64, layingForecast: 0, reservedHatching: 0, reservedTable: 0 };
+    expect(eggAvailability(q)).toMatchObject({ hatching: { available: 64 }, table: { available: 23 } });
+    // 30 œufs à manger réservés : les 23 trop vieux, puis 7 pris sur les œufs à couver.
+    expect(eggAvailability({ ...q, reservedTable: 30 })).toMatchObject({ hatching: { available: 57 }, table: { available: 0 } });
+    expect(eggAvailability({ ...q, reservedHatching: 10 })).toMatchObject({ hatching: { available: 54 }, table: { available: 23 } });
   });
   it('R-V-4 poussins attendus arrondis vers le bas', () => {
     expect(expectedChicks(12, 0.85, 0.82, false)).toBe(8);

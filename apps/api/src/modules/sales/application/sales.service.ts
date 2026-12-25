@@ -19,7 +19,7 @@ import { FlockFacade } from '../../flock/facade';
 import { HatcheryFacade } from '../../hatchery/facade';
 import { HealthFacade } from '../../health/facade';
 import { IdentityFacade } from '../../identity/facade';
-import { AvailabilityService } from './availability.service';
+import { AvailabilityService, birthOf } from './availability.service';
 import { CLOSED_ORDER, deliveredOfLine, ORDER_INCLUDE, orderTotals, SalesView, type OrderFull } from './sales.view';
 
 /** Nom du client utilisé pour les ventes rapides sans client choisi. */
@@ -275,20 +275,26 @@ export class SalesService implements OnModuleInit {
       for (const l of i.lines) {
         const price = l.unitPriceMinor ?? (await this.avail.priceOf({ breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, on: wantedOn }, db));
         if (price === undefined || price === null) unprocessable('VALIDATION_FAILED', 'Aucun prix défini pour cet article');
-        const row = (await this.avail.availabilityFor(l.breedId, wantedOn, db)).find((x) => x.product === l.product && x.ageBracketId === l.ageBracketId);
-        const enough = (row?.available ?? 0) >= l.quantity;
+        const rows = await this.avail.availabilityFor(l.breedId, wantedOn, db);
+        const free = (product: ProductKind) => rows.find((x) => x.product === product && x.ageBracketId === l.ageBracketId)?.available ?? 0;
+        // Un œuf bon à couver peut toujours être mangé : le stock présent à couver complète les œufs à manger (R-V-11).
+        const hatching = rows.find((x) => x.product === 'HATCHING_EGG');
+        const spare = l.product === 'TABLE_EGG' && hatching ? Math.max(0, hatching.available - hatching.forecast) : 0;
+        const enough = free(l.product) + spare >= l.quantity;
         let reservedKind: 'LOT' | 'BATCH' | 'EGGS' | 'WAITLIST' = enough ? 'EGGS' : 'WAITLIST';
         let reservedRef: string | null = null;
         if (l.product === 'BIRD' && enough) {
           const openBatches = await this.hatchery.openBatches(l.breedId);
-          // Priority: batch whose transfer date matches wantedOn (user selected from upcoming hatches)
-          const batchOnDate = openBatches.find((b) => b.status === 'INCUBATING' && b.calendar.transferOn === wantedOn);
+          // Seulement une source qui aura l'âge demandé à la date voulue (R-V-2).
+          const candidates = openBatches.filter((b) => (b.readyToTransfer > 0 || (b.status === 'INCUBATING' && b.hatched === 0)) && bracketFor(brackets, birthOf(b), wantedOn)?.id === l.ageBracketId);
+          // Priorité au chargement qui sort ce jour-là : le client a choisi des poussins à venir.
+          const batchOnDate = candidates.find((b) => b.status === 'INCUBATING' && b.calendar.transferOn === wantedOn);
           if (batchOnDate) {
             reservedKind = 'BATCH';
             reservedRef = batchOnDate.id;
           } else {
             const lot = (await this.flock.activeLots(l.breedId)).find((x) => bracketFor(brackets, x.hatchedOn, wantedOn)?.id === l.ageBracketId);
-            const batch = openBatches.find((b) => b.status === 'INCUBATING');
+            const batch = candidates[0];
             reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
             reservedRef = lot?.id ?? batch?.id ?? null;
           }

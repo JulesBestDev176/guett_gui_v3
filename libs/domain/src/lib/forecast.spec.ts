@@ -9,6 +9,12 @@ describe('forecast', () => {
     expect(d.value.placesNeeded).toBeGreaterThanOrEqual(100);
     expect(d.value.placesNeeded).toBeLessThanOrEqual(106);
   });
+  it('places manquantes = places nécessaires − places de l’élevage, jamais négatif', () => {
+    const base = { utilisation: 0.9, fertility: 0.8, hatchRate: 0.8, transferDay: 23, candlingDay: 7 };
+    const short = capacityDiagnostic({ ...base, totalPlaces: 56, usableEggsPerDay: 4.75 }).value;
+    expect(short.placesMissing).toBe(short.placesNeeded - 56);
+    expect(capacityDiagnostic({ ...base, totalPlaces: 500, usableEggsPerDay: 4.75 }).value.placesMissing).toBe(0);
+  });
   it('fiabilité selon l’historique', () => {
     expect(reliabilityFor(5)).toBe('DEFAULT_ASSUMPTION');
     expect(reliabilityFor(50)).toBe('WEAK_HISTORY');

@@ -15,7 +15,7 @@ interface Overview {
   from: string;
   to: string;
   byBreed: Array<{ breedId: string; name: string; eggs: number; fertility: RateValue; hatch: RateValue; mortality: RateValue }>;
-  capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; chicksPerMonth: number }; reliability: string } | null;
+  capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; placesMissing: number; chicksPerMonth: number }; reliability: string } | null;
   expectedNextMonth: ForecastValue;
 }
 
@@ -67,7 +67,7 @@ interface Overview {
           @if (o.capacity; as c) {
             @if (c.value.eggsLostPerDay > 0.5) {
               <p class="alert alert-soon mt-3 items-center">
-                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} œufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places de plus.</span>
+                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} œufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places en tout, soit {{ c.value.placesMissing }} de plus.</span>
               </p>
             }
           }

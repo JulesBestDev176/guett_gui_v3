@@ -11,7 +11,7 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Avatar, Segmented, PageHeader, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Activité" />
+    <gg-page-header title="Qui a fait quoi" />
     <div class="page">
       <div class="mb-4"><gg-segmented [options]="memberOptions()" [(value)]="member" label="Filtrer par associé" [scrollable]="true" /></div>
       @if (q.isPending()) { <gg-state kind="loading" /> }

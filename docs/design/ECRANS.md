@@ -9,16 +9,18 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 ## Navigation
 
 ```
-┌───────────────────────────────┐
-│ [coq] Guett Gui   ● 2 en attente  🔔 │  barre du haut : élevage, état synchro, alertes
-├───────────────────────────────┤
-│                               │
-│          contenu              │
-│                         (＋)  │  bouton flottant : Ponte · Décès · Vente rapide · Dépense · Commande
-├───────────────────────────────┤
-│ Aujourd'hui  Œufs  Couveuses  Lots  Plus │  barre basse
-└───────────────────────────────┘
+┌──────────────────────────────────────────┐
+│ 5 choses à faire          synchro 🔔 (M) │  en-tête vert : titre, envoi des saisies, alertes, menu
+├──────────────────────────────────────────┤
+│                 contenu                  │
+├──────────────────────────────────────────┤
+│ Aujourd'hui  Élevage (＋) Ventes  Argent │  barre basse ; l'œuf central ouvre « Noter »
+└──────────────────────────────────────────┘
 ```
+
+- **Élevage** regroupe reproducteurs, œufs, couveuses, lots, santé et stocks ; **Argent** regroupe caisse, dépenses et bilans.
+- **Noter** (masqué en lecture seule) : œufs ramassés, commande, dépense, décès, problème de santé.
+- **Menu** (avatar) : associés, qui a fait quoi, races, réglages, envoi des saisies, déconnexion.
 
 ## Écrans
 
@@ -26,7 +28,8 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 | ----- | ----- | ----------------- | -- | --- |
 | `/connexion`, `/inscription`, `/invitation/:token`, `/mot-de-passe` | Accès | formulaires courts, logo | UC-01, UC-02 | S0 |
 | `/demarrage` | Situation initiale | assistant 5 étapes (races, reproducteurs, groupes, couveuses, lots) | UC-03, UC-26 | S1 |
-| `/` | **Aujourd'hui** | bandeau chiffres clés (œufs en stock, places libres, poussins, à encaisser) ; tâches groupées par thème avec action en un toucher (dont retournements des couveuses manuelles) ; bandeau critique éventuel ; **activité récente des associés** | UC-14, UC-27 | S2 |
+| `/` | **Aujourd'hui** | nombre de choses à faire et progression ; la tâche la plus urgente en jaune avec son action ; les suivantes ; chiffres clés (œufs en stock, places libres, poussins, à encaisser) ; saisies de l'équipe | UC-14, UC-27 | S2 |
+| `/elevage` | **Élevage** | le parcours du vivant : reproducteurs, œufs, couveuses, lots, puis santé et stocks | — | S2 |
 | `/oeufs` | Œufs | ponte des derniers jours par race, stock par collecte avec `egg-age-badge` et nature (fécondable / non fécondé), lots en cours | UC-05, UC-06 | S1 |
 | `/oeufs/ponte` (sheet) | Saisie ponte | date, groupe, `numeric-stepper` collectés, « Des œufs abîmés ? » replié | UC-05 | S1 |
 | `/oeufs/lots/:id` | Lot d'œufs | collectes, sorties, chargements alimentés | — | S1 |

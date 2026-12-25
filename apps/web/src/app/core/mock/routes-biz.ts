@@ -481,9 +481,9 @@ export function registerBiz(s: MockServer): void {
     const i = ctx.parse(addUnitsInput);
     const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
     if (isContinuous) {
-      if (!i.qty || i.qty <= 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La quantite est requise.');
+      if (!i.qty || i.qty <= 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La quantité est requise.');
       const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
-      if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Terminez la quantite en cours avant d\'en ajouter une nouvelle.');
+      if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Terminez la quantité en cours avant d\'en ajouter une nouvelle.');
       ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: it.id, addedOn: i.date, startedOn: i.date, closedOn: null, qty: i.qty, remainingQty: null });
       ctx.log('StockUnit', it.id, `a ajoute ${i.qty} ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
     } else {
@@ -501,7 +501,7 @@ export function registerBiz(s: MockServer): void {
     const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
     if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Un sac est deja en cours. Terminez-le avant d\'en ouvrir un autre.');
     const nextPending = ctx.db.stockUnits.filter((u) => u.itemId === it.id && !u.startedOn && !u.closedOn).sort((a, b) => (a.addedOn < b.addedOn ? -1 : 1))[0];
-    if (!nextPending) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en reserve. Ajoutez du stock d\'abord.');
+    if (!nextPending) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unité en reserve. Ajoutez du stock d\'abord.');
     const i = ctx.parse(startUnitInput);
     if (i.date < nextPending.addedOn) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date d'ouverture ne peut pas etre avant la date d'ajout (${nextPending.addedOn}).`);
     nextPending.startedOn = i.date;
@@ -512,12 +512,12 @@ export function registerBiz(s: MockServer): void {
   r.post('/stock-items/:id/close', (ctx) => {
     const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
     const openUnit = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
-    if (!openUnit) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en cours.');
+    if (!openUnit) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unité en cours.');
     const i = ctx.parse(closeUnitInput);
     if (i.date < openUnit.startedOn!) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date de fermeture ne peut pas etre avant la date d'ouverture (${openUnit.startedOn}).`);
     const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
     if (isContinuous && openUnit.qty !== null && i.remainingQty !== undefined && i.remainingQty > openUnit.qty) {
-      throw new ApiProblem(422, 'VALIDATION_FAILED', `La quantite restante (${i.remainingQty}) ne peut pas depasser la quantite initiale (${openUnit.qty}).`);
+      throw new ApiProblem(422, 'VALIDATION_FAILED', `La quantité restante (${i.remainingQty}) ne peut pas depasser la quantité initiale (${openUnit.qty}).`);
     }
     openUnit.closedOn = i.date;
     if (isContinuous && i.remainingQty !== undefined) openUnit.remainingQty = i.remainingQty;

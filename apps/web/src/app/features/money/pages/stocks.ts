@@ -28,10 +28,10 @@ import { Pager } from '../../../shared/ui/pager';
                 <span class="row-title block">{{ s.name }}</span>
                 @if (s.openQty !== null) {
                   @if (s.openQty > 0) { <span class="row-sub block text-soon">{{ s.openQty }} {{ 'unit' | label: s.unit }} en cours</span> }
-                  @else { <span class="row-sub block">Aucune quantite en cours</span> }
+                  @else { <span class="row-sub block">Aucune quantité en cours</span> }
                 } @else {
                   @if (s.openCount > 0) { <span class="row-sub block text-soon">{{ s.openCount }} {{ 'unit' | label: s.unit }} en cours</span> }
-                  @else { <span class="row-sub block">Aucune unite en cours</span> }
+                  @else { <span class="row-sub block">Aucune unité en cours</span> }
                 }
               </span>
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
@@ -50,7 +50,7 @@ import { Pager } from '../../../shared/ui/pager';
         <select class="field" [(ngModel)]="kind" aria-label="Type">
           @for (k of kinds; track k) { <option [value]="k">{{ 'stockKind' | label: k }}</option> }
         </select>
-        <select class="field" [(ngModel)]="unit" aria-label="Unite">
+        <select class="field" [(ngModel)]="unit" aria-label="Unité">
           @for (u of units; track u) { <option [value]="u">{{ 'unit' | label: u }}</option> }
         </select>
       </div>
@@ -69,7 +69,7 @@ export class StocksPage {
   protected unit = 'BAG';
   protected readonly kinds = ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER'];
   protected readonly units = ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE'];
-  private readonly save = command((api, body: unknown) => api.post('/stock-items', body), { success: () => 'Article ajoute' });
+  private readonly save = command((api, body: unknown) => api.post('/stock-items', body), { success: () => 'Article ajouté' });
 
   create() {
     this.save.mutate({ name: this.name.trim(), kind: this.kind, unit: this.unit }, { onSuccess: () => { this.adding.set(false); this.name = ''; } });

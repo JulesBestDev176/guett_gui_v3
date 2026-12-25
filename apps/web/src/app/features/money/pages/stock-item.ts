@@ -23,13 +23,13 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
             @if (s.openQty) {
               <p><span class="tnum text-[32px] font-semibold">{{ s.openQty }}</span> <span class="text-text">{{ 'unit' | label: s.unit }} en cours</span></p>
             } @else {
-              <p class="text-text">Aucune quantite en cours</p>
+              <p class="text-text">Aucune quantité en cours</p>
             }
           } @else {
             @if (s.openCount) {
               <p><span class="tnum text-[32px] font-semibold">1</span> <span class="text-text">{{ 'unit' | label: s.unit }} en cours</span></p>
             } @else {
-              <p class="text-text">Aucune unite en cours</p>
+              <p class="text-text">Aucune unité en cours</p>
             }
             @if (s.pendingCount) {
               <p class="hint mt-1">{{ s.pendingCount }} {{ 'unit' | label: s.unit }} en reserve</p>
@@ -63,7 +63,7 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
                   </span>
                   <span class="row-sub block">
                     @if (u.status === 'CLOSED') {
-                      Termine le {{ fmt.day(u.closedOn!) }} · {{ u.durationDays }} j
+                      Terminé le {{ fmt.day(u.closedOn!) }} · {{ u.durationDays }} j
                       @if (u.consumed !== null) { · consomme {{ u.consumed }} {{ 'unit' | label: s.unit }} }
                     } @else if (u.status === 'OPEN') {
                       En cours depuis {{ daysSince(u.startedOn!) }} j
@@ -91,11 +91,11 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
     <gg-sheet [(open)]="sheetAdd" title="Ajouter en stock">
       @if (q.data(); as s) {
         @if (isContinuous(s)) {
-          <label class="hint mb-1 block" for="add-qty">Quantite ({{ 'unit' | label: s.unit }})</label>
-          <input id="add-qty" class="field" type="number" min="0.1" step="0.5" [(ngModel)]="addQty" placeholder="ex. 25" aria-label="Quantite" />
+          <label class="hint mb-1 block" for="add-qty">Quantité ({{ 'unit' | label: s.unit }})</label>
+          <input id="add-qty" class="field" type="number" min="0.1" step="0.5" [(ngModel)]="addQty" placeholder="ex. 25" aria-label="Quantité" />
         } @else {
           <label class="hint mb-1 block" for="add-count">Nombre de {{ 'unit' | label: s.unit }}</label>
-          <input id="add-count" class="field" type="number" min="1" step="1" [(ngModel)]="addCount" placeholder="ex. 5" aria-label="Quantite" />
+          <input id="add-count" class="field" type="number" min="1" step="1" [(ngModel)]="addCount" placeholder="ex. 5" aria-label="Quantité" />
         }
         <label class="hint mb-1 mt-3 block" for="add-date">Date</label>
         <input id="add-date" class="field" type="date" [(ngModel)]="addDate" [max]="fmt.today()" aria-label="Date" />
@@ -121,8 +121,8 @@ import { AuditMeta, PageHeader, Sheet, StateView } from '../../../shared/ui';
     <gg-sheet [(open)]="sheetClose" [title]="closeTitle()">
       @if (q.data(); as s) {
         @if (isContinuous(s)) {
-          <label class="hint mb-1 block" for="close-qty">Quantite restante ({{ 'unit' | label: s.unit }})</label>
-          <input id="close-qty" class="field" type="number" min="0" [max]="openQtyStr(s)" step="0.5" [(ngModel)]="closeRemainingQty" placeholder="ex. 2.5" aria-label="Quantite restante" />
+          <label class="hint mb-1 block" for="close-qty">Quantité restante ({{ 'unit' | label: s.unit }})</label>
+          <input id="close-qty" class="field" type="number" min="0" [max]="openQtyStr(s)" step="0.5" [(ngModel)]="closeRemainingQty" placeholder="ex. 2.5" aria-label="Quantité restante" />
           @if (closeRemainingQty !== null && s.openQty !== null && closeRemainingQty > s.openQty) {
             <p class="hint text-warn mt-1">Ne peut pas depasser {{ s.openQty }} {{ 'unit' | label: s.unit }}</p>
           }
@@ -162,9 +162,9 @@ export class StockItemPage {
   protected closeDate = '';
   protected closeRemainingQty: number | null = null;
 
-  protected readonly cmdAdd = command((api, body: unknown) => api.post(`/stock-items/${this.id()}/add`, body), { success: () => 'Ajoute' });
+  protected readonly cmdAdd = command((api, body: unknown) => api.post(`/stock-items/${this.id()}/add`, body), { success: () => 'Ajouté' });
   protected readonly cmdStart = command((api, body: unknown) => api.post(`/stock-items/${this.id()}/start`, body), { success: () => 'Ouvert' });
-  protected readonly cmdClose = command((api, body: unknown) => api.post(`/stock-items/${this.id()}/close`, body), { success: () => 'Termine' });
+  protected readonly cmdClose = command((api, body: unknown) => api.post(`/stock-items/${this.id()}/close`, body), { success: () => 'Terminé' });
 
   isContinuous(s: StockItem): boolean {
     return (CONTINUOUS_UNITS as readonly string[]).includes(s.unit);

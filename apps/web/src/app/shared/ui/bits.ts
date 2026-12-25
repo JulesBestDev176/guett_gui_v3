@@ -65,15 +65,14 @@ export class Avatar {
     const parts = this.name().trim().split(/\s+/).filter(Boolean);
     return ((parts[0]?.charAt(0) ?? '?') + (parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? '') : '')).toUpperCase();
   });
-  /** Pastille douce : fond teinté à faible opacité, initiales dans la teinte foncée. */
+  /** Pastille douce : fond de la palette, initiales dans la teinte foncée. */
   protected readonly tone = computed((): [string, string] => {
     const palette: Array<[string, string]> = [
-      ['rgb(17 152 74 / 0.12)', '#137338'],
-      ['rgb(58 110 196 / 0.12)', '#2f5ea8'],
-      ['rgb(91 75 196 / 0.12)', '#5b4bc4'],
-      ['rgb(176 112 20 / 0.13)', '#8a5a00'],
-      ['rgb(180 52 74 / 0.10)', '#a23a50'],
-      ['rgb(31 32 36 / 0.07)', '#45474d'],
+      ['#d8eadc', '#0b3b22'],
+      ['#ffe7a6', '#664600'],
+      ['#cfe8d5', '#0b3b22'],
+      ['#fbecc4', '#664600'],
+      ['#e8ede5', '#0e1b13'],
     ];
     let h = 0;
     for (const ch of this.name()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

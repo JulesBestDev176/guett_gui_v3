@@ -92,7 +92,7 @@ import { methodsQuery, whatsappLink } from '../data-access/sales';
         @case ('cancel') {
           <input class="field" placeholder="Motif (obligatoire)" [(ngModel)]="cancelReason" />
           @if ((q.data()?.paidMinor ?? 0) > 0) {
-            <label class="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5 accent-[#c2410c]" [(ngModel)]="refund" />Rembourser {{ fmt.money(q.data()!.paidMinor) }}</label>
+            <label class="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5 accent-action" [(ngModel)]="refund" />Rembourser {{ fmt.money(q.data()!.paidMinor) }}</label>
           }
           <button class="btn btn-danger mt-4 w-full" [disabled]="cancelReason.trim().length < 3" (click)="cancel()">Annuler la commande</button>
         }

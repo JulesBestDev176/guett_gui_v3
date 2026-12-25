@@ -24,7 +24,7 @@ interface Overview {
   imports: [RouterLink, Icon, PageHeader, ProductionNav, RateView, ForecastChip, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Couveuses" [main]="true" />
+    <gg-page-header title="Couveuses" backTo="/elevage" />
     <div class="page">
       <gg-production-nav />
 
@@ -67,7 +67,7 @@ interface Overview {
           @if (o.capacity; as c) {
             @if (c.value.eggsLostPerDay > 0.5) {
               <p class="alert alert-soon mt-3 items-center">
-                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ c.value.eggsLostPerDay.toFixed(0) }} œufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places en tout, soit {{ c.value.placesMissing }} de plus.</span>
+                <gg-icon name="warning" [size]="18" /><span>&#8776; {{ fmt.number(c.value.eggsLostPerDay, 0) }} œufs/jour ne trouvent pas de place en couveuse. Il faudrait {{ c.value.placesNeeded }} places en tout, soit {{ c.value.placesMissing }} de plus.</span>
               </p>
             }
           }
@@ -88,9 +88,9 @@ interface Overview {
                   <h2 class="text-[18px] font-semibold">{{ i.name }}</h2>
                   <p class="mt-0.5 flex items-center gap-1.5 text-[14px] text-text"><gg-icon [name]="i.type === 'MANUAL' ? 'hand' : 'bolt'" [size]="16" />{{ i.type === 'MANUAL' ? 'Manuelle' : 'Automatique' }}@if (i.status !== 'ACTIVE') { · <span class="text-soon">en maintenance</span> }</p>
                 </div>
-                <p class="text-right"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="text-[15px] text-text">libres / {{ i.capacity }}</span></p>
+                <p class="text-right"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="text-[15px] text-text">&ngsp;libres / {{ i.capacity }}</span></p>
               </a>
-              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' oeufs sur ' + i.capacity">
+              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' œufs sur ' + i.capacity">
                 <span [style.width.%]="(i.occupied / i.capacity) * 100"></span>
               </div>
 

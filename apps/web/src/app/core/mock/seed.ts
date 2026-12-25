@@ -141,7 +141,7 @@ export function seedDb(today: LocalDate): Db {
       const hm = back === 0 ? '07:42' : '07:45';
       const c: DbCollection = { id: newId(), ...audit(by, d, hm), date: d, poolId: g.poolId, breedId: g.breedId, collected, damaged, fertility: g.males > 0 ? 'FERTILE_EXPECTED' : 'NON_FERTILE', lotId: openLots[key]!.id, notes: null };
       db.collections.push(c);
-      if (back <= 1) log(by, d, hm, 'EggCollection', c.id, `a saisi la ponte du pool ${g.code} (${collected} oeufs)`, '/oeufs');
+      if (back <= 1) log(by, d, hm, 'EggCollection', c.id, `a saisi la ponte du pool ${g.code} (${collected} œufs)`, '/oeufs');
     }
   }
   db.seq['eggLot'] = Math.max(...Object.values(lotSeq));
@@ -394,7 +394,7 @@ export function seedDb(today: LocalDate): Db {
       db.stockUnits.push({ id: newId(), ...audit(M, addedOn), itemId: it.id, addedOn, startedOn: null, closedOn: null, qty: null, remainingQty: null });
     }
   };
-  addItem('Aliment demarrage (sac 50 kg)', 'FEED', 'BAG', 1, 3, 18);
+  addItem('Aliment démarrage (sac 50 kg)', 'FEED', 'BAG', 1, 3, 18);
   addItem('Aliment ponte (sac 50 kg)', 'FEED', 'BAG', 4, 0, 14);
   addItem('Vaccin Newcastle', 'VACCINE', 'DOSE', 2, 2, 28);
   addItem('Vitamines', 'VITAMIN', 'UNIT', 0, 0, 10, true);

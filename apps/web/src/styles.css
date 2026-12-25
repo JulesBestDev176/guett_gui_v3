@@ -1,49 +1,54 @@
-@import '@fontsource-variable/onest';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/gabarito';
 @import 'tailwindcss';
 
-/* Jetons du système « Prairie » (maquette Claude Design v4, déc. 2026) : fond pierre, cartes blanches
-   sans bordure, une seule couleur d’accent (vert Guett Gui). Changer la marque = changer ces jetons seulement. */
+/* Jetons de la refonte mobile (maquette Claude Design, déc. 2026) : vert du logo pour agir, jaune d’œuf pour
+   ce qui se fait maintenant, fond crème, vert d’eau pour le prévu. Changer la marque = changer ces jetons seulement. */
 @theme {
-  --font-sans: 'Onest Variable', 'Onest', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Onest Variable', system-ui, sans-serif;
+  --font-sans: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
+  --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
 
-  --color-action: #16803e;
-  --color-brand: #11984a;
-  --color-brand-text: #137338;
-  --color-brand-tint: rgb(17 152 74 / 0.08);
-  --color-brand-tint-2: rgb(17 152 74 / 0.14);
-  --color-brand-line: rgb(17 152 74 / 0.18);
-  --color-action-hover: #137338;
-  --color-ink: #141815;
-  --color-ink-2: #2e332f;
-  --color-text: #4b524d;
-  --color-detail: #636a65;
-  --color-dash: #a9afaa;
-  --color-line: #e9ebe7;
-  --color-line-strong: #dfe2dd;
-  --color-canvas: #f2f3f0;
-  --color-tile: #eaece8;
-  --color-tile-2: #f6f7f4;
-  --color-good: #1e7a4c;
-  --color-good-tint: rgb(30 122 76 / 0.08);
-  --color-soon: #8a5a00;
-  --color-soon-tint: rgb(138 90 0 / 0.07);
-  --color-bad: #b4344a;
-  --color-bad-tint: rgb(180 52 74 / 0.07);
-  --color-forecast: #5b4bc4;
-  --color-forecast-tint: rgb(91 75 196 / 0.06);
-  --color-expense: #e5866f;
-  --color-income: #3fae6c;
+  --color-action: #0a7a3a;
+  --color-brand: #0a7a3a;
+  --color-brand-text: #075c2b;
+  --color-brand-tint: #e2f2e6;
+  --color-brand-tint-2: #cfe8d5;
+  --color-brand-line: #b7d9c0;
+  --color-action-hover: #086631;
+  --color-ink: #0e1b13;
+  --color-ink-2: #24322a;
+  --color-text: #435047;
+  --color-detail: #55635a;
+  --color-dash: #7c8a7e;
+  --color-line: #dae2d7;
+  --color-line-strong: #b9c5b6;
+  --color-deep: #0b3b22;
+  --color-now: #ffc629;
+  --color-hatchery: #cfe8d5;
+  --color-shell: #fbecc4;
+  --color-canvas: #f4f6ee;
+  --color-tile: #e8ede5;
+  --color-tile-2: #f4f6ee;
+  --color-good: #0a7a3a;
+  --color-good-tint: #e2f2e6;
+  --color-soon: #664600;
+  --color-soon-tint: #fff1c7;
+  --color-bad: #b0361b;
+  --color-bad-tint: #fbe7dd;
+  --color-forecast: #26675a;
+  --color-forecast-tint: #dfefea;
+  --color-expense: #e0a100;
+  --color-income: #0a7a3a;
 
-  --radius-card: 22px;
-  --radius-hero: 26px;
+  --radius-card: 24px;
+  --radius-hero: 28px;
   --radius-tile: 16px;
-  --radius-sheet: 30px;
+  --radius-sheet: 32px;
 
-  --shadow-fab: 0 8px 20px rgb(22 128 62 / 0.28);
-  --shadow-card: 0 1px 2px rgb(20 24 21 / 0.05), 0 8px 22px -14px rgb(20 24 21 / 0.18);
-  --shadow-card-hover: 0 2px 4px rgb(20 24 21 / 0.06), 0 14px 30px -14px rgb(20 24 21 / 0.24);
+  --shadow-fab: 0 8px 16px rgb(11 59 34 / 0.3);
+  --shadow-card: none;
+  --shadow-card-hover: 0 6px 18px -8px rgb(11 59 34 / 0.22);
+  --shadow-bar: 0 -4px 18px rgb(11 59 34 / 0.08);
   --shadow-seg: 0 1px 2px rgb(28 25 23 / 0.12);
 
   --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -95,8 +100,12 @@
     color: inherit;
   }
   :focus-visible {
-    outline: 2px solid var(--color-action);
+    outline: 3px solid var(--color-ink);
     outline-offset: 2px;
+  }
+  /* Sur le vert profond, l'anneau foncé serait invisible. */
+  .bg-deep :focus-visible {
+    outline-color: var(--color-now);
   }
   input,
   select,
@@ -111,7 +120,7 @@
   h2,
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   ::selection {
@@ -134,8 +143,12 @@
   .page {
     max-width: 560px;
     margin: 0 auto;
-    padding: 0 20px calc(120px + env(safe-area-inset-bottom));
+    padding: 0 16px calc(20px + env(safe-area-inset-bottom));
     animation: var(--animate-page);
+  }
+  /* Le bouton collé en bas ne doit rien cacher : on laisse sa hauteur sous le contenu. */
+  main:has(.bottom-bar) .page {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
   }
   .page-wide {
     max-width: 960px;
@@ -177,7 +190,7 @@
     font-size: 44px;
     font-weight: 800;
     line-height: 1.05;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.015em;
     font-variant-numeric: tabular-nums;
   }
   .tile {
@@ -185,9 +198,11 @@
     align-items: center;
     justify-content: center;
     width: 44px;
-    height: 44px;
+    height: 51px;
+    padding-top: 3px;
+    box-sizing: border-box;
     flex: none;
-    border-radius: 14px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
     background: var(--color-brand-tint);
     color: var(--color-brand-text);
   }
@@ -231,9 +246,9 @@
     gap: 8px;
     min-height: 48px;
     padding: 0 18px;
-    border-radius: 18px;
+    border-radius: 24px;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     border: 1px solid transparent;
     text-decoration: none;
     transition: background 120ms, transform 80ms;
@@ -243,6 +258,7 @@
   }
   .btn-primary {
     min-height: 56px;
+    border-radius: 20px;
     width: 100%;
     background: var(--color-action);
     color: #fff;
@@ -252,8 +268,12 @@
     background: var(--color-action-hover);
   }
   .btn-primary:disabled {
-    background: #ecebe7;
-    color: #9a9ca1;
+    background: var(--color-tile);
+    color: var(--color-detail);
+  }
+  .btn-now {
+    background: var(--color-now);
+    color: var(--color-ink);
   }
   .btn-soft {
     background: var(--color-brand-tint);
@@ -285,15 +305,15 @@
     position: fixed;
     left: 0;
     right: 0;
-    /* Mobile : au-dessus de la barre d'onglets (h-[64px] + border 1px + safe area).
+    /* Mobile : au-dessus de la barre d'onglets (h-[72px] moins l'arrondi + safe area).
        Grand écran : la tab bar est absente, on reste à bottom:0. */
-    bottom: calc(65px + env(safe-area-inset-bottom));
-    z-index: 40;
-    background: rgb(255 255 255 / 0.95);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-top: 1px solid var(--color-line);
-    padding: 10px 20px 10px;
+    bottom: calc(44px + env(safe-area-inset-bottom));
+    /* Sous la barre d'onglets : le bouton « Noter » dépasse et doit rester entier. */
+    z-index: 20;
+    background: #fff;
+    border-radius: 28px 28px 0 0;
+    box-shadow: var(--shadow-bar);
+    padding: 14px 16px 44px;
 
     @media (min-width: 1024px) {
       bottom: 0;
@@ -315,23 +335,22 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 22px;
-    border: 1px solid var(--color-line-strong);
+    min-height: 46px;
+    padding: 0 17px;
+    border-radius: 23px;
+    border: 1.5px solid var(--color-line-strong);
     background: #fff;
     color: var(--color-ink);
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 600;
     white-space: nowrap;
   }
   .chip[aria-pressed='true'],
   .chip[aria-checked='true'],
   .chip.on {
-    background: var(--color-brand-tint);
-    border-color: var(--color-brand-line);
-    color: var(--color-brand-text);
-    font-weight: 600;
+    background: var(--color-deep);
+    border-color: var(--color-deep);
+    color: #fff;
   }
   .chip:disabled {
     opacity: 0.45;
@@ -345,26 +364,31 @@
     text-decoration: none;
     color: inherit;
     width: 100%;
-    background: transparent;
+    background-color: transparent;
     border: 0;
     text-align: left;
-    transition: background 120ms ease;
+    transition: background-color 120ms ease;
   }
   .row + .row {
-    border-top: 1px solid var(--color-line);
+    background-image: linear-gradient(var(--color-line), var(--color-line));
+    background-size: calc(100% - 36px) 1px;
+    background-position: 18px 0;
+    background-repeat: no-repeat;
   }
   a.row:hover,
   button.row:hover {
-    background: var(--color-tile-2);
+    background-color: var(--color-tile-2);
   }
   .row-icon {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 44px;
-    height: 44px;
+    height: 51px;
+    padding-top: 3px;
+    box-sizing: border-box;
     flex: none;
-    border-radius: 14px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
     background: var(--color-brand-tint);
     color: var(--color-brand-text);
   }
@@ -373,13 +397,15 @@
     min-width: 0;
   }
   .row-title {
-    font-size: 16px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.25;
     color: var(--color-ink);
   }
   .row-sub {
-    font-size: 14px;
-    color: var(--color-detail);
+    font-size: 15px;
+    line-height: 1.35;
+    color: var(--color-text);
     margin-top: 2px;
   }
   .badge {
@@ -388,8 +414,8 @@
     gap: 4px;
     min-height: 26px;
     padding: 0 10px;
-    border-radius: 13px;
-    font-size: 13px;
+    border-radius: 8px;
+    font-size: 14px;
     font-weight: 600;
     background: var(--color-tile);
     color: var(--color-ink-2);
@@ -409,7 +435,7 @@
   }
   .badge-forecast {
     background: var(--color-forecast-tint);
-    border: 1px dashed rgb(91 75 196 / 0.35);
+    border: 1px dashed #6fa396;
     color: var(--color-forecast);
   }
   .badge-brand {
@@ -474,18 +500,18 @@
     display: flex;
     gap: 4px;
     padding: 4px;
-    border-radius: var(--radius-card);
-    background: var(--color-tile);
+    border-radius: 26px;
+    background: #fff;
   }
   .seg > button {
     flex: 1;
     min-height: 44px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 22px;
     background: transparent;
     color: var(--color-text);
     font-size: 15px;
-    font-weight: 500;
+    font-weight: 600;
   }
   .seg-scroll {
     overflow-x: auto;
@@ -503,10 +529,10 @@
     align-items: center;
     justify-content: center;
     padding-inline: 0.4rem;
-    border-radius: 12px;
+    border-radius: 22px;
     color: var(--color-text);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     white-space: nowrap;
     text-decoration: none;
   }
@@ -516,10 +542,8 @@
   }
   .seg > button[aria-checked='true'],
   .seg > a[aria-current='page'] {
-    background: #fff;
-    color: var(--color-ink);
-    font-weight: 600;
-    box-shadow: var(--shadow-seg);
+    background: var(--color-deep);
+    color: #fff;
   }
   .choice {
     display: flex;
@@ -597,10 +621,10 @@
     background: var(--color-expense);
   }
   .gauge-soon > span {
-    background: #e3b25a;
+    background: var(--color-now);
   }
   .gauge-bad > span {
-    background: var(--color-expense);
+    background: var(--color-bad);
   }
   .skeleton {
     background: linear-gradient(90deg, var(--color-tile) 0%, var(--color-tile-2) 50%, var(--color-tile) 100%);
@@ -626,6 +650,35 @@
     font-weight: 600;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  /* Tuile d'élevage : le chiffre d'abord, la couleur dit de quoi on parle. */
+  .stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 122px;
+    padding: 16px;
+    border-radius: var(--radius-card);
+    background: #fff;
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-label {
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .egg-shape {
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
   }
   .gg-art {
     display: block;

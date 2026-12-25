@@ -22,7 +22,7 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
           <b>Sujets</b><span class="hint">Poussins</span>
         </button>
         <button type="button" role="radio" class="choice !items-center !py-4 !text-center" [attr.aria-checked]="kind() === 'eggs'" (click)="setKind('eggs')">
-          <b>Oeufs</b>
+          <b>Œufs</b>
         </button>
       </div>
 
@@ -41,18 +41,18 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
       <!-- Sources (sujets seulement) -->
       @if (kind() === 'birds') {
         @if (lotSources().length) {
-          <h2 class="section-title">Lots en elevage</h2>
+          <h2 class="section-title">Lots en élevage</h2>
           <div class="card-flush">
             @for (s of lotSources(); track s.id) {
               <div class="row !min-h-14">
                 <span class="row-main"><b class="block">{{ s.label }}</b><span class="row-sub">{{ s.available }} sujets disponibles</span></span>
-                <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.available" label="Quantite" />
+                <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.available" label="Quantité" />
               </div>
             }
           </div>
         }
         @if (batchSources().length) {
-          <h2 class="section-title">Eclosions a venir</h2>
+          <h2 class="section-title">Éclosions à venir</h2>
           <div class="card-flush">
             @for (s of batchSources(); track s.id) {
               <div class="row !min-h-14" [class.opacity-40]="s.locked">
@@ -60,17 +60,17 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
                   <b class="block text-[13px]">{{ s.label }}</b>
                   @if (!s.locked) { <gg-forecast /> }
                   <span class="block text-[12px] text-text mt-1">
-                    @if (s.locked) { Remplir le chargement precedent d'abord }
-                    @else { env. {{ s.available }} poussins · eclosion vers le {{ fmt.day(s.date, { relative: false }) }} }
+                    @if (s.locked) { Remplir le chargement précédent d'abord }
+                    @else { env. {{ s.available }} poussins · éclosion vers le {{ fmt.day(s.date, { relative: false }) }} }
                   </span>
                 </span>
-                <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.locked ? 0 : s.available" label="Quantite" />
+                <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.locked ? 0 : s.available" label="Quantité" />
               </div>
             }
           </div>
         }
         @if (!lotSources().length && !batchSources().length && article()) {
-          <p class="mt-3 px-1 text-[14px] text-text">Aucun lot ni eclosion disponible pour cet article.</p>
+          <p class="mt-3 px-1 text-[14px] text-text">Aucun lot ni éclosion disponible pour cet article.</p>
         }
         @if (totalQty() > 0) {
           <div class="card mt-3 flex items-center justify-between">
@@ -80,7 +80,7 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
         }
         @if (showSex() && totalQty() > 0) {
           <div class="mt-3"><span class="label">Sexe</span>
-            <gg-segmented [options]="[{ value: 'MIXED', label: 'Mixte' }, { value: 'MALE', label: 'Males' }, { value: 'FEMALE', label: 'Femelles' }]" [(value)]="sex" label="Sexe" />
+            <gg-segmented [options]="[{ value: 'MIXED', label: 'Mixte' }, { value: 'MALE', label: 'Mâles' }, { value: 'FEMALE', label: 'Femelles' }]" [(value)]="sex" label="Sexe" />
           </div>
         }
       }
@@ -94,25 +94,25 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
       }
       @if (kind() === 'birds' && hasBatchSelection()) {
         <div class="card mt-3 flex items-center justify-between">
-          <span class="font-medium text-forecast">Livraison prevue</span>
+          <span class="font-medium text-forecast">Livraison prévue</span>
           <span class="tnum font-semibold">{{ fmt.day(derivedDate(), { relative: false }) }}</span>
         </div>
       }
 
-      <!-- Quantite (oeufs seulement) -->
+      <!-- Quantité (œufs seulement) -->
       @if (kind() === 'eggs') {
-        <div class="card mt-3 flex items-center justify-between"><span class="font-medium">Quantite</span><gg-stepper [(value)]="qty" [min]="1" label="Quantite" /></div>
+        <div class="card mt-3 flex items-center justify-between"><span class="font-medium">Quantité</span><gg-stepper [(value)]="qty" [min]="1" label="Quantité" /></div>
       }
 
       <!-- Client -->
       <h2 class="section-title">Client</h2>
       <gg-segmented [options]="[{ value: 'known', label: 'Connu' }, { value: 'new', label: 'Nouveau' }]" [(value)]="who" label="Client" />
       @if (who() === 'known') {
-        <input class="field mt-3" placeholder="Nom ou telephone" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Chercher un client" />
+        <input class="field mt-3" placeholder="Nom ou téléphone" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Chercher un client" />
         <div class="mt-2 flex flex-col gap-2">
           @for (c of customers.data()?.slice(0, 5); track c.id) {
             <button type="button" role="radio" class="choice !flex-row !items-center" [attr.aria-checked]="customerId() === c.id" (click)="customerId.set(c.id)">
-              <span class="flex-1"><b class="block">{{ c.name }}</b><span class="hint">{{ c.phone ?? 'sans telephone' }}{{ c.channelLabel ? ' · ' + c.channelLabel : '' }}</span></span>
+              <span class="flex-1"><b class="block">{{ c.name }}</b><span class="hint">{{ c.phone ?? 'sans téléphone' }}{{ c.channelLabel ? ' · ' + c.channelLabel : '' }}</span></span>
               @if (c.balanceMinor > 0) { <span class="text-[13px] text-soon">doit {{ fmt.money(c.balanceMinor) }}</span> }
             </button>
           }
@@ -120,7 +120,7 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
       } @else {
         <div class="mt-3 flex flex-col gap-3">
           <input class="field" placeholder="Nom" [(ngModel)]="newName" aria-label="Nom du client" />
-          <input class="field" placeholder="Telephone" inputmode="tel" [(ngModel)]="newPhone" aria-label="Telephone du client" />
+          <input class="field" placeholder="Téléphone" inputmode="tel" [(ngModel)]="newPhone" aria-label="Téléphone du client" />
           <span class="label !mb-0">Comment vous a-t-il connu ?</span>
           <gg-chips [options]="channelOptions()" [(value)]="channelId" label="Origine" />
         </div>
@@ -135,7 +135,7 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
         <dl class="dl">
           <dt>Prix unitaire</dt><dd class="tnum">{{ unit() !== null ? fmt.money(unit()) : '—' }}</dd>
           <dt>Total</dt><dd class="tnum font-semibold">{{ fmt.money(total()) }}</dd>
-          <dt>Reste a payer</dt><dd class="tnum text-soon">{{ fmt.money(total() - (deposit() ?? 0)) }}</dd>
+          <dt>Reste à payer</dt><dd class="tnum text-soon">{{ fmt.money(total() - (deposit() ?? 0)) }}</dd>
         </dl>
       </div>
     </div>
@@ -245,7 +245,7 @@ export class OrderNewPage {
   /**
    * Date de livraison finale :
    * - chargements sélectionnés (non verrouillés) → max des transferOn
-   * - lots dispo ou oeufs → valeur du champ date (wantedOn)
+   * - lots dispo ou œufs → valeur du champ date (wantedOn)
    */
   protected readonly derivedDate = computed((): LocalDate => {
     const sel = this.selections();
@@ -261,7 +261,7 @@ export class OrderNewPage {
   protected readonly depositOptions = computed<Option<number | null>[]>(() => [
     { value: 0, label: 'Aucun' },
     ...(this.half() > 0 ? [{ value: this.half(), label: this.fmt.amount(this.half()) }] : []),
-    { value: this.total(), label: 'Tout' },
+    ...(this.total() > 0 ? [{ value: this.total(), label: 'Tout' }] : []),
   ]);
   protected readonly showSex = computed(() => {
     if (this.kind() !== 'birds') return false;
@@ -277,7 +277,7 @@ export class OrderNewPage {
     return clientOk && qtyOk && !!this.article() && this.unit() !== null;
   });
 
-  protected readonly save = command((api, body: unknown) => api.post<Order>('/orders', body), { success: (o) => `Commande ${o.code} enregistree` });
+  protected readonly save = command((api, body: unknown) => api.post<Order>('/orders', body), { success: (o) => `Commande ${o.code} enregistrée` });
 
   /** Quantité choisie pour une source. */
   sel(id: string): number { return this.selections()[id] ?? 0; }

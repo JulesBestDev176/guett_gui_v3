@@ -194,7 +194,7 @@ export function registerOps(s: MockServer): void {
   });
   r.get('/egg-lots', (ctx) => ctx.db.eggLots.slice().sort((a, b) => (a.startDate < b.startDate ? 1 : -1)).map((l) => ctx.v.eggLot(l)));
   r.get('/egg-lots/:id', (ctx) => {
-    const l = by(ctx.db.eggLots, ctx.params['id'], "Lot d'oeufs");
+    const l = by(ctx.db.eggLots, ctx.params['id'], "Lot d'œufs");
     return { ...ctx.v.eggLot(l), collections: ctx.db.collections.filter((c) => c.lotId === l.id).map((c) => ctx.v.collection(c)), movements: ctx.db.eggMovements.filter((m) => ctx.db.collections.some((c) => c.id === m.collectionId && c.lotId === l.id)).map((m) => ({ id: m.id, date: m.date, type: m.type, quantity: m.quantity, by: ctx.v.actor(m.createdBy) })) };
   });
   r.post('/egg-exits', (ctx) => {
@@ -280,10 +280,10 @@ export function registerOps(s: MockServer): void {
     ctx.db.batches.push(b);
     for (const src of i.sources) {
       const c = by(ctx.db.collections, src.collectionId, 'Collecte');
-      if (c.breedId !== breed.id) throw new ApiProblem(422, 'VALIDATION_FAILED', "Oeufs d'une autre race");
+      if (c.breedId !== breed.id) throw new ApiProblem(422, 'VALIDATION_FAILED', "Œufs d'une autre race");
       if (!isValidForIncubation(c.date, i.date, c.fertility, ctx.db.farm.settings)) throw new ApiProblem(409, 'EGG_EXPIRED', `Les œufs du ${c.date} ne peuvent plus être couvés`);
       // Écriture conditionnelle : on refuse si le stock a bougé entre-temps.
-      if (ctx.v.available(c) < src.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Quelqu'un a déjà utilisé ces oeufs");
+      if (ctx.v.available(c) < src.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Quelqu'un a déjà utilisé ces œufs");
       ctx.db.eggMovements.push({ id: newId(), ...ctx.stamp(), collectionId: c.id, date: i.date, type: 'INCUBATION', quantity: src.quantity, refId: b.id, reason: null });
       ctx.db.batchSources.push({ id: newId(), batchId: b.id, collectionId: c.id, quantity: src.quantity, ageDays: diffDays(i.date, c.date) });
     }
@@ -320,7 +320,7 @@ export function registerOps(s: MockServer): void {
   r.post('/batches/:id/removals', (ctx) => {
     const b = openBatch(ctx);
     const i = ctx.parse(removalInput);
-    if (ctx.v.batchCounts(b).present < i.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Pas autant d'oeufs dans ce chargement");
+    if (ctx.v.batchCounts(b).present < i.quantity) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Pas autant d'œufs dans ce chargement");
     ctx.db.removals.push({ id: newId(), ...ctx.stamp(), batchId: b.id, date: i.date, day: diffDays(i.date, b.loadedOn), quantity: i.quantity, reason: i.reason, note: null, atClose: false });
     ctx.log('IncubationRemoval', b.id, `a retiré ${i.quantity} œufs du n° ${b.number}`, `/chargements/${b.id}`, 'ACTION');
     return ctx.v.batch(b);
@@ -330,7 +330,7 @@ export function registerOps(s: MockServer): void {
     const i = ctx.parse(hatchInput);
     const total = i.alive + i.weak + i.deadAtHatch;
     if (total === 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Indiquez au moins un poussin');
-    if (ctx.v.batchCounts(b).present < total) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Plus d'eclosions que d'oeufs présents");
+    if (ctx.v.batchCounts(b).present < total) throw new ApiProblem(409, 'INSUFFICIENT_AVAILABLE', "Plus d'eclosions que d'œufs présents");
     ctx.db.hatches.push({ id: newId(), ...ctx.stamp(), batchId: b.id, ...i });
     b.status = 'HATCHING';
     ctx.touch(b);

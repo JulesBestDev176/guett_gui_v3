@@ -1,116 +1,67 @@
-@import 'tailwindcss';
-
-/*
- * FarmPilot — design tokens, repris à l'identique de ParcoursFit (Gympass_V2,
- * apps/frontends/gym-app/src/styles.css). À copier dans
- * apps/frontends/farm-app/src/styles.css à la génération de l'app (T0.6).
- * Une couleur se change ici, jamais en dur dans un composant.
- */
+/* Copie des jetons de apps/web/src/styles.css, qui fait foi. Une couleur se change là-bas, jamais en dur dans un composant. */
+/* Jetons de la refonte mobile (maquette Claude Design, déc. 2026) : vert du logo pour agir, jaune d’œuf pour
+   ce qui se fait maintenant, fond crème, vert d’eau pour le prévu. Changer la marque = changer ces jetons seulement. */
 @theme {
-  --font-sans: 'Geist', system-ui, sans-serif;
-  --font-mono: ui-monospace, Menlo, monospace;
+  --font-sans: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
+  --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
 
-  /* Marque */
-  --color-forest: #02803a; /* vert du logo, assez soutenu pour le texte blanc (5,1:1) : sidebar, bandeaux, action principale */
-  --color-forest-hover: #026f32; /* survol de l'action principale */
-  --color-lime: #ffffff; /* accent sur fond vert : élément actif */
-  --color-brand: #04a043; /* vert du logo (#04b14a) ajusté pour le contraste : focus, accents */
-  --color-logo: #04b14a; /* vert exact du logo : aplats, jauges, graphiques */
-  --color-forest-muted: #e6f7ec; /* texte secondaire sur fond vert (4,5:1) */
-  --color-forest-tint: #eaf6ee; /* fond léger d'élément actif */
-  --color-chart-2: #6250d6; /* 2e série des graphiques (violet), validée avec brand : CVD ΔE 28,8 */
+  --color-action: #0a7a3a;
+  --color-brand: #0a7a3a;
+  --color-brand-text: #075c2b;
+  --color-brand-tint: #e2f2e6;
+  --color-brand-tint-2: #cfe8d5;
+  --color-brand-line: #b7d9c0;
+  --color-action-hover: #086631;
+  --color-ink: #0e1b13;
+  --color-ink-2: #24322a;
+  --color-text: #435047;
+  --color-detail: #55635a;
+  --color-dash: #7c8a7e;
+  --color-line: #dae2d7;
+  --color-line-strong: #b9c5b6;
+  --color-deep: #0b3b22;
+  --color-now: #ffc629;
+  --color-hatchery: #cfe8d5;
+  --color-shell: #fbecc4;
+  --color-canvas: #f4f6ee;
+  --color-tile: #e8ede5;
+  --color-tile-2: #f4f6ee;
+  --color-good: #0a7a3a;
+  --color-good-tint: #e2f2e6;
+  --color-soon: #664600;
+  --color-soon-tint: #fff1c7;
+  --color-bad: #b0361b;
+  --color-bad-tint: #fbe7dd;
+  --color-forecast: #26675a;
+  --color-forecast-tint: #dfefea;
+  --color-expense: #e0a100;
+  --color-income: #0a7a3a;
 
-  /* Neutres */
-  --color-ink: #111512; /* texte principal */
-  --color-muted: #56625a; /* texte secondaire */
-  --color-subtle: #7a857e; /* libellés, unités, métadonnées */
-  --color-canvas: #f8f9f6; /* fond de page */
-  --color-line: #e1e5df; /* bordures, séparateurs */
-  --color-surface-2: #f0f2ee; /* fond de champ, ligne de tableau survolée */
+  --radius-card: 24px;
+  --radius-hero: 28px;
+  --radius-tile: 16px;
+  --radius-sheet: 32px;
 
-  /* États (texte foncé sur fond teinté, contraste AA) */
-  --color-success: #0b6a33;
-  --color-success-tint: #e5f5ea;
-  --color-warning: #8a4b06;
-  --color-warning-tint: #fbf0e1;
-  --color-danger: #a12c2c;
-  --color-danger-tint: #f9e9e9;
-  --color-info: #1f4f7a;
-  --color-info-tint: #e8f0f8;
+  --shadow-fab: 0 8px 16px rgb(11 59 34 / 0.3);
+  --shadow-card: none;
+  --shadow-card-hover: 0 6px 18px -8px rgb(11 59 34 / 0.22);
+  --shadow-bar: 0 -4px 18px rgb(11 59 34 / 0.08);
+  --shadow-seg: 0 1px 2px rgb(28 25 23 / 0.12);
 
-  /* Données prévisionnelles : toujours distinguées des données réelles */
-  --color-forecast: #6b5bd2;
-}
+  --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-page: page-in 200ms ease-out;
 
-/* Un utilisateur clavier voit toujours où il est : un seul anneau de focus. */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-[tabindex]:focus-visible,
-[role='switch']:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
-
-@layer base {
-  body {
-    margin: 0;
-    background: var(--color-canvas);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
-    font-feature-settings: 'ss01';
-    -webkit-font-smoothing: antialiased;
+  @keyframes sheet-up {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
   }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
-}
-
-.rise {
-  animation: rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-}
-
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-.page-enter {
-  animation: page-enter 200ms ease-out backwards;
-}
-
-@keyframes panel-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-}
-
-.panel-in {
-  animation: panel-in 220ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rise,
-  .page-enter,
-  .panel-in {
-    animation: none;
-  }
-}
-
-/* iOS zoome dans tout champ sous 16px : sur téléphone, les champs sont à 16px. */
-@media (max-width: 639px) {
-  input:not([type='checkbox']):not([type='radio']):not([type='range']),
-  select,
-  textarea {
-    font-size: 16px !important;
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
   }
 }

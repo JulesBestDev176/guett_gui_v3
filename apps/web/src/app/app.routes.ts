@@ -21,6 +21,7 @@ export const appRoutes: Route[] = [
       { path: 'plus', title: 'Menu', loadComponent: () => import('./features/today/pages/more').then((m) => m.MorePage) },
       { path: 'compte', title: 'Mon compte', loadComponent: () => import('./features/settings/pages/account').then((m) => m.AccountPage) },
 
+      { path: 'elevage', title: 'Élevage', loadComponent: () => import('./features/today/pages/production').then((m) => m.ProductionPage) },
       { path: 'oeufs', title: 'Œufs', loadComponent: () => import('./features/eggs/pages/eggs').then((m) => m.EggsPage) },
       { path: 'oeufs/ponte', title: 'Saisir la ponte', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/eggs/pages/laying').then((m) => m.LayingPage) },
       { path: 'oeufs/sortie', title: 'Sortir des œufs', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/eggs/pages/egg-exit').then((m) => m.EggExitPage) },
@@ -55,7 +56,7 @@ export const appRoutes: Route[] = [
       { path: 'clients', title: 'Clients', loadComponent: () => import('./features/sales/pages/customers').then((m) => m.CustomersPage) },
       { path: 'clients/:id', title: 'Client', loadComponent: () => import('./features/sales/pages/customer').then((m) => m.CustomerPage) },
 
-      { path: 'argent', title: 'Finances', loadComponent: () => import('./features/money/pages/money').then((m) => m.MoneyPage) },
+      { path: 'argent', title: 'Argent', loadComponent: () => import('./features/money/pages/money').then((m) => m.MoneyPage) },
       { path: 'argent/caisse', title: 'Caisse', loadComponent: () => import('./features/money/pages/cash').then((m) => m.CashPage) },
       { path: 'argent/depense', title: 'Noter une dépense', data: form, canActivate: [writeGuard], loadComponent: () => import('./features/money/pages/expense').then((m) => m.ExpensePage) },
       { path: 'stocks', title: 'Stocks', loadComponent: () => import('./features/money/pages/stocks').then((m) => m.StocksPage) },

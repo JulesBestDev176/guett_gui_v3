@@ -44,13 +44,13 @@ import { AuditMeta, Icon, PageHeader, StateView, Stepper } from '../../../shared
           <div class="row"><span class="row-main"><span class="row-title block">Remplissage visé</span><span class="row-sub block">% des places de couveuse</span></span><gg-stepper [(value)]="s.incubatorUtilisationPercent" [min]="10" [max]="100" label="Remplissage visé" /></div>
         </div>
         <h2 class="section-title">Plan de vaccination</h2>
-        <p class="hint mb-2 px-1">Ces vaccins sont planifiés automatiquement a chaque nouveau lot, selon l’age a l’eclosion.</p>
+        <p class="hint mb-2 px-1">Ces vaccins sont planifiés automatiquement à chaque nouveau lot, selon l’âge à l’éclosion.</p>
         <div class="card-flush">
           @for (step of vaccinationPlan(); track $index; let i = $index) {
             <div class="row !min-h-14">
               <span class="row-main">
                 <span class="font-medium block">{{ step.vaccine }}</span>
-                <span class="row-sub block">Jour {{ step.ageDays }} apres l’eclosion</span>
+                <span class="row-sub block">Jour {{ step.ageDays }} après l’éclosion</span>
               </span>
               <button type="button" (click)="removeStep(i)" aria-label="Supprimer">
                 <gg-icon name="close" [size]="18" color="var(--color-detail)" />

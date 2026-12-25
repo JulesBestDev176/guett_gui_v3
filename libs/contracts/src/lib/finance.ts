@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { amountMinor, localDate, nonNegInt, note, posInt, shortText, uuid, type ActorRef, type WithMeta } from './common';
+import { amountMinor, localDate, note, posInt, shortText, uuid, type ActorRef, type WithMeta } from './common';
 
 export const EXPENSE_CATEGORIES = ['FEED', 'VITAMINS', 'MEDICINE', 'VACCINES', 'VET', 'EQUIPMENT', 'ELECTRICITY', 'WATER', 'TRANSPORT', 'LABOUR', 'BREEDERS', 'OTHER'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];

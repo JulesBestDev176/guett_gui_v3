@@ -13,19 +13,21 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Ventes" [main]="true" />
+    <gg-page-header title="Ventes" [main]="true">
+      <a hero routerLink="/ventes/disponibilites" class="btn btn-now mt-5 !min-h-14 w-full !rounded-[20px]">Voir ce que je peux vendre</a>
+    </gg-page-header>
     <div class="page">
       @if (session.canWrite()) {
         <a routerLink="/ventes/commandes/nouvelle" class="btn btn-primary !min-h-14"><gg-icon name="plus" [size]="22" [stroke]="2.25" />Nouvelle commande</a>
       }
 
-      <a routerLink="/ventes/disponibilites" class="card mt-3 flex items-center gap-3 no-underline">
-        <span class="tile !size-10"><gg-icon name="share" [size]="20" /></span>
-        <span class="flex-1"><span class="row-title block">Disponibilités</span><span class="row-sub block">Voir ce qui est vendable cette semaine</span></span>
-        <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
-      </a>
+      <nav class="mt-3 grid grid-cols-2 gap-3" aria-label="Clients et prix">
+        <a routerLink="/clients" class="card flex items-center gap-3 font-semibold no-underline"><span class="tile"><gg-icon name="users" [size]="23" /></span>Clients</a>
+        <a routerLink="/ventes/prix" class="card flex items-center gap-3 font-semibold no-underline"><span class="tile"><gg-icon name="money" [size]="23" /></span>Prix</a>
+      </nav>
 
-      <div class="mt-4"><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
+      <h2 class="section-title">Commandes</h2>
+      <div><gg-segmented [options]="[{ value: 'open', label: 'En cours' }, { value: 'done', label: 'Livrées' }, { value: 'cancelled', label: 'Annulées' }]" [(value)]="status" label="Commandes" /></div>
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucune commande" icon="calendar" /></div> }
       @else {

@@ -10,7 +10,7 @@ interface Overview {
   from: string;
   to: string;
   byBreed: Array<{ breedId: string; name: string; eggs: number; fertility: RateValue; hatch: RateValue; mortality: RateValue; salesMinor: number; birdsSold: number }>;
-  capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; chicksPerMonth: number; chicksPerMonthIfEnough: number }; reliability: string } | null;
+  capacity: { kind: 'forecast'; value: { throughputPerDay: number; usableEggsPerDay: number; eggsLostPerDay: number; placesNeeded: number; placesMissing: number; chicksPerMonth: number; chicksPerMonthIfEnough: number }; reliability: string } | null;
   expectedNextMonth: ForecastValue;
 }
 
@@ -52,9 +52,9 @@ interface Overview {
           <h2 class="section-title">Couveuses et ponte <gg-forecast /></h2>
           <div class="card !border-dashed !border-dash">
             <dl class="dl">
-              <dt>Œufs à couver par jour</dt><dd>≈ {{ c.value.usableEggsPerDay.toFixed(1) }}</dd>
-              <dt>Les couveuses en absorbent</dt><dd>≈ {{ c.value.throughputPerDay.toFixed(1) }} / jour</dd>
-              @if (c.value.eggsLostPerDay > 0.5) { <dt class="!text-soon">Œufs qui ne trouvent pas de place</dt><dd class="text-soon">≈ {{ c.value.eggsLostPerDay.toFixed(1) }} / jour</dd><dt>Places qu’il faudrait</dt><dd>{{ c.value.placesNeeded }}</dd> }
+              <dt>Œufs à couver par jour</dt><dd>≈ {{ fmt.number(c.value.usableEggsPerDay, 1) }}</dd>
+              <dt>Les couveuses en absorbent</dt><dd>≈ {{ fmt.number(c.value.throughputPerDay, 1) }} / jour</dd>
+              @if (c.value.eggsLostPerDay > 0.5) { <dt class="!text-soon">Œufs qui ne trouvent pas de place</dt><dd class="text-soon">≈ {{ fmt.number(c.value.eggsLostPerDay, 1) }} / jour</dd><dt>Places qu’il faudrait en tout</dt><dd>{{ c.value.placesNeeded }}</dd><dt>Places à ajouter</dt><dd>{{ c.value.placesMissing }}</dd> }
             </dl>
           </div>
         }

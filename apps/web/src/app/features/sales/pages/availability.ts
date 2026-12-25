@@ -39,7 +39,7 @@ import { breedsQuery, whatsappLink } from '../data-access/sales';
       @if (articleOptions().length) {
         <div class="mt-3">
           <label class="label" for="avail-article">Article</label>
-          <select id="avail-article" class="field" [ngModel]="rowKey()" (ngModelChange)="rowKey.set($event)">
+          <select id="avail-article" class="field" [ngModel]="rowKey() ?? articleOptions()[0]?.value" (ngModelChange)="rowKey.set($event)">
             @for (opt of articleOptions(); track opt.value) {
               <option [value]="opt.value">{{ opt.label }}</option>
             }
@@ -178,7 +178,7 @@ export class AvailabilityPage {
     return (this.openOrders.data() ?? [])
       .flatMap((o) => {
         const qty = o.lines
-          .filter((l) => l.breedId === bid && l.ageBracketId === r.ageBracketId && l.product === r.product)
+          .filter((l) => r.reservedLineIds.includes(l.id))
           .reduce((s, l) => s + (l.quantity - l.delivered), 0);
         return qty > 0
           ? [{ code: o.code, customerName: o.customerName, qty, wantedOn: o.wantedOn, thisWeek: o.wantedOn >= from && o.wantedOn <= to }]
@@ -210,13 +210,13 @@ export class AvailabilityPage {
   }
 
   unitLabel(r: AvailabilityRow): string {
-    return r.product === 'BIRD' ? 'le sujet' : "l'oeuf";
+    return r.product === 'BIRD' ? 'le sujet' : "l'œuf";
   }
 
   articleLabel(r: AvailabilityRow): string {
     if (r.product === 'BIRD') return r.label;
-    if (r.product === 'HATCHING_EGG') return 'Oeufs a couver';
-    return 'Oeufs de table';
+    if (r.product === 'HATCHING_EGG') return 'Œufs à couver';
+    return 'Œufs à manger';
   }
 
   constructor() {

@@ -16,7 +16,7 @@ import { Pager } from '../../../shared/ui/pager';
     <gg-page-header title="Clients" />
     <div class="page">
       <div class="relative"><span class="absolute left-3 top-3.5 text-detail"><gg-icon name="search" [size]="22" /></span>
-        <input class="field !pl-11" placeholder="Nom ou telephone" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Chercher un client" /></div>
+        <input class="field !pl-11" placeholder="Nom ou téléphone" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Chercher un client" /></div>
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
       @else if (!q.data()?.length) { <div class="mt-3"><gg-state title="Aucun client" message="Ajoutez votre premier client." icon="users" /></div> }
       @else {
@@ -42,8 +42,8 @@ import { Pager } from '../../../shared/ui/pager';
       <input id="cust-name" class="field" [class.border-warn]="submitted() && nameErr()" placeholder="ex. Amadou Diallo" [ngModel]="newName()" (ngModelChange)="newName.set($event)" aria-label="Nom" />
       @if (submitted() && nameErr()) { <p class="hint text-warn mt-1">{{ nameErr() }}</p> }
 
-      <label class="hint mb-1 mt-3 block" for="cust-phone">Telephone</label>
-      <input id="cust-phone" class="field" [class.border-warn]="submitted() && phoneErr()" placeholder="ex. +221 77 123 45 67" type="tel" [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" aria-label="Telephone" />
+      <label class="hint mb-1 mt-3 block" for="cust-phone">Téléphone</label>
+      <input id="cust-phone" class="field" [class.border-warn]="submitted() && phoneErr()" placeholder="ex. +221 77 123 45 67" type="tel" [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" aria-label="Téléphone" />
       @if (submitted() && phoneErr()) { <p class="hint text-warn mt-1">{{ phoneErr() }}</p> }
       <p class="hint mt-1">Tout format accepte (+221, +33, +1…)</p>
 
@@ -84,7 +84,7 @@ export class CustomersPage {
     return '';
   });
 
-  protected readonly save = command((api, body: unknown) => api.post('/customers', body), { success: () => 'Client ajoute' });
+  protected readonly save = command((api, body: unknown) => api.post('/customers', body), { success: () => 'Client ajouté' });
 
   openAdd() {
     this.sheetAdd.set(true);

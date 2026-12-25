@@ -1,87 +1,56 @@
-> **V3 :** design system repris de V2 (marque Guett Gui, jetons, règles d’expérience). Les classes sont Tailwind v4 et s’appliquent telles quelles aux composants Angular de `apps/web/src/app/shared/ui`. Navigation mobile V3 : voir [ECRANS.md](ECRANS.md) (barre basse à 5 entrées + bouton « + »), qui remplace la section « Navigation » ci-dessous.
+# Design system Guett Gui (mobile)
 
-# Design system FarmPilot
+Refonte de décembre 2026. Les jetons sont définis dans `apps/web/src/styles.css` (qui fait foi) et recopiés dans [tokens.css](tokens.css). Les classes sont Tailwind v4, les composants Angular sont dans `apps/web/src/app/shared/ui`. Navigation et écrans : [ECRANS.md](ECRANS.md).
 
-Repris **à l'identique** de ParcoursFit (Gympass_V2, `apps/frontends/gym-app`, maquettes `design/Gympass v5.dc.html`). Les tokens sont dans [design/tokens.css](tokens.css). Seul le contenu métier change.
+## Idée directrice
 
-## Fondations
+L'œuf est la forme de la marque : bouton « Noter », pastilles d'icônes, progression de la journée. Chaque couleur a un seul rôle.
 
-| Élément      | Valeur                                                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| Police       | **Geist** 300/400/500/600 (Google Fonts), `font-feature-settings: 'ss01'`                             |
-| Marque       | `forest #0E3B2C` (surfaces sombres), `lime #BDEB3F` (action principale), `brand #1FA34A` (focus)      |
-| Neutres      | `ink #13201A`, `muted #56625A`, `subtle #7A857E`, `canvas #F8F9F6`, `line #E1E5DF`                    |
-| États        | succès `#14603F`, attention `#8A4B06`, danger `#A12C2C`, info `#1F4F7A` (texte foncé sur fond teinté) |
-| Prévisionnel | `forecast #6B5BD2` + motif hachuré : jamais confondu avec le réel (M24)                               |
-| Rayons       | cartes 20–22 px, champs/boutons 11–12 px, puces 5 px, avatars ronds                                   |
-| Ombres       | sidebar : `0 18px 40px -18px color-mix(forest 55%)` ; cartes : bordure `line` plutôt qu'ombre         |
-| Mouvement    | `.page-enter` 200 ms, `.rise` 320 ms, `.panel-in` 220 ms ; désactivés si `prefers-reduced-motion`     |
+| Rôle | Jeton | Valeur | Usage |
+| --- | --- | --- | --- |
+| Structure | `deep` | `#0b3b22` | en-tête des 4 onglets, choix sélectionné |
+| Agir | `action` | `#0a7a3a` | bouton principal, onglet actif, liens |
+| Maintenant | `now` | `#ffc629` | la prochaine tâche, compteurs ; texte toujours `ink` |
+| Œufs | `shell` | `#fbecc4` | aplat des chiffres sur les œufs |
+| Couvaison | `hatchery` | `#cfe8d5` | aplat des chiffres sur les couveuses |
+| Prévu | `forecast` | `#26675a` | données prévisionnelles, avec `≈`, étiquette « Prévu » et bord en tirets |
+| Bon, bientôt, grave | `good`, `soon`, `bad` | `#0a7a3a`, `#664600`, `#b0361b` | texte foncé sur sa teinte `-tint`, toujours avec une icône ou un mot |
+| Argent | `income`, `expense` | `#0a7a3a`, `#e0a100` | barres encaissé et dépensé, avec libellé et montant |
+| Fond et texte | `canvas`, `ink`, `text`, `detail` | `#f4f6ee`, `#0e1b13`, `#435047`, `#55635a` | fond crème, cartes blanches sans bordure ni ombre |
 
-## Mise en page (identique au gym-app)
+## Typographie et formes
 
-- **Bureau (≥ 768 px)** : sidebar `bg-forest` flottante, collante (`top-3.5`, `rounded-[24px]`, hauteur `100vh-29px`), repliable ; logo, navigation verticale (icônes Lucide 17,5 px), pied avec repli, déconnexion, avatar à anneau `lime/50`.
-- **Téléphone (< 768 px)** : barre supérieure collante `h-14 rounded-[18px] bg-forest`, menu en tiroir `w-[min(300px,85vw)]` avec voile `rgba(16,40,30,.45)`.
-- Contenu sur `canvas`, cartes blanches `rounded-[20px]` bordure `line`.
-- Bandeau de synthèse `bg-forest text-white rounded-[20px]` en tête de tableau de bord (grille `auto-fit minmax(150px,1fr)`).
+- **Gabarito** (`font-display`) pour les titres et les grands chiffres, **Figtree** pour le reste. Les deux sont embarquées, sans appel réseau.
+- Texte courant 15 à 17 px, champs 16 px minimum, chiffres clés 32 px et plus, en `tnum`.
+- Rayons : carte 24 px, bandeau 28 px, feuille 32 px, sélecteurs en capsule.
+- Mouvement : 180 à 220 ms, coupé avec `prefers-reduced-motion`.
 
-## Composants (à porter dans `libs/shared/ui`)
+## Composants
 
-| Composant            | Règle                                                                                                           |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Bouton primaire      | `h-[50px] rounded-xl bg-lime text-forest font-semibold` sur fond sombre ; `bg-forest text-white` sur fond clair |
-| Bouton icône         | `size-11` (44 px) minimum — cible tactile                                                                       |
-| Champ                | libellé au-dessus, unité affichée à droite (« œufs », « kg », « FCFA »), 16 px sur mobile                       |
-| StatCard             | libellé + icône 26 px, valeur, sous-titre ; **dénominateur et période affichés**                                |
-| Sheet / panneau      | panneau latéral `.panel-in` sur bureau, plein écran sur téléphone                                               |
-| Toast                | confirmation brève, `aria-live="polite"`                                                                        |
-| Badge d'état         | puce `rounded-[5px]` texte 10 px majuscules (ex. `REMPLISSAGE`, `EN ATTENTE`)                                   |
-| SyncBadge            | synchronisé / en attente / échec / conflit, toujours visible sur une saisie hors ligne                          |
-| Jauge de remplissage | barre `h-[8px] rounded-[4px]` segmentée par ajout (couleur par lot), `n / capacité`                             |
-| Message d'écran      | carte centrée `max-w-[440px] rounded-[22px] bg-white p-8` sur `bg-forest` (accès refusé, indisponible)          |
+| Composant | Règle |
+| --- | --- |
+| `gg-page-header` | onglet principal : vert profond, coq en filigrane, contenu `[hero]` ; page intérieure : fond crème et retour |
+| `.btn-primary`, `.btn-now`, `.btn-soft`, `.btn-outline` | une seule action principale par écran ; `.btn-now` réservé à ce qui se fait maintenant |
+| `gg-segmented`, `gg-chips` | choix courts visibles ; sélection en `deep` et `aria-checked` |
+| `gg-stepper` | capsule ; boutons de 72 px sur les saisies du quotidien (ponte, décès) |
+| `.tile`, `.row-icon`, `.egg-shape` | icône au trait dans une forme d'œuf |
+| `.stat`, `.stat-value`, `.stat-label` | un chiffre, son unité en toutes lettres, un lien vers le détail |
+| `.row` dans `.card-flush` | liste ; séparateur en retrait, zone tactile de 56 px au moins |
+| `.bottom-bar` | enregistrement collé en bas ; la page réserve sa hauteur |
+| `gg-sheet` | feuille du bas pour « Noter » et les saisies courtes |
+| `gg-rate` | taux avec dénominateur, ou « Pas assez de données » ; jamais 0 % par défaut |
 
-## Règles d'expérience (CDC §27)
+## Règles d'expérience
 
-1. **Mobile d'abord** : chaque parcours quotidien (ponte, ajout, mirage, retrait, pesée, soin) faisable au pouce en moins de 30 s.
-2. **Lisible en extérieur** : contraste AA minimum, texte de valeur ≥ 15 px, pas d'information portée par la seule couleur.
-3. **Formulaires courts** : champs essentiels visibles, compléments derrière « Plus de détails ».
-4. **Listes de choix** pour motifs et catégories, toujours avec « Autre » + note libre.
-5. **Unités partout** ; montants dans la devise de l'élevage (au Sénégal : FCFA sans décimales, `12 500 FCFA`).
-6. **Confirmation** des actions sensibles (dépassement de capacité, clôture de session, correction) avec motif.
-7. **Alertes hiérarchisées** : seules les alertes importantes en tête ; le reste dans le centre d'alertes.
-8. **Graphiques** avec période, dénominateur et source ; le prévisionnel en `forecast` hachuré.
-9. **États** prévus pour chaque écran : chargement, vide (avec action), erreur, accès refusé, hors ligne.
-10. **Accessibilité** : anneau de focus unique `brand`, cibles 44 px, `aria-label` sur icônes seules, `lang="fr"`.
-
-## Navigation (proposition)
-
-Tableau de bord · Ponte & œufs · Couveuses · Cheptel · Lots d'élevage · Santé · Stocks · Ventes · Dépenses · Rapports · Alertes · Paramètres.
-
-Les entrées non encore livrées sont masquées (pas de « bientôt » factice).
+1. **Mobile d'abord** : chaque saisie quotidienne se fait au pouce, en moins de 30 s.
+2. **La tâche avant le chiffre** : l'accueil montre d'abord quoi faire, puis l'état de l'élevage.
+3. **Lisible dehors** : contraste AA au minimum, aucune information portée par la seule couleur.
+4. **Unités partout** ; montants dans la devise de l'élevage, dates et décimales dans sa langue.
+5. **Confirmation** des actions sensibles, avec motif.
+6. **États** prévus sur chaque écran : chargement, vide avec action, erreur, accès refusé, hors ligne.
+7. **Accessibilité** : focus visible, cibles de 44 px, `aria-label` sur les icônes seules, `lang="fr"`.
+8. **Mots simples** : « Noter », « Ce que je peux vendre », « Qui a fait quoi ». Les boutons disent ce qu'ils font.
 
 ## Marque
 
-L'application porte la marque de l'exploitation : **Guett Gui — « L’élevage, notre passion »**. Le nom technique du projet reste FarmPilot (code, dépôts).
-
-- **Menu étendu** (barre latérale, menu mobile) : logo complet sur une carte blanche (« Gui » est noir).
-- **Menu réduit**, barre mobile, favicon de l'onglet, icônes PWA : le coq seul, sur tuile blanche.
-- **Rapports et impression** : logo complet en en-tête.
-- Un logo propre à l'exploitation, choisi dans les paramètres, remplace les deux ; « Revenir au logo par défaut » rétablit Guett Gui.
-
-### Couleurs tirées du logo
-
-Le logo est vert `#04b14a` et noir. Les jetons (`design/tokens.css` = `src/styles.css`) en dérivent :
-
-| Jeton               | Valeur                | Usage                                                                     |
-| ------------------- | --------------------- | ------------------------------------------------------------------------- |
-| `forest`            | `#02803a`             | vert du logo, sidebar, bande de synthèse, action principale (blanc 5,1:1) |
-| `forest-hover`      | `#026f32`             | survol de l'action principale                                             |
-| `lime`              | `#ffffff`             | accent sur fond vert (élément actif : fond blanc, texte vert)             |
-| `brand`             | `#04a043`             | focus, barres de taux, 1re série des graphiques (≥ 3:1 sur blanc)         |
-| `logo`              | `#04b14a`             | vert exact du logo : aplats décoratifs, étoiles                           |
-| `chart-2`           | `#6250d6`             | 2e série des graphiques (dépenses), validée avec `brand` (CVD ΔE 28,8)    |
-| `forest-muted`      | `#e6f7ec`             | texte secondaire sur fond vert (4,5:1)                                    |
-| `forest-tint`       | `#eaf6ee`             | fond léger d'élément actif                                                |
-| `ink`               | `#111512`             | texte principal, proche du noir du logo                                   |
-| `success` / `-tint` | `#0b6a33` / `#e5f5ea` | état « bon », même teinte que le logo                                     |
-
-Le vert exact du logo ne porte jamais de texte blanc (2,8:1, insuffisant) : le texte blanc se pose sur `forest`, le même vert un peu plus soutenu. Aucune couleur de marque n'est écrite en dur dans un composant.
+L'application porte la marque de l'exploitation : **Guett Gui, « L’élevage, notre passion »**. Le coq seul sert de favicon, d'icône PWA et de filigrane ; le logo complet va en tête des rapports et impressions. Le vert exact du logo ne porte jamais de texte blanc (contraste insuffisant) : le texte blanc se pose sur `action` ou `deep`.

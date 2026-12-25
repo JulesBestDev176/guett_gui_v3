@@ -48,7 +48,7 @@ export class Icon {
   readonly label = input<string | null>(null);
 
   protected readonly d = computed(() => ICONS[this.name()]);
-  protected readonly artwork = computed(() => (this.size() >= 20 ? (ARTWORK[this.name()] ?? null) : null));
+  protected readonly artwork = computed(() => (this.size() >= 32 ? (ARTWORK[this.name()] ?? null) : null));
   protected readonly badgeSize = computed(() => Math.round(this.size() * 0.6));
   protected readonly badgePath = computed(() => {
     switch (this.badge()) {

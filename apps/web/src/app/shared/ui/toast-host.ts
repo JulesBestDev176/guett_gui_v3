@@ -15,7 +15,7 @@ import { Icon } from './icon';
           <gg-icon [name]="t.tone === 'error' ? 'warning' : t.tone === 'ok' ? 'check' : 'info'" [size]="20" />
           <span class="flex-1">{{ t.message }}</span>
           @if (t.action; as a) {
-            <button type="button" class="min-h-11 rounded-lg px-2 font-semibold text-[#fdba74]" (click)="a.run(); toasts.dismiss(t.id)">{{ a.label }}</button>
+            <button type="button" class="min-h-11 rounded-lg px-2 font-semibold text-now" (click)="a.run(); toasts.dismiss(t.id)">{{ a.label }}</button>
           }
         </div>
       }

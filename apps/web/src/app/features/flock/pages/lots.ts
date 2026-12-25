@@ -12,7 +12,7 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Lots" [main]="true" />
+    <gg-page-header title="Lots" backTo="/elevage" />
     <div class="page">
       <gg-production-nav />
       <div class="grid grid-cols-2 gap-3">
@@ -80,7 +80,7 @@ import { Pager } from '../../../shared/ui/pager';
           <div class="row">
             <span class="row-main"><span class="row-title block">{{ h.name }}</span>
               <span class="gauge mt-2 block max-w-[220px]"><span class="block h-full" [style.width.%]="(h.occupied / h.capacity) * 100"></span></span></span>
-            <span class="tnum text-[15px]"><b>{{ h.free }}</b> <span class="text-text">libres / {{ h.capacity }}</span></span>
+            <span class="tnum text-[15px]"><b>{{ h.free }}</b> <span class="text-text">&ngsp;libres / {{ h.capacity }}</span></span>
           </div>
         }
       </div>

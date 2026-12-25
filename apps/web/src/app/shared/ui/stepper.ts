@@ -3,7 +3,7 @@ import { Icon } from './icon';
 
 /**
  * Compteur à gros boutons (maquette « Ponte ») : ± au pouce, saisie directe possible.
- * `size="lg"` : boutons ronds 64 px et chiffre 64 px ; `sm` : ligne compacte.
+ * `size="lg"` : boutons ronds 72 px et chiffre 64 px ; `sm` : capsule.
  */
 @Component({
   selector: 'gg-stepper',
@@ -12,20 +12,20 @@ import { Icon } from './icon';
   template: `
     @if (size() === 'lg') {
       <div class="flex items-center justify-between gap-3">
-        <button type="button" class="flex size-16 items-center justify-center rounded-full border border-line-strong bg-white text-ink disabled:opacity-40"
+        <button type="button" class="flex size-[72px] items-center justify-center rounded-full bg-white text-ink shadow-[0_1px_3px_rgb(11_59_34/0.3)] disabled:opacity-40"
           [disabled]="value() <= min()" (click)="step(-1)" [attr.aria-label]="'Moins ' + label()"><gg-icon name="minus" [size]="28" [stroke]="2.25" /></button>
         <input class="font-display tnum w-28 border-0 bg-transparent text-center text-[64px] font-extrabold leading-none text-ink outline-none focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-action"
           inputmode="numeric" pattern="[0-9]*" [attr.aria-label]="label()" [value]="value()" (input)="typed($event)" (focus)="select($event)" />
-        <button type="button" class="flex size-16 items-center justify-center rounded-full bg-brand-tint-2 text-brand-text disabled:opacity-40"
+        <button type="button" class="flex size-[72px] items-center justify-center rounded-full bg-action text-white hover:bg-action-hover disabled:opacity-40"
           [disabled]="atMax()" (click)="step(1)" [attr.aria-label]="'Plus ' + label()"><gg-icon name="plus" [size]="28" [stroke]="2.25" /></button>
       </div>
     } @else {
-      <div class="flex items-center gap-2">
-        <button type="button" class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40"
+      <div class="flex items-center gap-0.5 rounded-[27px] bg-tile p-1">
+        <button type="button" class="flex size-[46px] items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgb(11_59_34/0.22)] disabled:opacity-40"
           [disabled]="value() <= min()" (click)="step(-1)" [attr.aria-label]="'Moins ' + label()"><gg-icon name="minus" [size]="20" [stroke]="2.25" /></button>
-        <input class="tnum w-12 border-0 bg-transparent text-center text-[20px] font-semibold text-ink outline-none focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-action"
+        <input class="tnum font-display w-11 border-0 bg-transparent text-center text-[24px] font-bold text-ink outline-none focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-action"
           inputmode="numeric" pattern="[0-9]*" [attr.aria-label]="label()" [value]="value()" (input)="typed($event)" (focus)="select($event)" />
-        <button type="button" class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-white disabled:opacity-40"
+        <button type="button" class="flex size-[46px] items-center justify-center rounded-full bg-white shadow-[0_1px_2px_rgb(11_59_34/0.22)] disabled:opacity-40"
           [disabled]="atMax()" (click)="step(1)" [attr.aria-label]="'Plus ' + label()"><gg-icon name="plus" [size]="20" [stroke]="2.25" /></button>
       </div>
     }

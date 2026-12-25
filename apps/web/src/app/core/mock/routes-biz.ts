@@ -4,23 +4,33 @@ import {
   type AvailabilityRow, type MoneySummary,
 } from '@guettgui/contracts';
 import {
-  addDays, availability, bracketFor, diffDays, isValidForIncubation, orderStatusFromDeliveries,
-  placeOccupancyDays, capacityDiagnostic, proposeFifo, resolvePrice, type LocalDate,
+  addDays, availability, birdReservations, bracketFor, diffDays, eggAvailability, isValidForIncubation, orderStatusFromDeliveries,
+  placeOccupancyDays, capacityDiagnostic, proposeFifo, resolvePrice, type LocalDate, type ReservationLine,
 } from '@guettgui/domain';
-import { newId, type DbOrder, type DbOrderLine } from './db';
+import { newId, type DbBatch, type DbOrder, type DbOrderLine } from './db';
 import { ApiProblem, notFound, versionCheck, type Ctx, type MockServer } from './server';
 import { normalizePhone } from './routes-core';
 
 const by = <T extends { id: string }>(list: T[], id: string | undefined, what: string): T => list.find((x) => x.id === id) ?? notFound(what);
 
+/** Éclosion d'un chargement : la première notée, sinon celle prévue. */
+const birthOf = (ctx: Ctx, b: DbBatch): LocalDate =>
+  ctx.db.hatches.filter((h) => h.batchId === b.id).map((h) => h.date).sort()[0] ?? addDays(b.loadedOn, b.params.hatchStartDay);
+
 /** Disponibilités d'une semaine par race et tranche (certain + prévu − réservé). */
 export function availabilityFor(ctx: Ctx, breedId: string, on: LocalDate): AvailabilityRow[] {
   const { db, v } = ctx;
   const rows: AvailabilityRow[] = [];
-  const reservedOf = (product: string, bracketId: string | null) => db.orderLines
-    .filter((l) => l.breedId === breedId && l.product === product && l.ageBracketId === bracketId)
+  const reservations: ReservationLine[] = db.orderLines
+    .filter((l) => l.breedId === breedId)
     .filter((l) => { const o = db.orders.find((x) => x.id === l.orderId); return o && !['CANCELLED', 'DELIVERED'].includes(o.status); })
-    .reduce((a, l) => a + l.quantity - v.deliveredOfLine(l.id), 0);
+    .map((l) => {
+      const batch = l.reservedKind === 'BATCH' ? db.batches.find((b) => b.id === l.reservedRef) : undefined;
+      const lot = l.reservedKind === 'LOT' ? db.rearingLots.find((x) => x.id === l.reservedRef) : undefined;
+      return { id: l.id, product: l.product, ageBracketId: l.ageBracketId, kind: l.reservedKind, hatchedOn: lot?.hatchedOn ?? (batch ? birthOf(ctx, batch) : null), remaining: l.quantity - v.deliveredOfLine(l.id) };
+    });
+  const taken = (lines: ReservationLine[]) => lines.reduce((a, l) => a + l.remaining, 0);
+  const ids = (lines: ReservationLine[]) => lines.map((l) => l.id);
   const priceOf = (product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG', ageBracketId: string | null) =>
     resolvePrice(db.prices, { breedId, product, ageBracketId, sex: 'MIXED', on })?.unitPriceMinor ?? null;
 
@@ -28,22 +38,24 @@ export function availabilityFor(ctx: Ctx, breedId: string, on: LocalDate): Avail
     // Certain : sujets vivants des lots qui auront cet âge à la date.
     const certain = db.rearingLots.filter((l) => l.status === 'ACTIVE' && l.breedId === breedId && bracketFor(db.brackets, l.hatchedOn, on)?.id === br.id)
       .reduce((a, l) => a + v.lotCounts(l).current, 0)
-      + db.batches.filter((b) => b.breedId === breedId && v.batchCounts(b).ready > 0).reduce((a, b) => a + (bracketFor(db.brackets, ctx.today, on)?.id === br.id ? v.batchCounts(b).ready : 0), 0);
+      + db.batches.filter((b) => b.breedId === breedId && v.batchCounts(b).ready > 0).reduce((a, b) => a + (bracketFor(db.brackets, birthOf(ctx, b), on)?.id === br.id ? v.batchCounts(b).ready : 0), 0);
     // Prévu : éclosions à venir (chargements ouverts sans éclosion) qui auront cet âge.
     const forecast = db.batches.filter((b) => b.breedId === breedId && b.status === 'INCUBATING' && v.batchCounts(b).hatched === 0)
       .filter((b) => { const hatchOn = addDays(b.loadedOn, b.params.hatchStartDay); return hatchOn <= on && bracketFor(db.brackets, hatchOn, on)?.id === br.id; })
       .reduce((a, b) => { const bt = v.batch(b); return a + (bt.expectedChicks?.value ?? 0); }, 0);
-    const av = availability(certain, forecast, reservedOf('BIRD', br.id));
-    rows.push({ breedId, product: 'BIRD', ageBracketId: br.id, label: br.label, ...av, unitPriceMinor: priceOf('BIRD', br.id) });
+    const held = birdReservations(reservations, db.brackets, br.id, on);
+    const av = availability(certain, forecast, taken(held));
+    rows.push({ breedId, product: 'BIRD', ageBracketId: br.id, label: br.label, ...av, reservedLineIds: ids(held), unitPriceMinor: priceOf('BIRD', br.id) });
   }
   const stock = v.inStock().filter((c) => c.breedId === breedId);
   const hatchable = stock.filter((c) => isValidForIncubation(c.date, on, c.fertility, db.farm.settings)).reduce((a, c) => a + v.available(c), 0);
   const days = Math.max(0, diffDays(on, ctx.today));
   const layingForecast = Math.floor(v.layingPerDay(breedId) * Math.min(days, db.farm.settings.hatchingMaxAgeDays));
-  const egg = availability(hatchable, layingForecast, reservedOf('HATCHING_EGG', null));
-  rows.push({ breedId, product: 'HATCHING_EGG', ageBracketId: null, label: 'Œufs à couver', ...egg, unitPriceMinor: priceOf('HATCHING_EGG', null) });
-  const table = stock.reduce((a, c) => a + v.available(c), 0);
-  rows.push({ breedId, product: 'TABLE_EGG', ageBracketId: null, label: 'Œufs à manger', ...availability(table, 0, reservedOf('TABLE_EGG', null)), unitPriceMinor: priceOf('TABLE_EGG', null) });
+  const eggLines = (product: string) => reservations.filter((l) => l.product === product && l.kind !== 'WAITLIST' && l.remaining > 0);
+  const [hatchingLines, tableLines] = [eggLines('HATCHING_EGG'), eggLines('TABLE_EGG')];
+  const eggs = eggAvailability({ stock: stock.reduce((a, c) => a + v.available(c), 0), hatchable, layingForecast, reservedHatching: taken(hatchingLines), reservedTable: taken(tableLines) });
+  rows.push({ breedId, product: 'HATCHING_EGG', ageBracketId: null, label: 'Œufs à couver', ...eggs.hatching, reservedLineIds: ids(hatchingLines), unitPriceMinor: priceOf('HATCHING_EGG', null) });
+  rows.push({ breedId, product: 'TABLE_EGG', ageBracketId: null, label: 'Œufs à manger', ...eggs.table, reservedLineIds: ids(tableLines), unitPriceMinor: priceOf('TABLE_EGG', null) });
   return rows;
 }
 
@@ -195,22 +207,27 @@ export function registerBiz(s: MockServer): void {
     for (const l of i.lines) {
       const price = l.unitPriceMinor ?? resolvePrice(ctx.db.prices, { breedId: l.breedId, product: l.product, ageBracketId: l.ageBracketId, sex: l.sex, on: i.wantedOn })?.unitPriceMinor;
       if (price === undefined || price === null) throw new ApiProblem(422, 'VALIDATION_FAILED', 'Aucun prix défini pour cet article');
-      const row = availabilityFor(ctx, l.breedId, i.wantedOn).find((x) => x.product === l.product && x.ageBracketId === l.ageBracketId);
-      const enough = (row?.available ?? 0) >= l.quantity;
+      const rows = availabilityFor(ctx, l.breedId, i.wantedOn);
+      const row = rows.find((x) => x.product === l.product && x.ageBracketId === l.ageBracketId);
+      // Un œuf bon à couver peut toujours être mangé (R-V-11).
+      const hatching = rows.find((x) => x.product === 'HATCHING_EGG');
+      const spare = l.product === 'TABLE_EGG' && hatching ? Math.max(0, hatching.available - hatching.forecast) : 0;
+      const enough = (row?.available ?? 0) + spare >= l.quantity;
       // Réservation sur la source la plus sûre : lot existant, sinon chargement, sinon liste d'attente.
       let reservedKind: DbOrderLine['reservedKind'] = enough ? 'EGGS' : 'WAITLIST';
       let reservedRef: string | null = null;
       if (l.product === 'BIRD' && enough) {
         // Si la date souhaitée correspond au jour de sortie d'un chargement, réserver sur ce chargement
         // (l'utilisateur commande des poussins à venir, pas des sujets déjà en élevage).
-        const batchOnDate = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING'
+        const candidates = ctx.db.batches.filter((b) => { const k = ctx.v.batchCounts(b); return b.breedId === l.breedId && (k.ready > 0 || (b.status === 'INCUBATING' && k.hatched === 0)) && bracketFor(ctx.db.brackets, birthOf(ctx, b), i.wantedOn)?.id === l.ageBracketId; });
+        const batchOnDate = candidates.find((b) => b.status === 'INCUBATING'
           && addDays(b.loadedOn, b.params.hatchStartDay + Math.ceil(b.params.restHours / 24)) === i.wantedOn);
         if (batchOnDate) {
           reservedKind = 'BATCH';
           reservedRef = batchOnDate.id;
         } else {
           const lot = ctx.db.rearingLots.find((x) => x.status === 'ACTIVE' && x.breedId === l.breedId && bracketFor(ctx.db.brackets, x.hatchedOn, i.wantedOn)?.id === l.ageBracketId);
-          const batch = ctx.db.batches.find((b) => b.breedId === l.breedId && b.status === 'INCUBATING');
+          const batch = candidates[0];
           reservedKind = lot ? 'LOT' : batch ? 'BATCH' : 'WAITLIST';
           reservedRef = lot?.id ?? batch?.id ?? null;
         }
@@ -464,9 +481,9 @@ export function registerBiz(s: MockServer): void {
     const i = ctx.parse(addUnitsInput);
     const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
     if (isContinuous) {
-      if (!i.qty || i.qty <= 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La quantite est requise.');
+      if (!i.qty || i.qty <= 0) throw new ApiProblem(422, 'VALIDATION_FAILED', 'La quantité est requise.');
       const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
-      if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Terminez la quantite en cours avant d\'en ajouter une nouvelle.');
+      if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Terminez la quantité en cours avant d\'en ajouter une nouvelle.');
       ctx.db.stockUnits.push({ id: newId(), ...ctx.stamp(), itemId: it.id, addedOn: i.date, startedOn: i.date, closedOn: null, qty: i.qty, remainingQty: null });
       ctx.log('StockUnit', it.id, `a ajoute ${i.qty} ${it.unit} de ${it.name}`, `/stocks/${it.id}`, 'ACTION');
     } else {
@@ -484,7 +501,7 @@ export function registerBiz(s: MockServer): void {
     const alreadyOpen = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
     if (alreadyOpen) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Un sac est deja en cours. Terminez-le avant d\'en ouvrir un autre.');
     const nextPending = ctx.db.stockUnits.filter((u) => u.itemId === it.id && !u.startedOn && !u.closedOn).sort((a, b) => (a.addedOn < b.addedOn ? -1 : 1))[0];
-    if (!nextPending) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en reserve. Ajoutez du stock d\'abord.');
+    if (!nextPending) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unité en reserve. Ajoutez du stock d\'abord.');
     const i = ctx.parse(startUnitInput);
     if (i.date < nextPending.addedOn) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date d'ouverture ne peut pas etre avant la date d'ajout (${nextPending.addedOn}).`);
     nextPending.startedOn = i.date;
@@ -495,12 +512,12 @@ export function registerBiz(s: MockServer): void {
   r.post('/stock-items/:id/close', (ctx) => {
     const it = by(ctx.db.stockItems, ctx.params['id'], 'Article');
     const openUnit = ctx.db.stockUnits.find((u) => u.itemId === it.id && u.startedOn && !u.closedOn);
-    if (!openUnit) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unite en cours.');
+    if (!openUnit) throw new ApiProblem(409, 'VALIDATION_FAILED', 'Aucune unité en cours.');
     const i = ctx.parse(closeUnitInput);
     if (i.date < openUnit.startedOn!) throw new ApiProblem(422, 'VALIDATION_FAILED', `La date de fermeture ne peut pas etre avant la date d'ouverture (${openUnit.startedOn}).`);
     const isContinuous = ['KG', 'G', 'L', 'ML'].includes(it.unit);
     if (isContinuous && openUnit.qty !== null && i.remainingQty !== undefined && i.remainingQty > openUnit.qty) {
-      throw new ApiProblem(422, 'VALIDATION_FAILED', `La quantite restante (${i.remainingQty}) ne peut pas depasser la quantite initiale (${openUnit.qty}).`);
+      throw new ApiProblem(422, 'VALIDATION_FAILED', `La quantité restante (${i.remainingQty}) ne peut pas depasser la quantité initiale (${openUnit.qty}).`);
     }
     openUnit.closedOn = i.date;
     if (isContinuous && i.remainingQty !== undefined) openUnit.remainingQty = i.remainingQty;

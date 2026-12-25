@@ -33,7 +33,10 @@ export interface CapacityDiagnostic {
   throughputPerDay: number;
   usableEggsPerDay: number;
   eggsLostPerDay: number;
+  /** Places qu'il faudrait en tout. */
   placesNeeded: number;
+  /** Places à ajouter à celles de l'élevage (0 si elles suffisent). */
+  placesMissing: number;
   chicksPerMonth: number;
   chicksPerMonthIfEnough: number;
 }
@@ -58,6 +61,7 @@ export function capacityDiagnostic(input: {
       usableEggsPerDay: input.usableEggsPerDay,
       eggsLostPerDay: Math.max(0, input.usableEggsPerDay - throughput),
       placesNeeded,
+      placesMissing: Math.max(0, placesNeeded - input.totalPlaces),
       chicksPerMonth: Math.floor(used * 30 * input.fertility * input.hatchRate),
       chicksPerMonthIfEnough: Math.floor(input.usableEggsPerDay * 30 * input.fertility * input.hatchRate),
     },

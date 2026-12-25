@@ -84,6 +84,61 @@ export function availability(certain: number, forecast: number, reserved: number
   };
 }
 
+/** Ligne de commande ouverte, avec ce qu'il reste à livrer et la source sur laquelle elle est réservée. */
+export interface ReservationLine {
+  id: string;
+  product: ProductKind;
+  ageBracketId: string | null;
+  remaining: number;
+  /** null : source inconnue (anciennes commandes). */
+  kind: 'LOT' | 'BATCH' | 'EGGS' | 'WAITLIST' | null;
+  /** Éclosion (réelle ou prévue) du lot ou du chargement réservé ; null si inconnue. */
+  hatchedOn: LocalDate | null;
+}
+
+/**
+ * R-V-3 / R-V-4 : réservations qui prennent des sujets d'une tranche d'âge à la date `on`.
+ * Une réservation ne pèse que sur sa source : un chargement pas encore éclos à `on` ne retire rien
+ * du stock présent, et une ligne en liste d'attente ne réserve rien.
+ */
+export function birdReservations<L extends ReservationLine>(
+  lines: readonly L[],
+  brackets: readonly AgeBracket[],
+  ageBracketId: string,
+  on: LocalDate,
+): L[] {
+  return lines.filter((l) => {
+    if (l.product !== 'BIRD' || l.kind === 'WAITLIST' || l.remaining <= 0) return false;
+    if (l.hatchedOn === null) return l.ageBracketId === ageBracketId;
+    return bracketFor(brackets, l.hatchedOn, on)?.id === ageBracketId;
+  });
+}
+
+export interface EggAvailability {
+  hatching: AvailabilityLine;
+  table: AvailabilityLine;
+}
+
+/**
+ * R-V-11 : partage du stock d'œufs, chaque œuf compté une seule fois. Un œuf encore bon à couver est
+ * « à couver » ; les autres sont « à manger ». Les œufs à manger réservés au-delà de leur part
+ * sont pris sur les œufs à couver.
+ */
+export function eggAvailability(q: {
+  stock: number;
+  hatchable: number;
+  layingForecast: number;
+  reservedHatching: number;
+  reservedTable: number;
+}): EggAvailability {
+  const tableStock = q.stock - q.hatchable;
+  const borrowed = Math.min(q.hatchable, Math.max(0, q.reservedTable - tableStock));
+  return {
+    hatching: availability(q.hatchable, q.layingForecast, q.reservedHatching + borrowed),
+    table: availability(tableStock + borrowed, 0, q.reservedTable),
+  };
+}
+
 /** Poussins attendus d'un chargement (prévision) : arrondi vers le bas. */
 export function expectedChicks(present: number, fertilityRate: number, hatchRate: number, candled: boolean): number {
   const f = candled ? 1 : fertilityRate;

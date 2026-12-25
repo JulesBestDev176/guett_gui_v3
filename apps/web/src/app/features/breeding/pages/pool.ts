@@ -29,7 +29,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
             <dt>Poules</dt><dd>{{ p.females }}</dd>
             @if (ratioLabel(p); as lbl) { <dt>Ratio</dt><dd [class.text-good]="p.ratioStatus === 'OK'" [class.text-soon]="p.ratioStatus !== 'OK'">{{ lbl }}</dd> }
           </dl>
-          @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les oeufs ne seront pas fecondables.</p> }
+          @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les œufs ne seront pas fécondables.</p> }
           @if (session.canWrite()) {
             <div class="mt-4 grid grid-cols-2 gap-3">
               <button type="button" class="choice !items-center !text-center text-[14px]" (click)="openAdd()"><gg-icon name="plus" />Ajouter</button>
@@ -108,7 +108,7 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         <option value="MIXED">Mixte</option>
       </select>
       <select class="field mt-2" [(ngModel)]="exitType" aria-label="Type de sortie">
-        <option value="DEATH">Deces</option>
+        <option value="DEATH">Décès</option>
         <option value="SALE">Vente</option>
         <option value="CULLED">Reforme (vieillesse, faible ponte...)</option>
       </select>
@@ -172,7 +172,7 @@ export class PoolPage {
   );
   protected readonly exitCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/exits`, body),
-    { success: () => 'Sortie enregistree' },
+    { success: () => 'Sortie enregistrée' },
   );
   protected readonly editCmd = command(
     (api, body: object) => api.patch(`/breeder-pools/${this.id()}/events/${this.editEvent()?.id}`, body),
@@ -193,7 +193,7 @@ export class PoolPage {
   }
 
   eventLabel(type: string): string {
-    const labels: Record<string, string> = { PURCHASE: 'Achat', BORN: 'Nes ici', DEATH: 'Deces', SALE: 'Vente', CULLED: 'Reforme' };
+    const labels: Record<string, string> = { PURCHASE: 'Achat', BORN: 'Nés ici', DEATH: 'Décès', SALE: 'Vente', CULLED: 'Réforme' };
     return labels[type] ?? type;
   }
 

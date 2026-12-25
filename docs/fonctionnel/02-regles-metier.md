@@ -113,14 +113,14 @@ Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un suje
 | R-V-1   | Prix d'une ligne = prix de la grille valide à la date de commande pour (race, produit, tranche d'âge, sexe) — à défaut le prix « toutes races » ; modifiable avec motif ; copié. |
 | R-V-2   | Tranche d'âge d'un sujet à une date D = tranche contenant `D − date d'éclosion du lot`.                                                     |
 | R-V-3   | Disponible certain (lot, D) = effectif courant − réservations actives sur ce lot (− mortalité prévue si activée, affichée à part).          |
-| R-V-4   | Disponible prévu (chargement, D) = poussins attendus du chargement − réservations sur ce chargement ; marqué « prévision ».                  |
+| R-V-4   | Disponible prévu (chargement, D) = poussins attendus du chargement − réservations sur ce chargement ; marqué « prévision ». Une réservation ne pèse que sur sa source : elle ne retire rien du stock présent tant que le chargement n'est pas éclos ; une ligne en liste d'attente ne réserve rien. |
 | R-V-5   | Une réservation ne modifie pas l'effectif physique ; une **livraison** le diminue.                                                          |
 | R-V-6   | Livré ≤ commandé par ligne ; statut = partiellement livrée tant que livré < commandé.                                                       |
 | R-V-7   | Annulation : réservations libérées ; acompte conservé en avoir client ou remboursé (choix explicite).                                       |
 | R-V-8   | Quand une éclosion réelle est inférieure au prévu, les réservations sont servies par ordre de commande et les manques génèrent une alerte. |
 | R-V-9   | Chiffre d'affaires = Σ livraisons valorisées ; encaissements = Σ paiements ; solde client = Σ livraisons − Σ paiements (négatif = avance). |
 | R-V-10  | Une commande non payée n'est jamais comptée comme encaissement.                                                                             |
-| R-V-11  | Disponible en œufs (race, type, D) = stock valide à D selon R-P-11 + ponte prévue jusqu'à D − réservations − réserve couveuse [places libres prévues] ; la part « ponte prévue » est marquée prévision. |
+| R-V-11  | Disponible en œufs (race, type, D) = stock valide à D selon R-P-11 + ponte prévue jusqu'à D − réservations − réserve couveuse [places libres prévues] ; la part « ponte prévue » est marquée prévision. Chaque œuf compte une seule fois : « à couver » s'il est encore bon à couver à D, sinon « à manger » ; une commande d'œufs à manger peut compléter sa part avec des œufs à couver, qui diminuent d'autant. |
 | R-V-12  | Une livraison d'œufs sort des collectes précises (FIFO par défaut) et respecte R-P-10/R-P-11.                                              |
 
 ## Dépenses et stocks

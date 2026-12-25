@@ -54,7 +54,7 @@ import { breedsQuery } from '../data-access/hatchery';
           }
 
           <label class="card mt-3 flex min-h-14 items-center gap-3">
-            <input type="checkbox" class="size-6 accent-[#c2410c]" [checked]="vaccinate()" (change)="vaccinate.set($any($event.target).checked)" />
+            <input type="checkbox" class="size-6 accent-action" [checked]="vaccinate()" (change)="vaccinate.set($any($event.target).checked)" />
             <gg-icon name="syringe" /><span class="flex-1 font-medium">Vaccin fait à la sortie</span>
           </label>
           @if (vaccinate()) {

@@ -19,7 +19,7 @@ import { whatsappLink } from '../data-access/sales';
       @if (q.data(); as c) {
         <div class="card">
           <dl class="dl">
-            @if (c.phone) { <dt>Telephone</dt><dd>{{ c.phone }}</dd> }
+            @if (c.phone) { <dt>Téléphone</dt><dd>{{ c.phone }}</dd> }
             @if (c.zone) { <dt>Quartier</dt><dd>{{ c.zone }}</dd> }
             @if (c.channelLabel) { <dt>Connu par</dt><dd>{{ c.channelLabel }}</dd> }
             <dt>Solde</dt>

@@ -69,6 +69,8 @@ export interface AvailabilityRow {
   certain: number;
   forecast: number;
   reserved: number;
+  /** Lignes de commande comptées dans `reserved`. */
+  reservedLineIds: string[];
   available: number;
   includesForecast: boolean;
   unitPriceMinor: number | null;

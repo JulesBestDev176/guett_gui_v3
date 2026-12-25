@@ -60,6 +60,22 @@ describe('Ventes (R-V)', () => {
     expect(onLot.length).toBe(3);
   });
 
+  it('R-V-4 une commande sur une éclosion à venir ne retire rien du stock présent', async () => {
+    const { c, today } = await sharedFarm();
+    const { breed, group, incubator } = await rearingLot(c, today, 17);
+    const col = await c.ok('POST', '/egg-collections', { date: addDays(today, -1), poolId: group.id, collected: 30, damaged: 0 });
+    const batch = await c.ok('POST', `/incubators/${incubator.id}/batches`, { date: today, breedId: breed.id, sources: [{ collectionId: col.id, quantity: 30 }] });
+    const day = await bracketFor(c, 1);
+    const row = async (date: string) => (await c.ok<any[]>('GET', `/availability?breedId=${breed.id}&date=${date}`)).find((r) => r.ageBracketId === day.id);
+    const outOn = batch.calendar.transferOn;
+    const before = await row(outOn);
+    const cust = await customer(c, 'Client patient');
+    const order = await c.ok('POST', '/orders', { customerId: cust.id, wantedOn: outOn, lines: [{ breedId: breed.id, product: 'BIRD', ageBracketId: day.id, sex: 'MIXED', quantity: 6, unitPriceMinor: 2000 }] });
+    expect(order.lines[0].reservedOn).toEqual({ kind: 'BATCH', ref: batch.id });
+    expect(await row(today)).toMatchObject({ certain: 17, reserved: 0, available: 17, reservedLineIds: [] });
+    expect(await row(outOn)).toMatchObject({ reserved: 6, available: before.available - 6, reservedLineIds: [order.lines[0].id] });
+  });
+
   it('R-V-7 annulation : réservations libérées, acompte gardé en avoir client', async () => {
     const { c, today } = await sharedFarm();
     const { lot, breed } = await rearingLot(c, today, 30);
@@ -132,7 +148,8 @@ describe('Ventes (R-V)', () => {
     expect(hatching.certain).toBe(40); // les œufs de J-10 sont trop vieux pour couver
     expect(hatching.forecast).toBe(0);
     expect(hatching.includesForecast).toBe(false);
-    expect((await eggRow(c, breed.id, today, 'TABLE_EGG')).certain).toBe(70);
+    // Chaque œuf compte une seule fois : 30 trop vieux à manger, 40 à couver.
+    expect((await eggRow(c, breed.id, today, 'TABLE_EGG')).certain).toBe(30);
     hatching = await eggRow(c, breed.id, addDays(today, 3), 'HATCHING_EGG');
     expect(hatching.certain).toBe(40);
     expect(hatching.forecast).toBe(15);
@@ -146,6 +163,11 @@ describe('Ventes (R-V)', () => {
     hatching = await eggRow(c, breed.id, addDays(today, 3), 'HATCHING_EGG');
     expect(hatching.reserved).toBe(10);
     expect(hatching.available).toBe(45);
+    // 50 œufs à manger : 30 trop vieux + 20 pris sur les œufs à couver, donc réservés et non en attente.
+    const table = await c.ok('POST', '/orders', { customerId: cust.id, wantedOn: today, lines: [{ breedId: breed.id, product: 'TABLE_EGG', ageBracketId: null, sex: 'MIXED', quantity: 50, unitPriceMinor: 100 }] });
+    expect(table.lines[0].reservedOn.kind).toBe('EGGS');
+    expect((await eggRow(c, breed.id, today, 'TABLE_EGG')).available).toBe(0);
+    expect((await eggRow(c, breed.id, today, 'HATCHING_EGG')).available).toBe(10);
   });
 
   it('R-V-12 une livraison d’œufs sort des collectes les plus anciennes d’abord (FIFO)', async () => {

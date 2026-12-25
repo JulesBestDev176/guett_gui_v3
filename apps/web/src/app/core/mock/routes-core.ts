@@ -246,7 +246,7 @@ export function alerts(ctx: Ctx): Alert[] {
   for (const p of db.breederPools.filter((x) => x.status === 'ACTIVE')) {
     const dto = v.breederPool(p);
     const breed = db.breeds.find((b) => b.id === p.breedId);
-    if (dto.noMale) push('GROUP_NO_MALE', p.id, 'INFO', `Reproducteurs ${breed?.name ?? ''} sans coq : oeufs non fecondés`, `/reproducteurs/${p.id}`);
+    if (dto.noMale) push('GROUP_NO_MALE', p.id, 'INFO', `Reproducteurs ${breed?.name ?? ''} sans coq : œufs non fecondés`, `/reproducteurs/${p.id}`);
   }
 
   for (const e of db.episodes.filter((x) => !x.endedOn)) {

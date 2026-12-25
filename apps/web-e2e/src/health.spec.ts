@@ -13,8 +13,8 @@ test.describe('UC-22 Signaler un problème de santé', () => {
     const value = await groupOption.getAttribute('value');
     if (!value) throw new Error('La cible du groupe de reproducteurs est absente');
     await target.selectOption(value);
-    await page.getByPlaceholder('Ex. : diarrhee, abattement...').fill('Diarrhée');
-    await page.getByPlaceholder('Ex. : diarrhee, abattement...').press('Enter');
+    await page.getByPlaceholder('Ex. : diarrhée, abattement...').fill('Diarrhée');
+    await page.getByPlaceholder('Ex. : diarrhée, abattement...').press('Enter');
     await page.getByRole('button', { name: 'Signaler', exact: true }).click();
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Reproducteurs Rainbow');

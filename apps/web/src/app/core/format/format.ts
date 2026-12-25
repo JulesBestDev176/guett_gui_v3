@@ -27,8 +27,9 @@ export class Format {
     return new Intl.NumberFormat(this.locale(), { minimumFractionDigits: c.minorUnits, maximumFractionDigits: c.minorUnits }).format(amountMinor / 10 ** c.minorUnits);
   }
 
-  number(n: number): string {
-    return new Intl.NumberFormat(this.locale()).format(n);
+  /** Nombre dans la langue de l'élevage ; `decimals` fixe le nombre maximal de décimales affichées. */
+  number(n: number, decimals?: number): string {
+    return new Intl.NumberFormat(this.locale(), decimals === undefined ? undefined : { maximumFractionDigits: decimals }).format(n);
   }
 
   percent(v: number | null): string {

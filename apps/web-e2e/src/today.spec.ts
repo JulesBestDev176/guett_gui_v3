@@ -4,9 +4,21 @@ import { loginAs } from './support';
 test.describe('UC-01 Connexion et Aujourd’hui', () => {
   test('connexion de démonstration → accueil avec indicateurs, urgences et tâches', async ({ page }) => {
     await loginAs(page, 'Moussa · admin');
-    await expect(page.getByRole('main').getByText('Œufs', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('main').getByText('Places libres')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'À faire aujourd’hui' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('œufs en stock')).toBeVisible();
+    await expect(page.getByRole('main').getByText('places libres')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'À faire en premier' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ensuite' })).toBeVisible();
+  });
+
+  test('« Noter » ouvre les saisies, l’onglet Élevage mène aux couveuses', async ({ page }) => {
+    await loginAs(page, 'Moussa · admin');
+    await page.getByRole('button', { name: 'Noter' }).click();
+    await page.getByRole('dialog').getByRole('link', { name: /Des œufs ramassés/ }).click();
+    await expect(page).toHaveURL(/\/oeufs\/ponte$/);
+    await page.goto('/elevage');
+    await page.getByRole('main').getByRole('link', { name: /Couveuses/ }).click();
+    await expect(page).toHaveURL(/\/couveuses$/);
+    await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Élevage' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('route inconnue → page introuvable', async ({ page }) => {

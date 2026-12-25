@@ -21,7 +21,7 @@ interface Overview {
   imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, RateView, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Œufs" [main]="true" />
+    <gg-page-header title="Œufs" backTo="/elevage" />
     <div class="page">
       <gg-production-nav />
 
@@ -31,7 +31,7 @@ interface Overview {
       } @else if (stock.data(); as s) {
         <section class="hero mt-1">
           <p class="hero-label">Stock total</p>
-          <p class="hero-value mt-1">{{ fmt.number(s.total) }} <span class="text-[15px] font-semibold text-detail">oeufs</span></p>
+          <p class="hero-value mt-1">{{ fmt.number(s.total) }} <span class="text-[15px] font-semibold text-detail">œufs</span></p>
           <div class="mt-4 grid grid-cols-2 gap-3 border-t border-brand-line pt-3">
             <div>
               <p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-good"></span>Couvables</p>
@@ -45,12 +45,12 @@ interface Overview {
         </section>
         @if (s.soon > 0) {
           <p class="alert alert-soon mt-3 items-center">
-            <gg-icon name="clock" [size]="20" /><span>{{ s.soon }} oeufs bientot trop vieux pour couver — chargez-les en priorite.</span>
+            <gg-icon name="clock" [size]="20" /><span>{{ s.soon }} œufs bientôt trop vieux pour couver — chargez-les en priorité.</span>
           </p>
         }
         @if (s.expired > 0) {
           <p class="alert alert-bad mt-3 items-center">
-            <gg-icon name="warning" [size]="20" /><span>{{ s.expired }} oeufs perimes pour la couvaison — a sortir ou consommer.</span>
+            <gg-icon name="warning" [size]="20" /><span>{{ s.expired }} œufs périmés pour la couvaison — à sortir ou consommer.</span>
           </p>
         }
       }
@@ -83,7 +83,7 @@ interface Overview {
           <div class="flex items-end gap-[3px]" style="height: 100px" aria-label="Ponte par jour">
             @for (d of dailyTotals(); track d.date) {
               <div class="group relative flex flex-1 flex-col items-center justify-end" style="height: 100%">
-                <div class="w-full rounded-t-[4px] bg-brand-tint-2 transition-all group-hover:bg-brand" [style.height.%]="layingMax() ? (d.total / layingMax()) * 100 : 0" [title]="d.date + ' : ' + d.total + ' oeufs'"></div>
+                <div class="w-full rounded-t-[4px] bg-brand-tint-2 transition-all group-hover:bg-brand" [style.height.%]="layingMax() ? (d.total / layingMax()) * 100 : 0" [title]="d.date + ' : ' + d.total + ' œufs'"></div>
               </div>
             }
           </div>
@@ -105,7 +105,7 @@ interface Overview {
           </div>
         }
       } @else {
-        <gg-state title="Pas encore de ponte enregistree" icon="egg" />
+        <gg-state title="Pas encore de ponte enregistrée" icon="egg" />
       }
 
       <!-- Taux globaux (depuis bilans) -->
@@ -117,9 +117,9 @@ interface Overview {
               <div class="card">
                 @if (o.byBreed.length > 1) { <p class="mb-2 text-[15px] font-semibold">{{ b.name }}</p> }
                 <dl class="dl">
-                  <dt>Oeufs ramasses</dt><dd>{{ fmt.number(b.eggs) }}</dd>
-                  <dt>Fecondite</dt><dd><gg-rate [rate]="b.fertility" /></dd>
-                  <dt>Eclosion</dt><dd><gg-rate [rate]="b.hatch" /></dd>
+                  <dt>Œufs ramassés</dt><dd>{{ fmt.number(b.eggs) }}</dd>
+                  <dt>Fécondité</dt><dd><gg-rate [rate]="b.fertility" /></dd>
+                  <dt>Éclosion</dt><dd><gg-rate [rate]="b.hatch" /></dd>
                 </dl>
               </div>
             }
@@ -145,12 +145,12 @@ interface Overview {
         <div class="card-flush">
           @for (c of todayCollections.data(); track c.id) {
             <div class="row">
-              <span class="row-icon text-[13px] font-semibold">{{ c.poolCode }}</span>
+              <span class="row-icon"><gg-icon name="egg" [size]="22" /></span>
               <span class="row-main">
-                <span class="row-title block">{{ c.collected }} oeufs</span>
+                <span class="row-title block">{{ c.collected }} œufs · {{ c.poolCode }}</span>
                 <span class="row-sub block">
-                  {{ c.fertility === 'NON_FERTILE' ? 'Sans coq — a manger' : 'Lot ' + c.lotCode }}
-                  @if (c.damaged > 0) {&nbsp;· {{ c.damaged }} abimes}
+                  {{ c.fertility === 'NON_FERTILE' ? 'Sans coq — à manger' : 'Lot ' + c.lotCode }}
+                  @if (c.damaged > 0) {&nbsp;· {{ c.damaged }} abîmés}
                 </span>
               </span>
               <span class="text-[12px] text-detail">{{ fmt.time(c.meta.createdAt) }}</span>
@@ -161,8 +161,8 @@ interface Overview {
         <gg-state title="Pas encore de ponte aujourd'hui" icon="egg" />
       }
 
-      <!-- Lots d'oeufs -->
-      <h2 class="section-title">Lots d'oeufs</h2>
+      <!-- Lots d'œufs -->
+      <h2 class="section-title">Lots d'œufs</h2>
       @if (lots.isPending()) {
         <gg-state kind="loading" />
       } @else if (lots.data()?.length) {
@@ -171,7 +171,7 @@ interface Overview {
             <a [routerLink]="['/oeufs/lots', l.id]" class="row">
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
-                <span class="row-sub block">{{ fmt.day(l.startDate, { relative: false }) }} – {{ fmt.day(l.endDate, { relative: false }) }} · {{ l.collected }} ramasses</span>
+                <span class="row-sub block">{{ fmt.day(l.startDate, { relative: false }) }} – {{ fmt.day(l.endDate, { relative: false }) }} · {{ l.collected }} ramassés</span>
               </span>
               @if (l.available > 0) {
                 <span class="badge" [class.badge-good]="l.hatchable > 0" [class.badge-bad]="l.hatchable === 0">{{ l.available }} en stock</span>
@@ -225,7 +225,7 @@ export class EggsPage {
     for (const r of rows) byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.collected);
     return [...byDate.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, total]) => ({ date, total, label: date.slice(5).replace('-', '/') }));
+      .map(([date, total]) => ({ date, total, label: this.fmt.day(date, { relative: false }) }));
   });
 
   protected readonly breedTotals = computed(() => {
@@ -242,7 +242,7 @@ export class EggsPage {
   protected readonly layingTotal = computed(() => this.dailyTotals().reduce((a, d) => a + d.total, 0));
   protected readonly layingAvg = computed(() => {
     const days = this.dailyTotals();
-    return days.length ? (this.layingTotal() / days.length).toFixed(1) : '0';
+    return days.length ? this.fmt.number(this.layingTotal() / days.length, 1) : '0';
   });
   protected readonly layingMax = computed(() => Math.max(0, ...this.dailyTotals().map((d) => d.total)));
 }

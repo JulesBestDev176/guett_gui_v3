@@ -15,9 +15,23 @@ import { Pager } from '../../../shared/ui/pager';
   imports: [Pager, RouterLink, Avatar, Icon, PageHeader, Segmented, StateView, LabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Finances" [main]="true" />
+    <gg-page-header title="Argent" [main]="true">
+      <div hero class="mt-4 min-h-[150px]">
+        @if (q.data(); as s) {
+          <p class="font-display tnum text-[46px] font-bold leading-none">{{ fmt.money(s.balanceMinor) }}</p>
+          <p class="mt-1.5 text-[15px] text-[#cfe3d5]">{{ s.balanceMinor < 0 ? 'dépensé de plus qu’encaissé' : 'encaissé de plus que dépensé' }}</p>
+          <dl class="mt-4 grid gap-3">
+            @for (b of bars(s); track b.label) {
+              <div>
+                <div class="flex justify-between text-[16px]"><dt>{{ b.label }}</dt><dd class="tnum font-bold">{{ fmt.money(b.amount) }}</dd></div>
+                <div class="mt-1 h-2.5 rounded-full" [class]="b.tone" [style.width.%]="b.width" aria-hidden="true"></div>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+    </gg-page-header>
     <div class="page">
-      <a routerLink="/argent/caisse" class="btn btn-outline mb-4 w-full">Voir la caisse</a>
       <gg-segmented [options]="periodOptions" [(value)]="period" label="Période du bilan" />
       @if (period() !== 'all') {
       <div class="mt-3 flex items-center justify-between">
@@ -27,21 +41,12 @@ import { Pager } from '../../../shared/ui/pager';
       </div>
       }
       @if (q.data(); as s) {
-        <section class="hero mt-3" [class.hero-neutral]="s.balanceMinor < 0" aria-label="Solde de la période">
-          <p class="hero-label">Solde de la période</p>
-          <p class="hero-value mt-1" [class.text-bad]="s.balanceMinor < 0">{{ s.balanceMinor > 0 ? '+' : '' }}{{ fmt.money(s.balanceMinor) }}</p>
-          @if (s.receivedMinor > 0 && s.balanceMinor >= 0) { <p class="mt-1 text-[13px] text-detail">Marge de {{ fmt.percent(s.balanceMinor / s.receivedMinor) }} sur ce qui est encaissé</p> }
-          <div class="mt-4 grid grid-cols-2 border-t border-brand-line pt-3">
-            <div><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-income"></span>Encaissé</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.money(s.receivedMinor) }}</p></div>
-            <div class="border-l border-brand-line pl-4"><p class="flex items-center gap-1.5 text-[13px] text-detail"><span class="size-2 rounded-full bg-expense"></span>Dépensé</p><p class="font-display tnum text-[19px] font-bold">{{ fmt.money(s.spentMinor) }}</p></div>
-          </div>
-          @if (s.receivedMinor + s.spentMinor > 0) {
-            <div class="mt-3 flex h-2.5 gap-1 overflow-hidden rounded-full" aria-hidden="true">
-              <span class="rounded-full bg-income" [style.flex]="s.receivedMinor"></span><span class="rounded-full bg-expense" [style.flex]="s.spentMinor"></span>
-            </div>
-          }
-        </section>
         @if (session.canWrite()) { <div class="mt-3 grid grid-cols-2 gap-3"><a routerLink="/ventes/commandes/nouvelle" class="btn btn-soft"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Commande</a><a routerLink="/argent/depense" class="btn btn-outline"><gg-icon name="minus" [size]="20" [stroke]="2.25" />Dépense</a></div> }
+
+        <nav class="mt-3 grid grid-cols-2 gap-3" aria-label="Caisse et bilans">
+          <a routerLink="/argent/caisse" class="card flex items-center gap-3 font-semibold no-underline"><span class="tile"><gg-icon name="cash" [size]="23" /></span>Caisse</a>
+          <a routerLink="/bilans" class="card flex items-center gap-3 font-semibold no-underline"><span class="tile"><gg-icon name="chart" [size]="23" /></span>Bilans</a>
+        </nav>
 
         @if (s.pendingRecurring.length) {
           <h2 class="section-title">À confirmer</h2>
@@ -111,7 +116,7 @@ export class MoneyPage {
   protected readonly day = signal(this.fmt.today());
   protected readonly currentYear = Number(this.current.slice(0, 4));
   protected readonly year = signal(this.currentYear);
-  protected readonly period = signal<string | null>('all');
+  protected readonly period = signal<string | null>('month');
   protected readonly periodOptions = [
     { value: 'day', label: 'Jour' },
     { value: 'month', label: 'Mois' },
@@ -124,6 +129,15 @@ export class MoneyPage {
   protected readonly expenses = pagedQuery<Expense>(() => ['expenses', this.periodKey()], () => '/expenses', () => ({ month: this.periodKey() }));
   protected readonly monthLabel = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month()}-15T12:00:00Z`)));
   protected readonly confirm = command((api, x: { id: string; skip: boolean }) => api.post(`/expenses/${x.id}/confirm`, { skip: x.skip }), { success: (_o, x) => (x.skip ? 'Ignorée pour ce mois' : 'Dépense confirmée') });
+
+  /** Deux barres à la même échelle : la plus grande des deux sommes prend toute la largeur. */
+  bars(s: MoneySummary) {
+    const top = Math.max(s.receivedMinor, s.spentMinor, 1);
+    return [
+      { label: 'Encaissé', amount: s.receivedMinor, width: (s.receivedMinor / top) * 100, tone: 'bg-[#8fe0a6]' },
+      { label: 'Dépensé', amount: s.spentMinor, width: (s.spentMinor / top) * 100, tone: 'bg-now' },
+    ];
+  }
 
   shift(d: number) {
     if (this.period() === 'day') {

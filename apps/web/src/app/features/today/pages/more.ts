@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Outbox } from '../../../core/offline/outbox';
 import { Session } from '../../../core/auth/session';
@@ -10,7 +10,7 @@ import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
   imports: [RouterLink, Avatar, Icon, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Menu" [main]="true" />
+    <gg-page-header title="Menu" />
     <div class="page">
       <a routerLink="/compte" class="card flex items-center gap-4 no-underline !py-5">
         <gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="56" />
@@ -28,7 +28,7 @@ import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
           <gg-icon name="download" [size]="22" color="var(--color-brand-text)" />
         </button>
       }
-      @for (g of groups; track g.title) {
+      @for (g of groups(); track g.title) {
         <h2 class="section-title">{{ g.title }}</h2>
         <div class="card-flush">
           @for (l of g.links; track l.path) {
@@ -48,24 +48,17 @@ export class MorePage {
   protected readonly session = inject(Session);
   protected readonly outbox = inject(Outbox);
   protected readonly pwa = inject(PwaInstall);
-  protected readonly groups: Array<{ title: string; links: Array<{ path: string; label: string; sub: string; icon: IconName }> }> = [
-    { title: 'Vendre', links: [
-      { path: '/ventes', label: 'Ventes et commandes', sub: 'Réservations, livraisons, paiements', icon: 'calendar' },
-      { path: '/ventes/disponibilites', label: 'Disponibilités', sub: 'Ce que je peux vendre cette semaine', icon: 'share' },
-      { path: '/clients', label: 'Clients', sub: 'Contacts et soldes', icon: 'users' },
-      { path: '/ventes/prix', label: 'Prix', sub: 'Par race et par âge', icon: 'money' },
+  /** « Associés » est réservé à l'administrateur, comme sa page. */
+  protected readonly groups = computed(() => this.allGroups.map((g) => ({ ...g, links: g.links.filter((l) => l.path !== '/parametres/membres' || this.session.role() === 'ADMIN') })));
+  private readonly allGroups: Array<{ title: string; links: Array<{ path: string; label: string; sub: string; icon: IconName }> }> = [
+    { title: 'L’équipe', links: [
+      { path: '/parametres/membres', label: 'Associés', sub: 'Rôles et invitations', icon: 'users' },
+      { path: '/activite', label: 'Qui a fait quoi', sub: 'Toutes les saisies et corrections', icon: 'activity' },
     ] },
-    { title: 'Gérer', links: [
-      { path: '/argent', label: 'Finances', sub: 'Bénéfice, encaissé, dépensé', icon: 'wallet' },
-      { path: '/stocks', label: 'Stocks', sub: 'Aliment, vaccins, médicaments', icon: 'box' },
-      { path: '/sante', label: 'Santé', sub: 'Vaccins à faire et problèmes', icon: 'syringe' },
-      { path: '/reproducteurs', label: 'Reproducteurs', sub: 'Groupes, coqs et poules', icon: 'hen' },
-      { path: '/bilans', label: 'Bilans', sub: 'Fécondité, éclosion, mortalité', icon: 'chart' },
-    ] },
-    { title: 'Équipe', links: [
-      { path: '/activite', label: 'Activité', sub: 'Qui a fait quoi', icon: 'activity' },
-      { path: '/parametres', label: 'Paramètres', sub: 'Élevage, associés, races, couveuses', icon: 'settings' },
-      { path: '/compte', label: 'Mon compte', sub: 'Nom, téléphone, mot de passe', icon: 'user' },
+    { title: 'L’élevage', links: [
+      { path: '/parametres/races', label: 'Races', sub: 'Jours de mirage et d’éclosion', icon: 'hen' },
+      { path: '/parametres', label: 'Réglages', sub: 'Élevage, couveuses, bâtiments', icon: 'settings' },
+      { path: '/synchronisation', label: 'Envoi des saisies', sub: 'Ce qui attend le réseau', icon: 'cloudOk' },
     ] },
   ];
 }

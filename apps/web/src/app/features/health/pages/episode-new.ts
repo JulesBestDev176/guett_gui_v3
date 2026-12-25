@@ -40,7 +40,7 @@ import { Icon, PageHeader } from '../../../shared/ui';
         }
         <div class="row !min-h-14 gap-2">
           <input #inp class="flex-1 bg-transparent text-[15px] outline-none placeholder:text-detail"
-            [(ngModel)]="customInput" placeholder="{{ selected().length ? 'Ajouter un autre signe...' : 'Ex. : diarrhee, abattement...' }}"
+            [(ngModel)]="customInput" placeholder="{{ selected().length ? 'Ajouter un autre signe...' : 'Ex. : diarrhée, abattement...' }}"
             (keydown.enter)="add()" />
           <button type="button" class="shrink-0 text-[13px] font-medium text-accent disabled:opacity-30"
             [disabled]="!customInput.trim()" (click)="add()">

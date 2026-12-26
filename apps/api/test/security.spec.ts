@@ -45,6 +45,11 @@ describe('Sécurité', () => {
       // Changer d'adresse ne remet pas le compteur à zéro.
       expect(await left(a.c, '/breeds', '41.82.10.24')).toBe(before - 2);
     });
+
+    it('un faux jeton compte sur l’adresse', async () => {
+      const cheat = async (token: string) => { const c = new Client(); c.token = token; return Number((await c.get('/breeds', { 'cf-connecting-ip': '41.82.10.25' })).headers.get('x-ratelimit-remaining')); };
+      expect(await cheat('faux-1')).toBe((await cheat('faux-2')) + 1);
+    });
   });
 
   it('les journaux ne gardent ni jeton, ni en-tête, ni adresse, ni recherche', () => {

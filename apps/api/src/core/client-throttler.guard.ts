@@ -17,11 +17,10 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
 
   protected override async getTracker(req: Request, context?: ExecutionContext): Promise<string> {
     const isPublic = !context || this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()]);
-    const token = isPublic ? undefined : /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
-    if (token) {
-      const user = await this.jwt.verifyAsync<AccessPayload>(token).then((p) => p.sub, () => null);
-      if (user) return `user:${user}`;
-    }
+    // Seul un jeton signé par l'API désigne un utilisateur ; absent ou faux, c'est l'adresse qui compte.
+    const token = isPublic ? '' : (req.headers.authorization ?? '').replace(/^Bearer /, '');
+    const user = await this.jwt.verifyAsync<AccessPayload>(token).then((p) => p.sub, () => null);
+    if (user) return `user:${user}`;
     return super.getTracker({ ip: clientIp(req) });
   }
 }

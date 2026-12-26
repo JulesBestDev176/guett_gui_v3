@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, PhoneResetInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
 import * as argon2 from 'argon2';
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { AuditService } from '../../../core/audit.service';
 import { Clock } from '../../../core/clock';
@@ -177,10 +177,11 @@ export class AuthService {
   async resetPassword(input: ResetPasswordInput, idempotencyKey: string): Promise<ResetPasswordResponse> {
     const passwordHash = await argon2.hash(input.password, ARGON);
     const now = this.clock.now();
-    // Empreinte à clé : une simple empreinte laisserait retrouver le mot de passe par essais.
-    const requestHash = createHmac('sha256', loadConfig().JWT_SECRET).update(JSON.stringify([input.token, input.password])).digest('hex');
+    const tokenHash = sha256(input.token);
+    // Le mot de passe n'entre pas dans l'empreinte gardée, même haché vite : un rejeu le compare à celui du compte.
+    const requestHash = sha256(`reset-password ${tokenHash}`);
     return this.prisma.tx(async (db) => {
-      const reset = await db.passwordReset.findUnique({ where: { tokenHash: sha256(input.token) } });
+      const reset = await db.passwordReset.findUnique({ where: { tokenHash } });
       if (!reset) {
         throw new DomainError(410, 'PASSWORD_RESET_INVALID', 'Le lien a expiré ou a déjà été utilisé');
       }
@@ -190,7 +191,8 @@ export class AuthService {
           where: { userId_key: { userId: reset.userId, key: idempotencyKey } },
         });
         if (!previous) return null;
-        if (previous.requestHash !== requestHash || !isResetPasswordResponse(previous.response)) {
+        const { passwordHash: current } = await db.user.findUniqueOrThrow({ where: { id: reset.userId }, select: { passwordHash: true } });
+        if (previous.requestHash !== requestHash || !isResetPasswordResponse(previous.response) || !(await argon2.verify(current, input.password))) {
           throw new DomainError(409, 'IDEMPOTENCY_CONFLICT', 'Cette clé a déjà servi pour une autre requête');
         }
         return previous.response;

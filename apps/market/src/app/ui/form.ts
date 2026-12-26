@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, input, viewChild } from '@angular/core';
 import type { MarketArt, MarketColor } from '@guettgui/contracts';
 import { COLORS } from '../core/market';
 import { Page } from '../core/page';
@@ -127,8 +127,14 @@ export class CodeInput extends Page {
   selector: 'gm-problem',
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `@if (text(); as p) { <p class="error" role="alert">{{ p }}</p> }`,
+  template: `@if (text(); as p) { <p #line class="error" role="alert">{{ p }}</p> }`,
 })
 export class Problem {
   readonly text = input.required<string | null>();
+  private readonly line = viewChild<ElementRef<HTMLElement>>('line');
+
+  constructor() {
+    // Sur un téléphone, le message peut naître hors de l'écran : il vient sous les yeux.
+    afterRenderEffect(() => this.line()?.nativeElement.scrollIntoView({ block: 'center' }));
+  }
 }

@@ -199,7 +199,7 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 ## UC-29 — Publier une annonce
 - **Acteur :** vendeur, sans compte.
 - **Scénario :** 1. Il ajoute ses photos, une catégorie, un titre, un prix, un lieu et son numéro WhatsApp, et choisit une durée. 2. Il recopie le code reçu sur WhatsApp. 3. Il voit la somme, le numéro où payer et sa référence, puis paie hors du site. 4. La plateforme confirme le paiement : l'annonce est en ligne et le vendeur reçoit le lien. 5. Dans « Mes annonces », il modifie, marque vendue, retire ou prolonge.
-- **Variantes :** WhatsApp en panne → l'annonce attend que la plateforme appelle le numéro ; prix changé pendant la saisie → le nouveau prix s'affiche avant l'envoi ; paiement refusé avec un motif ; publication gratuite → en ligne tout de suite.
+- **Variantes :** WhatsApp en panne → l'annonce attend que la plateforme appelle le numéro ; prix changé pendant la saisie → le nouveau prix s'affiche avant l'envoi ; paiement refusé avec un motif ; publication gratuite → en ligne tout de suite ; envoi refusé ou coupé → la raison vient à l'écran, la saisie reste.
 - **Règles :** R-PA-1 à R-PA-5, R-PA-7 à R-PA-9, R-PA-12.
 
 ## UC-30 — Trouver une annonce et joindre le vendeur

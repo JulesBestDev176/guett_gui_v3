@@ -29,6 +29,28 @@ test('UC-29 : une personne publie sans compte, gratuitement au lancement', async
   await expect(page.getByRole('heading', { name: 'Rien pour le moment' })).toBeVisible();
 });
 
+test('UC-29 : si la publication échoue, le téléphone montre la raison et garde la saisie', async ({ page }) => {
+  await page.route('**/api/v1/market/access/code', (route) => route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ detail: 'Ce numéro ne peut plus publier' }) }));
+  await page.goto(`${SITE}/publier`);
+  await page.getByRole('button', { name: 'Volaille' }).click();
+  await page.getByLabel('Titre').fill('Pintades de 4 mois');
+  await page.getByLabel(/^Prix en/).fill('7 000');
+  await page.getByLabel('Ville ou quartier').fill('Rufisque');
+  await page.getByLabel('Numéro WhatsApp').fill(phone());
+  await page.getByRole('checkbox').check();
+  const publish = page.getByRole('main').getByRole('button', { name: 'Publier', exact: true });
+  // Deux essais de suite : la même raison doit revenir à l'écran, même si la personne est remontée.
+  for (let i = 0; i < 2; i++) {
+    await publish.click();
+    const reason = page.getByRole('alert').filter({ hasText: 'Ce numéro ne peut plus publier' });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(600);
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(page.getByLabel('Titre')).toHaveValue('Pintades de 4 mois');
+    await page.evaluate(() => window.scrollTo({ top: 0 }));
+  }
+});
+
 test('UC-30 : le site tient dans l’écran d’un téléphone et n’est pas une application à installer', async ({ page }) => {
   for (const path of ['/', '/annonces', '/publier', '/mes-annonces', '/aide', '/conditions', '/connexion', '/mot-de-passe']) {
     await page.goto(SITE + path);

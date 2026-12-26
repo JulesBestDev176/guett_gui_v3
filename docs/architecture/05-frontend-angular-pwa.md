@@ -68,7 +68,7 @@ Invalidations : après une mutation, invalider les clés concernées (`['incubat
 
 - **Téléphone** : barre de navigation basse à 5 entrées — **Aujourd'hui · Œufs · Couveuses · Lots · Plus** ; bouton flottant **« + »** (actions rapides : Ponte, Décès, Vente rapide, Dépense, Commande).
 - « Plus » : Ventes, Clients, Reproducteurs, Santé, Dépenses, Stocks, Planification, Rapports, Alertes, Paramètres.
-- **Bureau (≥ 1024 px)** : barre latérale (design system Guett Gui repris de V2), listes et fiches côte à côte.
+- **Bureau (≥ 1024 px)** : barre latérale (design system Ngunu gui repris de V2), listes et fiches côte à côte.
 - Les entrées non autorisées (CASL) ou non livrées sont masquées.
 
 Inventaire des écrans : [design/ECRANS.md](../design/ECRANS.md).
@@ -80,7 +80,7 @@ Inventaire des écrans : [design/ECRANS.md](../design/ECRANS.md).
 | Service worker   | `@angular/service-worker` ; `assetGroups` : shell `prefetch`, polices/icônes `lazy`                                |
 | Données          | `dataGroups` : `/api/v1/today`, référentiels, listes → stratégie `freshness` (réseau d'abord, timeout 4 s, repli cache) ; jamais `/auth/*` |
 | Mises à jour     | `SwUpdate.versionUpdates` → bannière « Nouvelle version disponible » ; rechargement à la demande (jamais au milieu d'une saisie) |
-| Manifeste        | nom « Guett Gui », `display: standalone`, `theme_color` vert forêt, icônes 192/512 + maskable (reprises de V2 `public/brand`) |
+| Manifeste        | nom « Ngunu gui », `display: standalone`, `theme_color` vert forêt, icônes 192/512 + maskable (reprises de V2 `public/brand`) |
 | iOS              | balises `apple-touch-icon`, `apple-mobile-web-app-capable` ; écran d'aide « Ajouter à l'écran d'accueil »          |
 | Push             | `SwPush.requestSubscription` après action explicite de l'utilisateur ; clic sur notification → route de la tâche   |
 | Stockage         | `navigator.storage.persist()` demandé au premier lancement (évite l'effacement de la file hors ligne)              |

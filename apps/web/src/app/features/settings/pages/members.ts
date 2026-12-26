@@ -47,7 +47,7 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
         <p class="mt-3 break-all rounded-tile bg-tile p-3 text-[14px]">{{ link() }}</p>
         <div class="mt-4 flex gap-2">
           <button class="btn btn-outline flex-1" (click)="copy(link()!)"><gg-icon name="copy" [size]="20" />Copier</button>
-          <a class="btn btn-primary flex-1 !w-auto" [href]="'https://wa.me/?text=' + encode('Rejoins notre élevage sur Guett Gui : ' + link())" target="_blank" rel="noopener"><gg-icon name="share" [size]="20" />WhatsApp</a>
+          <a class="btn btn-primary flex-1 !w-auto" [href]="'https://wa.me/?text=' + encode('Rejoins notre élevage sur Ngunu gui : ' + link())" target="_blank" rel="noopener"><gg-icon name="share" [size]="20" />WhatsApp</a>
         </div>
       } @else if (emailStatus() === 'PENDING') {
         <p class="alert alert-good">{{ 'members' | label: 'emailQueued' }}</p>

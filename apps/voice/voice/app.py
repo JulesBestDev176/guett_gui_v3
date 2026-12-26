@@ -37,7 +37,7 @@ def create_app(engine: Engine) -> FastAPI:
         threading.Thread(target=engine.load, daemon=True).start()
         yield
 
-    app = FastAPI(title="Guett Gui, service vocal", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="Ngunu gui, service vocal", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     def check_token(authorization: Annotated[str, Header()] = "") -> None:
         token = engine.settings.token

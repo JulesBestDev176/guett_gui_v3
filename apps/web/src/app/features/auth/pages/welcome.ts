@@ -21,7 +21,7 @@ const LEAVE_MS = 700;
   template: `
     <main class="mx-auto flex min-h-dvh max-w-[440px] flex-col overflow-hidden px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(34px,env(safe-area-inset-top))]">
       <div class="flex items-center justify-between">
-        <p class="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em] text-deep"><img src="brand/mark-deep.png" width="30" height="33" alt="" class="h-[33px] w-[30px]" /><span>Guett <span class="text-[#0e8259]">Gui</span></span></p>
+        <p class="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em] text-deep"><img src="brand/mark-deep.png" width="30" height="33" alt="" class="h-[33px] w-[30px]" /><span>Ngunu <span class="text-[#0e8259]">gui</span></span></p>
         <button type="button" class="btn btn-ghost -mr-2.5" (click)="leave('/connexion')">{{ last() ? 'Se connecter' : 'Passer' }}</button>
       </div>
       <gg-scene name="welcome" class="-mx-6 mt-2 !w-[calc(100%+48px)]" [step]="step()" (swiped)="turn($event)" />

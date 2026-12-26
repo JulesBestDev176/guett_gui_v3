@@ -66,6 +66,6 @@ Légende : 🔴 à confirmer avant le lot indiqué · 🟡 utile, peut attendre 
 | Q25 🟡 | Connexion par **e-mail** ou **numéro de téléphone** ? (SMS = coût) | Les deux comme identifiant, mot de passe ; pas de SMS | S0 |
 | Q26 🟡 | Un **employé** saisira-t-il des données sans voir les finances ? (rôle Opérateur) | Non en V1 | S5 |
 | Q27 🟡 | Avez-vous un **historique** (cahier, Excel) à importer ? | Saisie de la situation initiale seulement | S1 |
-| Q28 ⚪ | Le nom affiché reste **Guett Gui** (logo V2) ? | Oui | S0 |
-| Q29 ⚪ | L'application pourra-t-elle servir à **d'autres éleveurs** plus tard (abonnement) ? | Préparé (multi-élevage), pas exposé | — |
+| Q28 ⚪ | Nom affiché de l’application ? | **Ngunu gui** depuis le 26/12/2026 (avant : Guett Gui). Les noms techniques gardent `guettgui` | S0 |
+| Q29 ⚪ | L’application servira-t-elle à **d’autres éleveurs** (abonnement) ? | Oui : un abonnement par élevage, renouvelé à la main par l’administrateur de la plateforme (ADR 0014) | A |
 | Q30 ⚪ | Réseau au poulailler : 3G/4G faible ou **aucun réseau** ? | Faible/intermittent : hors ligne en S5 | S5 |

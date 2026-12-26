@@ -1,6 +1,6 @@
 # Conventions de programmation
 
-Règles **obligatoires** pour tout le code de Guett Gui. Chaque règle a un identifiant `C-<domaine>-<n>` citable en revue. Une règle « (lint) » est vérifiée automatiquement en CI ; les autres le sont en revue ([checklist de revue](../qualite/CHECKLISTS.md#2-revue-de-code)). Déroger à une règle exige un commentaire `// DEROGATION C-xx-n : raison` et l'accord en revue.
+Règles **obligatoires** pour tout le code de Ngunu gui. Chaque règle a un identifiant `C-<domaine>-<n>` citable en revue. Une règle « (lint) » est vérifiée automatiquement en CI ; les autres le sont en revue ([checklist de revue](../qualite/CHECKLISTS.md#2-revue-de-code)). Déroger à une règle exige un commentaire `// DEROGATION C-xx-n : raison` et l'accord en revue.
 
 ## 1. Généralités
 

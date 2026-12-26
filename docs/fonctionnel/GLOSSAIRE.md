@@ -12,6 +12,9 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Invitation                    | `Invitation`            | `invitations`          | —                   | Lien à usage unique pour rejoindre un élevage                               |
 | Boîte d’envoi                 | `EmailOutbox`           | `email_outbox`         | —                   | Demande d’e-mail différée ; contenu sensible chiffré jusqu’à livraison      |
 | Réinitialisation du mot de passe | `PasswordReset`       | `password_resets`      | —                   | Jeton haché, à usage unique et à durée limitée pour changer le mot de passe |
+| Assistant                     | `Assistant`             | —                      | —                   | Fait à la voix ou au texte ce qui se fait à l'écran, après confirmation ; français et wolof |
+| Dictée                        | `Transcription`         | aucune                 | —                   | Texte tiré d'un son ; ni l'un ni l'autre n'est conservé                     |
+| Service vocal                 | `Voice`                 | aucune                 | —                   | Service Python qui écoute et parle (`apps/voice`), facultatif               |
 | Journal                       | `AuditLog`              | `audit_logs`           | —                   | Qui, quoi, quand, avant/après, motif                                        |
 | Race                          | `Breed`                 | `breeds`               | code court `GOL`, `RBW` | Créée par l'éleveur (Goliath, Rainbow…), avec paramètres d'incubation et de croissance |
 | Préférence d'origine          | `originPreference`      | `farm_settings`        | —                   | Achat externe / gardé dans l'élevage, pour mâles et femelles ; oriente le plan |

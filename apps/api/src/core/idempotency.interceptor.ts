@@ -1,4 +1,4 @@
-import { type CallHandler, type ExecutionContext, Injectable, type NestInterceptor } from '@nestjs/common';
+import { type CallHandler, type ExecutionContext, Injectable, type NestInterceptor, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
@@ -8,6 +8,10 @@ import { DomainError } from './errors';
 import { IS_PUBLIC } from './policies';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from './prisma.service';
+
+export const IS_STATELESS = 'gg:stateless';
+/** POST qui n'écrit rien (dictée, voix) : la clé reste exigée, mais la réponse n'est pas gardée en base. */
+export const Stateless = () => SetMetadata(IS_STATELESS, true);
 
 /**
  * Tout POST authentifié exige `Idempotency-Key` (C-A-4) : un rejeu (réseau coupé, file hors ligne)
@@ -22,6 +26,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (req.method !== 'POST' || this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [ctx.getHandler(), ctx.getClass()])) return next.handle();
     const key = req.header('idempotency-key');
     if (!key || key.length > 100) throw new DomainError(400, 'VALIDATION_FAILED', 'En-tête Idempotency-Key manquant');
+    if (this.reflector.getAllAndOverride<boolean>(IS_STATELESS, [ctx.getHandler(), ctx.getClass()])) return next.handle();
     const userId = Context.userId();
     const hash = createHash('sha256').update(`${req.method} ${req.originalUrl} ${JSON.stringify(req.body ?? null)}`).digest('hex');
     const res = ctx.switchToHttp().getResponse<Response>();

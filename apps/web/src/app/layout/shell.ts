@@ -55,13 +55,13 @@ const TABS: Tab[] = [
         </a>
       </nav>
 
-      <main id="main" class="min-h-dvh flex-1" [class.pb-[128px]]="chrome()" [class.no-chrome]="!chrome()" tabindex="-1">
+      <main id="main" class="min-h-dvh flex-1" [class.pb-[128px]]="chrome() && !banner()" [class.pb-[220px]]="chrome() && banner()" [class.no-chrome]="!chrome()" tabindex="-1">
         <router-outlet />
       </main>
     </div>
 
     @if (chrome()) {
-      @if (pwa.showBanner()) {
+      @if (banner()) {
         <div class="fixed inset-x-3 z-20 mx-auto flex max-w-[536px] items-center gap-3 rounded-[22px] border border-line bg-white/95 p-3 pr-2 shadow-[0_8px_24px_rgb(31_32_36/0.08)] backdrop-blur lg:hidden"
           style="bottom: calc(136px + env(safe-area-inset-bottom))" role="region" aria-label="Installer l’application">
           <img src="icons/icon-192.png" width="44" height="44" alt="" class="size-11 shrink-0 rounded-xl" />
@@ -117,6 +117,9 @@ export class Shell {
     const tab = TABS.find((t) => t.prefixes.some((p) => path === p || path.startsWith(p + '/')));
     return tab?.path ?? '/';
   });
+
+  /** Proposée à l'accueil seulement : ailleurs, elle couvrirait les boutons du bas. Le menu la garde à portée. */
+  protected readonly banner = computed(() => this.pwa.showBanner() && this.url().split(/[?#]/)[0] === '/');
 
   /** Les écrans de saisie masquent la barre du bas (data: { chrome: false }). */
   protected readonly chrome = computed(() => {

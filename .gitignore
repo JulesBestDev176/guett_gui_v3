@@ -65,3 +65,9 @@ vitest.config.*.timestamp*
 
 # Generated API sources
 apps/api/src/generated/
+
+# Python (apps/voice)
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/

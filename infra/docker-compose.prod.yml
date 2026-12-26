@@ -29,6 +29,8 @@ services:
       PUBLIC_APP_URL: https://${DOMAIN}
       TRUST_PROXY: '1'
       EXPOSE_OPENAPI: 'false'
+      VOICE_URL: ${VOICE_URL:-}
+      VOICE_TOKEN: ${VOICE_TOKEN:-}
   web:
     image: ghcr.io/${GHCR_OWNER:?}/guettgui-web:${IMAGE_TAG:-production}
     restart: unless-stopped
@@ -41,6 +43,21 @@ services:
       - '443:443'
     volumes:
       - caddy_data:/data
+  # Oreille et voix de l'assistant (ADR 0013) : démarre seulement avec COMPOSE_PROFILES=voice et VOICE_URL=http://voice:8000.
+  voice:
+    profiles: [voice]
+    image: ghcr.io/${GHCR_OWNER:?}/guettgui-voice:${IMAGE_TAG:-production}
+    restart: unless-stopped
+    mem_limit: 5g
+    environment:
+      VOICE_TOKEN: ${VOICE_TOKEN:-}
+    # Aucun port publié : seule l'API lui parle.
+    expose:
+      - '8000'
+    volumes:
+      - voice_models:/models
+
 volumes:
   pgdata:
   caddy_data:
+  voice_models:

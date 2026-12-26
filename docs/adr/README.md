@@ -16,3 +16,4 @@ Format : `NNNN-sujet.md` — **Statut**, **Contexte**, **Décision**, **Conséqu
 | [0010](0010-races-et-methode-en-parametres.md) | Races libres et méthode de l'éleveur en paramètres | accepté | — |
 | [0011](0011-tracabilite-visible.md) | Qui a fait quoi : traçabilité visible dans toutes les vues | accepté | — |
 | [0012](0012-localisation-parametrable.md) | Localisation paramétrable : Sénégal par défaut | accepté | — |
+| [0013](0013-assistant-vocal.md) | Assistant vocal : règles pour comprendre, modèles Hugging Face pour écouter et parler | accepté | — |

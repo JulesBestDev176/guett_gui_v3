@@ -39,6 +39,25 @@ test.describe('UC-01 Connexion et Aujourd’hui', () => {
     await expect.poll(saved).toBe(true);
   });
 
+  test('l’assistant se parle aussi en wolof et répond aux questions', async ({ page }) => {
+    await loginAs(page, 'Awa · gérante');
+    await page.goto('/assistant');
+    await page.getByRole('button', { name: 'Wolof' }).click();
+    const say = async (text: string) => {
+      await page.getByRole('textbox').fill(text);
+      await page.getByRole('textbox').press('Enter');
+    };
+    await say('ñaata nen laa am');
+    await expect(page.getByText('nen ci stock bi')).toBeVisible();
+    // Phrase incomplète : le groupe manque, il se choisit d'un doigt.
+    await say('bindal fukk ak juróomi nen');
+    await expect(page.getByText('Ban groupe ?')).toBeVisible();
+    await page.getByRole('button', { name: 'Goliath' }).click();
+    await page.getByRole('button', { name: 'Bind ko' }).click();
+    const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('gg.demo.db') ?? '{}') as { collections?: Array<{ collected: number }> }).collections?.some((c) => c.collected === 15));
+    await expect.poll(saved).toBe(true);
+  });
+
   test('route inconnue → page introuvable', async ({ page }) => {
     await loginAs(page, 'Moussa · admin');
     await page.goto('/nexiste-pas');

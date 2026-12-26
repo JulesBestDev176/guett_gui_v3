@@ -44,4 +44,10 @@ describe('email configuration', () => {
       ).toThrow('EMAIL_OUTBOX_ENCRYPTION_KEY');
     },
   );
+
+  it('treats a blank VOICE_URL as no voice service and refuses an invalid one', () => {
+    expect(loadConfig({ ...validEnv(), VOICE_URL: '' }).VOICE_URL).toBeUndefined();
+    resetConfigForTests();
+    expect(() => loadConfig({ ...validEnv(), VOICE_URL: 'voice' })).toThrow('VOICE_URL');
+  });
 });

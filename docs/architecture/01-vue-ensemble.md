@@ -19,6 +19,7 @@ flowchart LR
   API --> S3[(Stockage fichiers<br/>MinIO / disque)]
   API -. web push .-> PWA
   API -. e-mail .-> SMTP[(SMTP)]
+  API -- réseau interne --> VOICE[Service vocal Python<br/>facultatif, ADR 0013]
   CRON[Planificateur interne<br/>@nestjs/schedule] --- API
   BK[Sauvegarde pg_dump<br/>chiffrée quotidienne] --- PG
 ```

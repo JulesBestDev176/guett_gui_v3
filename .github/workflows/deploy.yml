@@ -20,10 +20,12 @@ jobs:
     timeout-minutes: 40
     environment:
       name: production
+    # La voix est facultative : son image ne doit pas bloquer la livraison de l'application.
+    continue-on-error: ${{ matrix.app == 'voice' }}
     strategy:
       fail-fast: true
       matrix:
-        app: [api, web]
+        app: [api, web, voice]
     steps:
       - uses: actions/checkout@v4
 

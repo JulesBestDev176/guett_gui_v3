@@ -37,15 +37,15 @@ const REGIONS: Record<string, string[]> = {
 
 /** Catégories de départ du site d'annonces ; ensuite l'administration les change, un déploiement n'y touche plus. */
 const CATEGORIES = [
-  { code: 'POULTRY', label: 'Volaille', color: 'lemon', art: 'rooster' },
-  { code: 'CHICKS', label: 'Poussins', color: 'sun', art: 'chick' },
-  { code: 'EGGS', label: 'Œufs', color: 'sand', art: 'basket' },
-  { code: 'SHEEP', label: 'Moutons', color: 'sky', art: 'ram' },
-  { code: 'GOATS', label: 'Chèvres', color: 'coral', art: 'goat' },
-  { code: 'CATTLE', label: 'Vaches', color: 'mint', art: 'cow' },
-  { code: 'RABBITS', label: 'Lapins', color: 'rose', art: 'rabbit' },
-  { code: 'FEED', label: 'Aliments', color: 'sun', art: 'feed' },
-  { code: 'EQUIPMENT', label: 'Matériel avicole', color: 'sky', art: 'feeder' },
+  { code: 'POULTRY', label: 'Volaille', labelAr: 'دواجن', color: 'lemon', art: 'rooster' },
+  { code: 'CHICKS', label: 'Poussins', labelAr: 'كتاكيت', color: 'sun', art: 'chick' },
+  { code: 'EGGS', label: 'Œufs', labelAr: 'بيض', color: 'sand', art: 'basket' },
+  { code: 'SHEEP', label: 'Moutons', labelAr: 'أغنام', color: 'sky', art: 'ram' },
+  { code: 'GOATS', label: 'Chèvres', labelAr: 'ماعز', color: 'coral', art: 'goat' },
+  { code: 'CATTLE', label: 'Vaches', labelAr: 'أبقار', color: 'mint', art: 'cow' },
+  { code: 'RABBITS', label: 'Lapins', labelAr: 'أرانب', color: 'rose', art: 'rabbit' },
+  { code: 'FEED', label: 'Aliments', labelAr: 'أعلاف', color: 'sun', art: 'feed' },
+  { code: 'EQUIPMENT', label: 'Matériel avicole', labelAr: 'معدات الدواجن', color: 'sky', art: 'feeder' },
 ];
 
 async function main(): Promise<void> {

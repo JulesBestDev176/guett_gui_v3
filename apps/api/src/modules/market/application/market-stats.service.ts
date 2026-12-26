@@ -7,7 +7,7 @@ import { PrismaService } from '../../../core/prisma.service';
 import { Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
 import { AdSettingsService } from './ad-settings.service';
-import { online, whereState } from './ad.view';
+import { actorWords, online, whereState } from './ad.view';
 import { pageNumber, searchWords } from './catalog.service';
 
 const PAGE = 50;
@@ -70,12 +70,12 @@ export class MarketStatsService {
       points: [...points].map(([at, p]) => ({ at, ...p })),
       categories: categories.map((c) => {
         const { cashed, ads, views, contacts } = perCategory.get(c.code)!;
-        return { code: c.code, label: c.label, online: byCategory.find((x) => x.categoryCode === c.code)?._count ?? 0, cashed, ads, views, contacts };
+        return { code: c.code, label: c.label, labelAr: c.labelAr, online: byCategory.find((x) => x.categoryCode === c.code)?._count ?? 0, cashed, ads, views, contacts };
       }),
       regions: byRegion.map((r) => ({ region: r.region, online: r._count })),
       states: states.map((s) => (s.state === 'ENDED' ? { ...s, count: s.count - refused } : s)).filter((s) => s.count > 0),
       top,
-      activity: events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? 'Compte inconnu') : 'Annonceur', detail: e.detail, number: e.ad.number, title: e.ad.title })),
+      activity: events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? actorWords().unknown) : actorWords().seller, detail: e.detail, number: e.ad.number, title: e.ad.title })),
       free,
       paymentReady: free || !!settings.paymentPhone || !!settings.paymentInfo || !!settings.paymentLink,
     };
@@ -143,7 +143,7 @@ export class MarketStatsService {
     return {
       items: rows.map((r) => ({
         id: r.id, adNumber: r.ad.number, title: r.ad.title, phone: r.ad.phone, months: r.months, amountMinor: r.amountMinor, status: r.status as AdPaymentDecision, reason: r.reason,
-        decidedAt: (r.decidedAt ?? r.createdAt).toISOString(), by: r.decidedBy ? (names.get(r.decidedBy) ?? 'Compte inconnu') : null,
+        decidedAt: (r.decidedAt ?? r.createdAt).toISOString(), by: r.decidedBy ? (names.get(r.decidedBy) ?? actorWords().unknown) : null,
       })),
       total, page: n, pageSize: PAGE, cashedMinor: cashed._sum.amountMinor ?? 0,
     };

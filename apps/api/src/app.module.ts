@@ -11,6 +11,7 @@ import { CoreModule } from './core/core.module';
 import { IdempotencyInterceptor } from './core/idempotency.interceptor';
 import { PoliciesGuard } from './core/policies';
 import { ProblemFilter } from './core/problem.filter';
+import { marketLanguage } from '@guettgui/domain';
 import { HealthController } from './health.controller';
 import { IdentityModule } from './modules/identity/identity.module';
 import { SubscriptionGuard } from './modules/subscription/api/subscription.guard';
@@ -23,7 +24,7 @@ function contextMiddleware(req: Request, res: Response, next: NextFunction): voi
   res.setHeader('X-Request-Id', requestId);
   const ifMatch = req.header('if-match');
   const version = ifMatch ? Number(ifMatch.replace(/"/g, '')) : NaN;
-  Context.run({ requestId, userId: null, farmId: null, role: null, ifMatch: Number.isFinite(version) ? version : null }, next);
+  Context.run({ requestId, userId: null, farmId: null, role: null, ifMatch: Number.isFinite(version) ? version : null, language: marketLanguage(req.header('x-language')) }, next);
 }
 
 @Module({

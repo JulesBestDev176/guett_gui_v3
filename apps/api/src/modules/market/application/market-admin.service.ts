@@ -7,7 +7,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
 import { AdMessagesService } from './ad-messages.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
-import { AD_INCLUDE, ADMIN_INCLUDE, AdView, stateOf, whereState } from './ad.view';
+import { actorWords, AD_INCLUDE, ADMIN_INCLUDE, AdView, stateOf, whereState } from './ad.view';
 import { AdsService, changedBy, lockAd } from './ads.service';
 import { pageNumber, searchWords } from './catalog.service';
 
@@ -99,7 +99,7 @@ export class MarketAdminService {
   async blockedPhones(): Promise<BlockedPhoneRow[]> {
     const rows = await this.prisma.blockedPhone.findMany({ where: { liftedAt: null }, orderBy: { blockedAt: 'desc' }, take: 500 });
     const names = await this.identity.userNames(rows.map((r) => r.blockedBy).filter((x): x is string => !!x));
-    return rows.map((r) => ({ phone: r.phone, reason: r.reason, blockedAt: r.blockedAt.toISOString(), by: names.get(r.blockedBy ?? '') ?? 'Compte inconnu' }));
+    return rows.map((r) => ({ phone: r.phone, reason: r.reason, blockedAt: r.blockedAt.toISOString(), by: names.get(r.blockedBy ?? '') ?? actorWords().unknown }));
   }
 
   /** Le numéro ne publie plus, et ses annonces quittent le site (R-PA-9). */

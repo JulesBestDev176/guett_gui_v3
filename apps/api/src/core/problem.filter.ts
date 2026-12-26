@@ -2,7 +2,9 @@ import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger 
 import type { Problem } from '@guettgui/contracts';
 import type { Response } from 'express';
 import { randomUUID } from 'node:crypto';
+import { Context } from './context';
 import { DomainError } from './errors';
+import { problemText } from './problem-texts';
 
 /** Toutes les erreurs sortent en application/problem+json, sans pile (C-A-6, OBS-3). */
 @Catch()
@@ -11,7 +13,8 @@ export class ProblemFilter implements ExceptionFilter {
 
   catch(e: unknown, host: ArgumentsHost): void {
     const res = host.switchToHttp().getResponse<Response>();
-    const body = this.toProblem(e);
+    const problem = this.toProblem(e);
+    const body = { ...problem, detail: problem.detail && problemText(problem.detail, Context.maybe()?.language ?? 'fr') };
     res.status(body.status).type('application/problem+json').json(body);
   }
 

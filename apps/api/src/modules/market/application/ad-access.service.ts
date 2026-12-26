@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { AdAccess, AdCodeSent } from '@guettgui/contracts';
 import { loadConfig } from '../../../config';
 import { Clock } from '../../../core/clock';
+import { Context } from '../../../core/context';
 import { DomainError } from '../../../core/errors';
 import { PrismaService } from '../../../core/prisma.service';
 import { IdentityFacade } from '../../identity/facade';
@@ -43,6 +44,8 @@ export class AdAccessService {
     await this.prisma.tx(async (db) => {
       await consume(db);
       await db.classifiedAd.updateMany({ where: { phone, phoneVerifiedAt: null }, data: { phoneVerifiedAt: this.clock.now() } });
+      // Ses prochains messages suivent la langue qu'il lit aujourd'hui (R-PA-13).
+      await db.classifiedAd.updateMany({ where: { phone }, data: { language: Context.get().language } });
     });
     return this.issue({ phone, verified: true });
   }

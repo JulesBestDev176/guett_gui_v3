@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AdDecisionInput, AdInput, ExtendAdInput, MyAdResult, MyAdsPage, PhotoInput, UpdateAdInput } from '@guettgui/contracts';
 import { MARKET_NAME, addMonths, adPeriod, searchable } from '@guettgui/domain';
+import { Context } from '../../../core/context';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { conflict, DomainError, notFound, unprocessable } from '../../../core/errors';
 import { checkVersion } from '../../../core/meta.service';
@@ -71,7 +72,7 @@ export class AdsService {
       if (amountMinor === 0 && (await db.classifiedAd.count({ where: { phone, ...online(at.today) } })) >= MAX_FREE) conflict('INVALID_STATE', `Vous avez déjà ${MAX_FREE} annonces gratuites en ligne : retirez-en une d’abord`);
       const category = await this.category(db, input.categoryCode);
       const { title, about, categoryCode, priceMinor, region, city } = input;
-      const ad = await db.classifiedAd.create({ data: { phone, requestKey, phoneVerifiedAt: verified ? now : null, title, about, categoryCode, priceMinor, region, city, search: searchable(title, category.label, city, region), createdAt: now, updatedAt: now } });
+      const ad = await db.classifiedAd.create({ data: { phone, requestKey, phoneVerifiedAt: verified ? now : null, title, about, categoryCode, priceMinor, region, city, search: searchable(title, category.label, category.labelAr, city, region), language: Context.get().language, createdAt: now, updatedAt: now } });
       await this.attach(db, at, ad.id, phone, input.photos);
       await db.adEvent.create({ data: { adId: ad.id, action: 'CREATED', at: now } });
       await this.request(db, at, await lockAd(db, ad.id), input.months, amountMinor, requestKey);
@@ -90,7 +91,7 @@ export class AdsService {
       const next = { title: ad.title, categoryCode: ad.categoryCode, city: ad.city, region: ad.region, ...fields };
       const category = next.categoryCode === ad.categoryCode ? ad.category : await this.category(db, next.categoryCode);
       if (photos) await this.attach(db, at, id, phone, photos);
-      await db.classifiedAd.update({ where: { id }, data: { ...fields, search: searchable(next.title, category.label, next.city, next.region), ...changedBy(null, now) } });
+      await db.classifiedAd.update({ where: { id }, data: { ...fields, search: searchable(next.title, category.label, category.labelAr, next.city, next.region), ...changedBy(null, now) } });
       await db.adEvent.create({ data: { adId: id, action: 'EDITED', at: now } });
     });
     return this.result(id);

@@ -55,7 +55,7 @@ export class CatalogService {
       country: { code: country.countryCode, name: country.name, phonePrefix: `+${getCountryCallingCode(country.countryCode as CountryCode)}`, phoneExample: country.phoneExample, locale: country.defaultLocale, timezone: country.defaultTimezone },
       currency: currencies.find((c) => c.code === country.defaultCurrency) ?? { code: country.defaultCurrency, minorUnits: 2, displaySymbol: country.defaultCurrency },
       regions: country.regions as string[],
-      categories: categories.map((c) => ({ code: c.code, label: c.label, color: c.color as MarketColor, art: c.art as MarketArt, ads: count.get(c.code) ?? 0 })),
+      categories: categories.map((c) => ({ code: c.code, label: c.label, labelAr: c.labelAr, color: c.color as MarketColor, art: c.art as MarketArt, ads: count.get(c.code) ?? 0 })),
       offers: this.settings.offers(settings),
       photosMax: settings.photosMax,
     };

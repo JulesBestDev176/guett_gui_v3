@@ -24,20 +24,24 @@ export const ICONS = {
   down: 'M6 10l6 6 6-6',
   people: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-3.600 2.900-5.500 6.500-5.500s6.500 1.900 6.500 5.500M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.800c2.200.700 3.500 2.500 3.500 5.200',
   tag: 'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 } as const;
 export type IconName = keyof typeof ICONS;
+const DIRECTIONAL: IconName[] = ['back', 'next', 'arrow', 'exit'];
 
 @Component({
   selector: 'gm-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { style: 'display:inline-flex;flex:none' },
+  host: { style: 'display:inline-flex;flex:none', '[class.flip]': 'turns()' },
   template: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" [attr.width]="size()" [attr.height]="size()"><path [attr.d]="path()" /></svg>`,
 })
 export class Icon {
   readonly name = input.required<IconName>();
   readonly size = input(20);
   protected readonly path = computed(() => ICONS[this.name()]);
+  /** Une flèche change de côté avec le sens d'écriture. */
+  protected readonly turns = computed(() => DIRECTIONAL.includes(this.name()));
 }
 
 /** Dessin animé, par son code. */

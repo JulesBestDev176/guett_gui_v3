@@ -38,8 +38,6 @@ export class Field extends Page {
   protected readonly id = `f${++sequence}`;
 }
 
-export const asOptions = (values: string[]) => values.map((v) => ({ value: v, label: v }));
-
 @Component({
   selector: 'gm-swatches',
   changeDetection: OnPush,

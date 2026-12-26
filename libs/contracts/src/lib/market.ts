@@ -42,6 +42,8 @@ export interface MarketSession {
 export interface MarketCategory {
   code: string;
   label: string;
+  /** Nom en arabe ; vide, le site arabe montre `label`. */
+  labelAr: string;
   color: MarketColor;
   art: MarketArt;
 }
@@ -286,7 +288,7 @@ export interface AdminMarketOverview {
   totals: Record<AdMetric, { now: number; before: number }>;
   /** Un point par jour, ou par mois sur un an. */
   points: Array<{ at: string } & Record<AdMetric, number>>;
-  categories: Array<{ code: string; label: string; online: number } & Record<Exclude<AdMetric, 'sellers'>, number>>;
+  categories: Array<{ code: string; label: string; labelAr: string; online: number } & Record<Exclude<AdMetric, 'sellers'>, number>>;
   /** Annonces en ligne par région, la plus fournie d'abord. */
   regions: Array<{ region: string; online: number }>;
   states: Array<{ state: AdStateCode; count: number }>;
@@ -338,7 +340,7 @@ export interface AdminCategory extends MarketCategory {
   online: number;
   total: number;
 }
-export const categoryInput = z.object({ code: z.string().max(40).optional(), label: z.string().trim().min(2).max(30), color: z.enum(MARKET_COLORS), art: z.enum(MARKET_ARTS), active: z.boolean() }).strict();
+export const categoryInput = z.object({ code: z.string().max(40).optional(), label: z.string().trim().min(2).max(30), labelAr: z.string().trim().max(30), color: z.enum(MARKET_COLORS), art: z.enum(MARKET_ARTS), active: z.boolean() }).strict();
 export type CategoryInput = z.infer<typeof categoryInput>;
 /** Tous les codes, dans l'ordre voulu sur le site. */
 export const categoryOrderInput = z.object({ codes: z.array(z.string().max(40)).min(1).max(200) }).strict();

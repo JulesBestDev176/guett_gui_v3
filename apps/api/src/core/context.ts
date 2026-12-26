@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Role } from '@guettgui/contracts';
+import type { MarketLanguage } from '@guettgui/domain';
 
 /** Contexte d'une requête : qui agit, sur quel élevage. Propagé sans passer de paramètres (C-A-7). */
 export interface RequestContext {
@@ -13,6 +14,8 @@ export interface RequestContext {
   marketOnly?: boolean;
   /** Valeur de l'en-tête If-Match (version attendue), si présent. */
   ifMatch: number | null;
+  /** Langue choisie sur le site d'annonces (en-tête X-Language) ; l'application de gestion reste en français. */
+  language: MarketLanguage;
   /** Noms des membres de l'élevage, chargés une fois par requête pour les blocs `meta`. */
   actors?: Map<string, string>;
 }

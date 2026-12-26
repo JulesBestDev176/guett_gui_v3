@@ -18,7 +18,7 @@ export function ceiling(max: number): number {
 @Component({
   selector: 'gm-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div class="chart" role="img" tabindex="0" [attr.aria-label]="summary()" (pointermove)="aim($event)" (pointerdown)="aim($event)" (pointerleave)="active.set(null)" (blur)="active.set(null)" (keydown.arrowleft)="step($event, -1)" (keydown.arrowright)="step($event, 1)">
+  template: `<div class="chart" dir="ltr" role="img" tabindex="0" [attr.aria-label]="summary()" (pointermove)="aim($event)" (pointerdown)="aim($event)" (pointerleave)="active.set(null)" (blur)="active.set(null)" (keydown.arrowleft)="step($event, -1)" (keydown.arrowright)="step($event, 1)">
     <div class="ticks num" aria-hidden="true"><span>{{ short()(top()) }}</span><span>{{ short()(top() / 2) }}</span><span>0</span></div>
     <div class="plot">@for (p of points(); track $index) { <div class="col" [class.on]="active() === $index"><i [style.height.%]="p.value ? (p.value / top()) * 100 : 0" [class.none]="!p.value"></i>@if ($index % every() === shift()) { <span>{{ p.label }}</span> }</div> }
       @if (aimed(); as a) { <div class="tip" [style.left.%]="a.left" [style.transform]="'translateX(-' + a.left + '%)'"><strong class="num">{{ a.point.text }}</strong><span>{{ a.point.label }}</span></div> }</div></div>`,

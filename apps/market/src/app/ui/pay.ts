@@ -11,7 +11,7 @@ import { Icon } from './icon';
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (item().pending; as p) { <div class="stack" style="--gap:18px"><div class="row" style="--gap:12px 40px"><div><span class="small strong">{{ t('pay.amount') }}</span><br /><strong class="num" style="font-size:clamp(34px,4vw,48px)">{{ market.money(p.amountMinor) }}</strong></div>@if (guide().phone; as n) { <div><span class="small strong">{{ t('pay.to') }}</span><br /><strong class="num" style="font-size:clamp(34px,4vw,48px)">{{ market.phone(n) }}</strong></div> }</div>
-      @if (guide().info) { <p style="white-space:pre-line">{{ guide().info }}</p> } @else if (!guide().phone && !guide().link) { <p>{{ t('pay.soon') }}</p> }
+      @if (guide().info) { <p style="white-space:pre-line" dir="auto">{{ guide().info }}</p> } @else if (!guide().phone && !guide().link) { <p>{{ t('pay.soon') }}</p> }
       <p>{{ t('pay.reference', { number: item().number }) }} {{ item().state === 'ONLINE' ? t('pay.thenMore') : t('pay.thenOnline') }}</p>
       @if (online(); as o) { <div class="row" style="--gap:20px;align-items:center"><a class="btn bright" [href]="o.url" target="_blank" rel="noopener">{{ o.wave ? t('pay.wave') : t('pay.online') }}<gm-icon name="arrow" /></a>@if (code(); as c) { <figure class="qr"><img [src]="c" width="132" height="132" [alt]="t('pay.qr')" /><figcaption class="small">{{ t('pay.scan') }}</figcaption></figure> }</div> }
       @if (link(); as href) { <a class="btn" style="align-self:flex-start" [href]="href" target="_blank" rel="noopener"><gm-icon name="message" />{{ t('pay.tell') }}</a> }</div> }`,

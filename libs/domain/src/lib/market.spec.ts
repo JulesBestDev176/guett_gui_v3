@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, paymentLink, searchable, statsWindow } from './market';
+import { adPeriod, adPrice, adState, categoryCode, dateLocale, marketLanguage, minutesUntilDay, paymentLink, searchable, statsWindow } from './market';
 
 describe('Site d’annonces', () => {
   it('R-PA-2 le montant suit le prix du mois, la durée et la remise', () => {
@@ -48,5 +48,11 @@ describe('Site d’annonces', () => {
     expect(searchable('Œufs à couver', null, 'Thiès')).toBe('oeufs a couver thies');
     expect(categoryCode('Œufs à couver')).toBe('OEUFS_A_COUVER');
     expect(categoryCode('***')).toBe('');
+  });
+
+  it('R-PA-13 une langue inconnue donne le français, et les dates arabes gardent les chiffres 0-9', () => {
+    expect([marketLanguage('ar'), marketLanguage('de'), marketLanguage(undefined)]).toEqual(['ar', 'fr', 'fr']);
+    const day = (l: 'fr' | 'ar') => new Intl.DateTimeFormat(dateLocale(l, 'fr-SN'), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date('2026-12-26T00:00:00Z'));
+    expect([day('fr'), day('ar')]).toEqual(['26 décembre', '26 ديسمبر']);
   });
 });

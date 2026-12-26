@@ -1,10 +1,11 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { MARKET_NAME, addDays, minutesUntilDay, type LocalDate } from '@guettgui/domain';
+import { addDays, dateLocale, marketLanguage, minutesUntilDay, type LocalDate } from '@guettgui/domain';
 import { loadConfig } from '../../../config';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { type Db, PrismaService } from '../../../core/prisma.service';
 import { WhatsAppService } from '../../whatsapp/whatsapp.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
+import { AD_TEXTS } from './ad-texts';
 import { online } from './ad.view';
 
 const POLL_MS = 30_000;
@@ -16,6 +17,7 @@ const REMINDER = 'reminder';
 interface AdRef {
   id: string;
   title: string;
+  language: string;
 }
 
 /** Messages WhatsApp aux annonceurs : écrits avec l'action, envoyés ensuite, repris si Relayio ne répond pas (R-PA-8). */
@@ -35,11 +37,11 @@ export class AdMessagesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async published(db: Db, at: AdMoment, ad: AdRef, paymentId: string, endsOn: LocalDate, extended: boolean): Promise<void> {
-    await this.add(db, at, ad.id, `online:${paymentId}`, `${MARKET_NAME} : votre annonce « ${ad.title} » est ${extended ? 'prolongée' : 'en ligne'} jusqu’au ${this.day(at, endsOn)}.${this.link(at, `annonces/${ad.id}`)}`);
+    await this.add(db, at, ad.id, `online:${paymentId}`, AD_TEXTS[marketLanguage(ad.language)].online({ title: ad.title, day: this.day(at, endsOn, ad), extended }) + this.link(at, `annonces/${ad.id}`));
   }
 
   async refused(db: Db, at: AdMoment, ad: AdRef, paymentId: string, reason: string): Promise<void> {
-    await this.add(db, at, ad.id, `refused:${paymentId}`, `${MARKET_NAME} : nous n’avons pas pu valider le paiement de votre annonce « ${ad.title} ». Motif : ${reason}.${this.link(at, 'mes-annonces')}`);
+    await this.add(db, at, ad.id, `refused:${paymentId}`, AD_TEXTS[marketLanguage(ad.language)].refused({ title: ad.title, reason }) + this.link(at, 'mes-annonces'));
   }
 
   private async add(db: Db, { now }: AdMoment, adId: string, dedupeKey: string, text: string): Promise<void> {
@@ -51,8 +53,8 @@ export class AdMessagesService implements OnModuleInit, OnModuleDestroy {
   private link({ settings: { siteUrl } }: AdMoment, path: string): string {
     return siteUrl ? ` ${siteUrl.replace(/\/+$/, '')}/${path}` : '';
   }
-  private day({ country }: AdMoment, d: LocalDate): string {
-    return new Intl.DateTimeFormat(country.defaultLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(fromLocal(d));
+  private day({ country }: AdMoment, d: LocalDate, { language }: Pick<AdRef, 'language'>): string {
+    return new Intl.DateTimeFormat(dateLocale(marketLanguage(language), country.defaultLocale), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(fromLocal(d));
   }
 
   private async run(): Promise<void> {
@@ -74,14 +76,14 @@ export class AdMessagesService implements OnModuleInit, OnModuleDestroy {
     const { now, today } = at;
     const ads = await this.prisma.classifiedAd.findMany({
       where: { ...online(today), endsOn: { gte: fromLocal(today), lte: fromLocal(addDays(today, at.settings.reminderDays)) }, payments: { none: { status: 'PENDING' } } },
-      select: { id: true, title: true, endsOn: true, messages: { where: { dedupeKey: { startsWith: `${REMINDER}:` } }, select: { dedupeKey: true } } },
+      select: { id: true, title: true, language: true, endsOn: true, messages: { where: { dedupeKey: { startsWith: `${REMINDER}:` } }, select: { dedupeKey: true } } },
     });
     const nextAttemptAt = new Date(now.getTime() + minutesUntilDay(at.time) * 60_000);
     for (const ad of ads) {
       const endsOn = toLocal(ad.endsOn)!;
       const dedupeKey = `${REMINDER}:${ad.id}:${endsOn}`;
       if (ad.messages.some((m) => m.dedupeKey === dedupeKey)) continue;
-      const text = `${MARKET_NAME} : votre annonce « ${ad.title} » se termine le ${this.day(at, endsOn)}. Vous pouvez la prolonger.${this.link(at, 'mes-annonces')}`;
+      const text = AD_TEXTS[marketLanguage(ad.language)].reminder({ title: ad.title, day: this.day(at, endsOn, ad) }) + this.link(at, 'mes-annonces');
       await this.prisma.adMessage.createMany({ data: { adId: ad.id, dedupeKey, text, nextAttemptAt }, skipDuplicates: true });
     }
   }

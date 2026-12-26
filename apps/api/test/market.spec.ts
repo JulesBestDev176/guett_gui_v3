@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { AdAccess, AdContact, AdminAd, AdminAdPayment, AdminCategory, AdminMarketOverview, AdminMessage, AdminReport, AdminSeller, AdPage, AdPaymentHistory, AdPublic, AdSettingsInput, AdSettingsView, BlockedPhoneRow, MarketConfig, MarketSession, MyAdResult, MyAdsPage, Page } from '@guettgui/contracts';
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { problemText } from '../src/core/problem-texts';
 import { addDays, Client, newFarm, uniqueEmail } from './client';
 import { connectTestDatabase } from './support-database';
 
@@ -390,8 +393,8 @@ describe('Site d’annonces', () => {
     expect((await boss.patch('/market/admin/settings', { ...current, contactPhone: '', paymentLink: 'javascript:alert(1)' }, { 'if-match': `"${meta.version}"` })).status).toBe(422);
     expect((await boss.patch('/market/admin/settings', { monthlyMinor: -1 })).status).toBe(422);
     const label = `Dindes ${n++}`;
-    const added = (await boss.ok<AdminCategory[]>('POST', '/market/admin/categories', { label, color: 'sun', art: 'incubator', active: true })).find((c) => c.label === label)!;
-    expect((await boss.post('/market/admin/categories', { label, color: 'sun', art: 'hen', active: true })).status).toBe(409);
+    const added = (await boss.ok<AdminCategory[]>('POST', '/market/admin/categories', { label, labelAr: '', color: 'sun', art: 'incubator', active: true })).find((c) => c.label === label)!;
+    expect((await boss.post('/market/admin/categories', { label, labelAr: '', color: 'sun', art: 'hen', active: true })).status).toBe(409);
     expect(added).toMatchObject({ art: 'incubator', online: 0, total: 0 });
     const shown = async () => (await guest.ok<MarketConfig>('GET', '/market/config')).categories.map((c) => c.code);
     const codes = (await boss.ok<AdminCategory[]>('GET', '/market/admin/categories')).map((c) => c.code);
@@ -401,7 +404,7 @@ describe('Site d’annonces', () => {
     expect((await shown())[0]).toBe(added.code);
     expect((await boss.post('/market/admin/categories/order', { codes: first.slice(1) })).status, 'liste incomplète').toBe(409);
     expect((await boss.post('/market/admin/categories/order', { codes: [...first.slice(1), first[1]!] })).status, 'code en double').toBe(409);
-    await boss.ok('POST', '/market/admin/categories', { code: added.code, label, color: 'sun', art: 'incubator', active: false });
+    await boss.ok('POST', '/market/admin/categories', { code: added.code, label, labelAr: '', color: 'sun', art: 'incubator', active: false });
     expect(await shown()).not.toContain(added.code);
   });
 
@@ -415,5 +418,47 @@ describe('Site d’annonces', () => {
     expect((await reset({ code: await codeOf(e164(tel)) })).status).toBe(200);
     expect((await guest.post('/auth/market/login', { identifier: tel, password: PASSWORD })).status).toBe(401);
     expect((await guest.post('/auth/market/login', { identifier: tel, password: 'nouveaupasse1' })).status).toBe(200);
+  });
+
+  it('R-PA-13 en arabe : catégories, erreurs et messages WhatsApp', async () => {
+    const arabic = { 'x-language': 'ar' };
+    const { categories } = await guest.ok<MarketConfig>('GET', '/market/config');
+    expect(categories.find((c) => c.code === 'SHEEP')!.labelAr).toBe('أغنام');
+
+    const tel = phone();
+    await guest.ok('POST', '/market/access/code', { phone: tel }, arabic);
+    expect((await inbox(e164(tel))).at(-1)).toContain('دارال بي: رمزك هو');
+    expect((await guest.post('/market/access/code', { phone: tel }, arabic)).body.detail).toContain('انتظر دقيقة');
+    const access = await guest.ok<AdAccess>('POST', '/market/access', { phone: tel, code: await codeOf(e164(tel)) }, arabic);
+    const headers = { ...arabic, 'x-advertiser-token': access.token };
+
+    const wrong = adInput({ expectedAmountMinor: 5 });
+    expect((await guest.post('/market/my-listings', wrong, headers)).body.detail).toContain('تغيّر السعر');
+    expect((await guest.post('/market/my-listings', wrong, { 'x-advertiser-token': access.token })).body.detail).toContain('Le prix a changé');
+
+    const { ad } = await guest.ok<MyAdResult>('POST', '/market/my-listings', adInput({ title: 'خروف للبيع' }), headers);
+    // L'administration lit le site en français : le vendeur reçoit quand même son message en arabe.
+    expect((await confirm(ad.id)).status).toBeLessThan(300);
+    await expect.poll(async () => (await inbox(e164(tel))).at(-1), { timeout: 10_000 }).toMatch(/إعلانك منشور على الموقع.*خروف للبيع.* حتى \d/);
+    const found = await guest.ok<AdPage>('GET', `/market/listings?q=${encodeURIComponent('أغنام خروف')}`);
+    expect(found.items.map((i) => i.id)).toEqual([ad.id]);
+
+    // Revenu en français, il reçoit la suite en français.
+    await database.prisma.phoneCode.updateMany({ where: { phone: e164(tel) }, data: { createdAt: new Date(Date.now() - 120_000) } });
+    await guest.ok('POST', '/market/access/code', { phone: tel });
+    await guest.ok('POST', '/market/access', { phone: tel, code: await codeOf(e164(tel)) });
+    expect((await database.prisma.classifiedAd.findUniqueOrThrow({ where: { id: ad.id } })).language).toBe('fr');
+  });
+
+  it('R-PA-13 chaque message d’erreur du site a sa traduction', () => {
+    const src = join(import.meta.dirname, '../src');
+    const market = readdirSync(join(src, 'modules/market'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => join('modules/market', f));
+    const code = [...market, 'modules/identity/application/phone-code.service.ts', 'modules/whatsapp/whatsapp.service.ts'].map((f) => readFileSync(join(src, f), 'utf8')).join('\n');
+    const messages = [
+      ...[...code.matchAll(/(?:conflict|unprocessable)\('\w+', ['`]([^'`]+)['`]/g), ...code.matchAll(/DomainError\(\d+, '\w+', ['`]([^'`]+)['`]/g)].map((m) => m[1]!),
+      ...[...code.matchAll(/notFound\('([^']+)'\)/g)].map((m) => `${m[1]} introuvable`),
+    ].map((m) => m.replace('${MARKET_NAME}', 'Daaral Bi').replace(/\$\{\w+\}/g, '7'));
+    expect(messages.length).toBeGreaterThan(30);
+    expect(messages.filter((m) => problemText(m, 'ar') === m)).toEqual([]);
   });
 });

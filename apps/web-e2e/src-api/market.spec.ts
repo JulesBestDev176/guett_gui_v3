@@ -37,3 +37,18 @@ test('UC-30 : le site tient dans l’écran d’un téléphone et n’est pas un
   }
   await expect(page.locator('link[rel=manifest]')).toHaveCount(0);
 });
+
+test('UC-30 R-PA-13 : le site se lit en arabe, de droite à gauche, et le choix reste', async ({ page }) => {
+  await page.goto(SITE + '/');
+  await page.getByRole('banner').getByRole('button', { name: 'العربية' }).click();
+  await expect(page.getByRole('heading', { name: 'اشترِ مباشرة من المربّي.' })).toBeVisible();
+  for (const path of ['/annonces', '/publier', '/mes-annonces', '/aide']) {
+    await page.goto(SITE + path);
+    await expect(page.locator('h1')).toHaveText(/^[\u0600-\u06ff\s؟]+$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+  }
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Français' }).click();
+  await expect(page.getByRole('heading', { name: 'On vous aide' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+});

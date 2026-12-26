@@ -9,7 +9,7 @@ import { checkVersion } from '../../../core/meta.service';
 import { PrismaService } from '../../../core/prisma.service';
 import type { AdSettings, CountryProfile, Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
-import { online } from './ad.view';
+import { actorWords, online } from './ad.view';
 
 /** L'instant, le jour du pays du site et les réglages : lus une fois avant une transaction, qui ne demande ainsi jamais une deuxième connexion. */
 export interface AdMoment {
@@ -67,7 +67,7 @@ export class AdSettingsService {
   async view(): Promise<AdSettingsView> {
     const s = await this.row();
     const names = await this.identity.userNames([s.createdBy, s.updatedBy].filter((x): x is string => !!x));
-    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? 'Compte inconnu' } : { id: 'system', name: 'Système' });
+    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? actorWords().unknown } : { id: 'system', name: actorWords().system });
     return {
       paid: s.paid, monthlyMinor: s.monthlyMinor, durations: durationsOf(s), paymentPhone: s.paymentPhone, paymentInfo: s.paymentInfo, paymentLink: s.paymentLink, contactPhone: s.contactPhone,
       photosMax: s.photosMax, reminderDays: s.reminderDays, soldDays: s.soldDays, siteUrl: s.siteUrl,
@@ -92,7 +92,7 @@ export class AdSettingsService {
     const count = (where: Prisma.ClassifiedAdWhereInput) => this.prisma.classifiedAd.groupBy({ by: ['categoryCode'], where, _count: true });
     const [rows, all, live] = await Promise.all([this.prisma.marketCategory.findMany({ orderBy: [{ sort: 'asc' }, { code: 'asc' }] }), count({}), count(online(today))]);
     const of = (list: typeof all, code: string) => list.find((x) => x.categoryCode === code)?._count ?? 0;
-    return rows.map((c) => ({ code: c.code, label: c.label, color: c.color as MarketColor, art: c.art as MarketArt, active: c.active, online: of(live, c.code), total: of(all, c.code) }));
+    return rows.map((c) => ({ code: c.code, label: c.label, labelAr: c.labelAr, color: c.color as MarketColor, art: c.art as MarketArt, active: c.active, online: of(live, c.code), total: of(all, c.code) }));
   }
 
   /** Range toutes les catégories ; une liste incomplète est refusée, une autre personne vient d'en ajouter une. */

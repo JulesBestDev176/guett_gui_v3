@@ -184,6 +184,8 @@ Une écriture d'un élevage dont l'abonnement est terminé ou suspendu répond 4
 | POST | `/market/admin/payments/{id}/confirm` · `/refuse` · `/listings/{id}/block` · `/phones/block` · `/phones/unblock` · `/reports/{id}/handle` · `/messages/{id}/handle` · `/categories` · `/categories/order` | F-23-4, F-23-5, F-23-7 |
 | PATCH | `/market/admin/settings` | F-23-5 |
 
+L'en-tête `X-Language: ar` donne les messages d'erreur du site d'annonces en arabe et fixe la langue des messages WhatsApp du vendeur (R-PA-13) ; sans lui, tout reste en français.
+
 Les réponses publiques n'ont pas de `meta` : l'auteur d'une annonce est un numéro, qui ne se donne qu'à la demande (R-PA-6).
 
 ## 3. Pourquoi un endpoint `/today` et pas GraphQL

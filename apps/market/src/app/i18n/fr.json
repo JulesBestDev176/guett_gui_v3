@@ -285,7 +285,7 @@
   },
   "meta": {
     "created": "Ajouté par {{name}} le {{date}}",
-    "updated": "modifié par {{name}} le {{date}}"
+    "updated": ", modifié par {{name}} le {{date}}"
   },
   "metric": {
     "ads": "Annonces déposées",
@@ -457,7 +457,8 @@
   "settings": {
     "addDuration": "Ajouter une durée",
     "categories": "Catégories",
-    "categoryName": "Nom",
+    "categoryName": "Nom en français",
+    "categoryNameAr": "Nom en arabe",
     "contactPhone": "WhatsApp pour vous prévenir",
     "digits": "Écrivez les prix, les mois et les jours en chiffres.",
     "discount": "Remise en %",

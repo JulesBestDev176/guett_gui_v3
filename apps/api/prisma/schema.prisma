@@ -1476,6 +1476,8 @@ enum MarketOrderStatus {
 model MarketCategory {
   code     String         @id
   label    String
+  /// Nom affiché sur le site en arabe ; vide, `label` sert.
+  labelAr  String         @default("") @map("label_ar")
   color    String
   art      String
   sort     Int
@@ -1774,6 +1776,8 @@ model ClassifiedAd {
   city            String
   /// Titre, catégorie et lieu sans accents, pour la recherche.
   search          String         @default("")
+  /// Langue du vendeur, pour ses messages WhatsApp.
+  language        String         @default("fr")
   decision        AdDecision     @default(OPEN)
   decisionReason  String?        @map("decision_reason")
   soldAt          DateTime?      @map("sold_at") @db.Timestamptz(3)

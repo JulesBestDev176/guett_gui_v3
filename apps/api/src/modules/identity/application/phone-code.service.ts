@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { PhoneCodeSent } from '@guettgui/contracts';
-import { MARKET_NAME } from '@guettgui/domain';
+import { MARKET_NAMES, type MarketLanguage } from '@guettgui/domain';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { Clock } from '../../../core/clock';
+import { Context } from '../../../core/context';
 import { DomainError, unprocessable } from '../../../core/errors';
 import { type Db, PrismaService } from '../../../core/prisma.service';
 import { WhatsAppService } from '../../whatsapp/whatsapp.service';
@@ -16,6 +17,10 @@ const TTL_MINUTES = 10;
 const RESEND_SECONDS = 60;
 const MAX_PER_HOUR = 5;
 const MAX_ATTEMPTS = 5;
+const TEXT: Record<MarketLanguage, (code: string) => string> = {
+  fr: (code) => `${MARKET_NAMES.fr} : votre code est ${code}. Il reste valable ${TTL_MINUTES} minutes. Ne le donnez à personne.`,
+  ar: (code) => `${MARKET_NAMES.ar}: رمزك هو ${code}. مدة صلاحيته ${TTL_MINUTES} دقائق. لا تعطه لأي شخص.`,
+};
 const WRONG = () => new DomainError(422, 'VALIDATION_FAILED', 'Code incorrect ou expiré', [{ path: 'code', message: 'Code incorrect ou expiré' }]);
 
 /** Preuve d'un numéro de téléphone par un code WhatsApp (R-PA-1). */
@@ -40,7 +45,7 @@ export class PhoneCodeService {
       if (recent[0] && now.getTime() - recent[0].createdAt.getTime() < RESEND_SECONDS * 1000) throw new DomainError(429, 'RATE_LIMITED', 'Un code vient de partir : attendez une minute avant d’en demander un autre');
       return db.phoneCode.create({ data: { phone, purpose, codeHash: this.hash(phone, purpose, code), createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } });
     });
-    const text = `${MARKET_NAME} : votre code est ${code}. Il reste valable ${TTL_MINUTES} minutes. Ne le donnez à personne.`;
+    const text = TEXT[Context.get().language](code);
     if (purpose === 'RESET') {
       // Même réponse, au même rythme, que le compte existe ou non (SEC-4).
       const known = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });

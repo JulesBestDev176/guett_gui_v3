@@ -5,6 +5,15 @@ import { addDays, compareDates, type LocalDate } from './time';
 /** Nom public du site d'annonces, en tête de ses messages WhatsApp. L'application de gestion garde le sien. */
 export const MARKET_NAME = 'Daaral Bi';
 
+/** Langues du site d'annonces ; la première sert quand rien n'est choisi. */
+export const MARKET_LANGUAGES = ['fr', 'ar'] as const;
+export type MarketLanguage = (typeof MARKET_LANGUAGES)[number];
+export const marketLanguage = (asked: unknown): MarketLanguage => MARKET_LANGUAGES.find((l) => l === asked) ?? MARKET_LANGUAGES[0];
+/** Nom du site dans chaque langue. */
+export const MARKET_NAMES: Record<MarketLanguage, string> = { fr: MARKET_NAME, ar: 'دارال بي' };
+/** Locale des dates, en chiffres 0-9 dans toutes les langues ; sans choix, celle du pays. */
+export const dateLocale = (language: MarketLanguage, countryLocale: string): string => (language === 'ar' ? 'ar-u-nu-latn' : countryLocale);
+
 /** Site d'annonces (ADR 0016) : règles pures, sans base ni horloge. */
 export type AdDecision = 'OPEN' | 'SOLD' | 'WITHDRAWN' | 'BLOCKED';
 export type AdPaymentState = 'PENDING' | 'CONFIRMED' | 'REFUSED' | 'CANCELLED';

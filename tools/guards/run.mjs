@@ -72,4 +72,18 @@ for (const f of files.filter((x) => /apps\/(web|market)\/src\/app\/.*\.ts$/.test
 }
 report('Textes des écrans via Transloco', tplProblems, true);
 
+// 6. Le site d'annonces dit la même chose en arabe : aucune clé oubliée, mêmes valeurs insérées (R-PA-13).
+const texts = (lang) => {
+  const flat = (node, path = '') => Object.entries(node).flatMap(([k, v]) => (typeof v === 'string' ? [[path + k, v]] : flat(v, `${path}${k}.`)));
+  return new Map(flat(JSON.parse(readFileSync(join(ROOT, `apps/market/src/app/i18n/${lang}.json`), 'utf8'))));
+};
+const slots = (text) => [...new Set(text.match(/\{\{\w+\}\}/g))].sort().join();
+const french = texts('fr');
+const arabic = texts('ar');
+report('Site d’annonces traduit en arabe', [
+  ...[...french].filter(([k, v]) => !arabic.has(k) || slots(arabic.get(k)) !== slots(v)).map(([k]) => k),
+  // En plus du français : les régions et les formes du pluriel.
+  ...[...arabic.keys()].filter((k) => !french.has(k) && !k.startsWith('region.') && !french.has(k.replace(/_(one|two|few|many)$/, ''))),
+]);
+
 process.exit(failed ? 1 : 0);

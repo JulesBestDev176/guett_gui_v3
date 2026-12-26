@@ -73,18 +73,15 @@ export class Wait extends Page {
   host: { style: 'display:contents' },
   template: `<article class="tile" [class.gone]="item().sold" [style.--c]="colors[item().color]">
     <gm-photo [photo]="item().photos[0]" [art]="item().art" />
-    <div class="head"><h3>{{ item().title }}</h3><span>{{ place() }}</span></div>@if (item().sold) { <span class="badge sold">{{ t('state.SOLD') }}</span> }
+    <div class="head"><h3><bdi>{{ item().title }}</bdi></h3><span>{{ place() }}</span></div>@if (item().sold) { <span class="badge sold">{{ t('state.SOLD') }}</span> }
     <a class="overlay" [routerLink]="['/annonces', item().id]" [attr.aria-label]="item().title + ', ' + place()"></a>
     <div class="foot"><strong class="num">{{ market.money(item().priceMinor) }}</strong><span class="round dark" aria-hidden="true"><gm-icon name="arrow" /></span></div>
   </article>`,
 })
 export class Tile extends Page {
   readonly item = input.required<AdCard>();
-  protected readonly place = computed(() => placeOf(this.item()));
+  protected readonly place = computed(() => this.market.place(this.item()));
 }
-
-/** « Mbour, Thiès » ; une ville qui porte le nom de sa région ne se répète pas. */
-export const placeOf = (a: { city: string; region: string }) => (a.city.toLowerCase() === a.region.toLowerCase() ? a.city : `${a.city}, ${a.region}`);
 
 const STATE_COLORS: Record<AdStateCode, string> = { WAITING: '#ffd95c', REFUSED: '#ffc9dc', ONLINE: '#a8ebc4', ENDED: '#dfe6d8', SOLD: '#b7dcff', WITHDRAWN: '#dfe6d8', BLOCKED: '#ff9d7d' };
 

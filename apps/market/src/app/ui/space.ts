@@ -39,7 +39,7 @@ export class Stat {
   selector: 'gm-audit-meta',
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `<span class="small muted audit-meta">{{ t('meta.created', { name: meta().createdBy.name, date: market.date(meta().createdAt) }) }}@if (meta().version > 1) {, {{ t('meta.updated', { name: meta().updatedBy.name, date: market.date(meta().updatedAt) }) }}}</span>`,
+  template: `<span class="small muted audit-meta">{{ t('meta.created', { name: meta().createdBy.name, date: market.date(meta().createdAt) }) }}@if (meta().version > 1) {{{ t('meta.updated', { name: meta().updatedBy.name, date: market.date(meta().updatedAt) }) }}}</span>`,
 })
 export class AuditMeta extends Page {
   readonly meta = input.required<Meta>();

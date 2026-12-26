@@ -5,9 +5,9 @@ import { photoUrl } from '../core/api';
 import { PageTitles } from '../core/i18n';
 import { whatsapp } from '../core/market';
 import { Load, Page } from '../core/page';
-import { asOptions, Field, Problem } from '../ui/form';
+import { Field, Problem } from '../ui/form';
 import { Icon } from '../ui/icon';
-import { Empty, Pager, Photo, placeOf, Tile, Wait } from '../ui/parts';
+import { Empty, Pager, Photo, Tile, Wait } from '../ui/parts';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
 
@@ -32,7 +32,7 @@ export class ListingsPage extends Page {
   readonly tri = input<string>();
   readonly p = input<string>();
   protected readonly category = computed(() => this.market.category(this.rayon() ?? ''));
-  protected readonly regions = [{ value: '', label: this.t('common.allRegions') }, ...asOptions(this.market.config.regions)];
+  protected readonly regions = [{ value: '', label: this.t('common.allRegions') }, ...this.market.regions];
   protected readonly sorts: Array<{ value: AdSort; label: string }> = [
     { value: 'recent', label: this.t('sort.recent') }, { value: 'popular', label: this.t('sort.popular') }, { value: 'price-asc', label: this.t('sort.priceAsc') }, { value: 'price-desc', label: this.t('sort.priceDesc') },
   ];
@@ -69,11 +69,11 @@ export class ListingsPage extends Page {
     <gm-wait [of]="load" />
     @if (load.data(); as l) { <div class="detail"><div><div class="showcase" [style.--c]="colors[l.color]"><gm-photo [photo]="l.photos[shown()]" [art]="l.art" [alt]="l.title" [eager]="true" /></div>
         @if (l.photos.length > 1) { <div class="thumbs" [style.--c]="colors[l.color]">@for (ph of l.photos; track ph) { <button type="button" [attr.aria-pressed]="$index === shown()" [attr.aria-label]="t('listing.photo', { n: $index + 1 })" (click)="shown.set($index)"><img [src]="photo(ph)" alt="" /></button> }</div> }</div>
-      <div class="stack" style="--gap:22px"><div class="stack" style="--gap:12px"><h1 style="overflow-wrap:anywhere">{{ l.title }}</h1><div class="row" style="--gap:8px 18px"><span class="row strong" style="--gap:6px"><gm-icon name="pin" />{{ place(l) }}</span><span class="muted">{{ t('listing.since', { date: market.date(l.publishedAt) }) }}</span></div></div>
+      <div class="stack" style="--gap:22px"><div class="stack" style="--gap:12px"><h1 style="overflow-wrap:anywhere"><bdi>{{ l.title }}</bdi></h1><div class="row" style="--gap:8px 18px"><span class="row strong" style="--gap:6px"><gm-icon name="pin" />{{ market.place(l) }}</span><span class="muted">{{ t('listing.since', { date: market.date(l.publishedAt) }) }}</span></div></div>
         <strong class="num" style="font-size:clamp(38px,4vw,54px)">{{ market.money(l.priceMinor) }}</strong>
         @if (l.sold) { <p class="card strong" [style.background]="colors.sky">{{ t('listing.sold') }}</p> }
         @else { <div class="row"><button type="button" class="btn" style="flex:1 1 200px" [disabled]="busy()" (click)="write(l)"><gm-icon name="message" />WhatsApp</button><button type="button" class="btn outline" style="flex:1 1 200px" [disabled]="busy()" (click)="call()"><gm-icon name="phone" />{{ phone() ? market.phone(phone()!) : t('common.call') }}</button></div> }
-        @if (l.about) { <p style="font-size:18px;max-width:52ch;white-space:pre-line;overflow-wrap:anywhere">{{ l.about }}</p> }
+        @if (l.about) { <p style="font-size:18px;max-width:52ch;white-space:pre-line;overflow-wrap:anywhere" dir="auto">{{ l.about }}</p> }
         <div class="card stack" style="--gap:12px"><p>{{ t('listing.care') }}</p>
           @if (reported()) { <p class="strong" role="status">{{ t('report.sent') }}</p> }
           @else if (reporting()) { <form class="stack" (submit)="report($event)"><gm-field name="reason" [label]="t('report.why')" [options]="reasons" [value]="reasons[0]!.value" /><gm-field name="body" [label]="t('report.more')" [long]="true" [max]="1000" /><gm-problem [text]="problem()" /><div class="row"><button class="btn mini" [disabled]="busy()">{{ t('common.send') }}</button><button type="button" class="btn mini light" (click)="reporting.set(false)">{{ t('common.cancel') }}</button></div></form> }
@@ -91,7 +91,6 @@ export class ListingPageView extends Page {
   protected readonly load = new Load(() => this.api.get<AdPublic>(`/market/listings/${this.id()}`), false);
   protected readonly category = computed(() => this.market.category(this.load.data()?.categoryCode ?? ''));
   protected readonly photo = photoUrl;
-  protected readonly place = placeOf;
   protected readonly reasons: Array<{ value: AdReportInput['reason']; label: string }> = (['SCAM', 'UNAVAILABLE', 'WRONG', 'FORBIDDEN', 'OTHER'] as const).map((value) => ({ value, label: this.t('reportReason.' + value) }));
 
   constructor() {

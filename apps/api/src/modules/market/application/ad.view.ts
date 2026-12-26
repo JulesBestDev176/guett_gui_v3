@@ -1,11 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { ActorRef, AdCard, AdminAd, MarketArt, MarketColor, MyAd } from '@guettgui/contracts';
-import { MARKET_NAME, addDays, adState, diffDays, type AdState, type LocalDate } from '@guettgui/domain';
+import { MARKET_NAMES, type MarketLanguage, addDays, adState, diffDays, type AdState, type LocalDate } from '@guettgui/domain';
+import { Context } from '../../../core/context';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { PrismaService } from '../../../core/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
 import type { AdMoment } from './ad-settings.service';
+
+const ACTOR_WORDS: Record<MarketLanguage, { seller: string; unknown: string; system: string }> = {
+  fr: { seller: 'Annonceur', unknown: 'Compte inconnu', system: 'Système' },
+  ar: { seller: 'صاحب الإعلان', unknown: 'حساب غير معروف', system: 'النظام' },
+};
+/** Qui a fait quoi, quand ce n'est pas un membre de l'équipe. */
+export const actorWords = () => ACTOR_WORDS[Context.get().language];
 
 export const CARD_INCLUDE = { category: true, photos: { select: { id: true }, orderBy: [{ sort: 'asc' }, { id: 'asc' }] } } satisfies Prisma.ClassifiedAdInclude;
 /** Le paiement le plus récent suffit : une nouvelle demande remplace toujours la précédente. */
@@ -40,7 +48,7 @@ export class AdView {
     const state = stateOf(a, today);
     const endsOn = toLocal(a.endsOn);
     // Sans compte, l'auteur est « l'annonceur » ; un nom signale une action de l'administration (ADR 0011).
-    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? MARKET_NAME } : { id: 'advertiser', name: 'Annonceur' });
+    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? MARKET_NAMES[Context.get().language] } : { id: 'advertiser', name: actorWords().seller });
     return {
       ...this.card(a), number: a.number, about: a.about, state, endsOn, daysLeft: state === 'ONLINE' && endsOn ? diffDays(endsOn, today) : null, views: a.views, contacts: a.contacts,
       pending: last?.status === 'PENDING' ? { months: last.months, amountMinor: last.amountMinor } : null,
@@ -58,7 +66,7 @@ export class AdView {
     const phones = new Set(blocked.map((b) => b.phone));
     return rows.map((a) => ({
       ...this.mine(a, today, names), phone: a.phone, phoneVerified: !!a.phoneVerifiedAt, phoneBlocked: phones.has(a.phone), reports: a._count.reports,
-      history: a.events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? 'Compte inconnu') : 'Annonceur', detail: e.detail })),
+      history: a.events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? actorWords().unknown) : actorWords().seller, detail: e.detail })),
     }));
   }
 }

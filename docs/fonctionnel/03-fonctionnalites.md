@@ -201,3 +201,4 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | F-23-5 | Administration : annonces, historique, numéros bloqués, signalements, messages, prix, durées, remises, catégories | B |
 | F-23-6 | Messages WhatsApp au vendeur : en ligne, refus, rappel avant la fin | B |
 | F-23-7 | Tableau de bord de la plateforme : évolution par période, classement par catégorie et région, vendeurs, historique des paiements, ordre et dessin des catégories | B |
+| F-23-8 | Site et administration en français et en arabe, avec un bouton de langue ; nom arabe de chaque catégorie | B |

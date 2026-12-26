@@ -7,7 +7,7 @@ import { Local } from '../core/local';
 import { Load, Page } from '../core/page';
 import { shrinkPhoto } from '../core/photos';
 import { PhoneCode, PhoneGate } from '../ui/code';
-import { asOptions, Field, Problem } from '../ui/form';
+import { Field, Problem } from '../ui/form';
 import { ArtImage, Icon } from '../ui/icon';
 import { Wait } from '../ui/parts';
 import { Offers, PayGuide } from '../ui/pay';
@@ -47,7 +47,7 @@ const EMPTY = (): Draft => ({ words: {}, category: '', key: crypto.randomUUID() 
     @else if (id() && !advertiser.access()?.verified) { <h1>{{ t('editor.edit') }}</h1><gm-phone-gate /> }
     @else { @if (id()) { <a class="link" style="align-self:flex-start" routerLink="/mes-annonces"><gm-icon name="back" />{{ t('nav.mine') }}</a> }<h1>{{ id() ? t('editor.edit') : t('publish.title') }}</h1><gm-wait [of]="load" />
       @if (load.data(); as d) { <form class="columns" (submit)="save($event)" (input)="keep($event)" (change)="keep($event)"><div class="stack" style="--gap:28px">
-        <section class="stack" style="--gap:12px"><div class="row between"><h2 style="font-size:28px">{{ t('editor.photos') }}</h2><span class="muted">{{ shots().length ? t('editor.photoCount', { count: shots().length, max: market.config.photosMax }) : t('editor.noPhoto') }}</span></div><div class="drop">@for (p of shots(); track p.key) { <div><img [src]="p.url" [alt]="t('listing.photo', { n: $index + 1 })" />@if ($first) { <em>{{ t('editor.main') }}</em> } @else { <button type="button" class="btn mini light" style="position:absolute;left:6px;bottom:6px;min-height:34px;padding:0 10px;font-size:13px" (click)="first(p)">{{ t('editor.first') }}</button> }<button type="button" class="round" [attr.aria-label]="t('editor.removePhoto', { n: $index + 1 })" (click)="drop(p)"><gm-icon name="close" [size]="16" /></button></div> }
+        <section class="stack" style="--gap:12px"><div class="row between"><h2 style="font-size:28px">{{ t('editor.photos') }}</h2><span class="muted">{{ shots().length ? t('editor.photoCount', { count: shots().length, max: market.config.photosMax }) : t('editor.noPhoto') }}</span></div><div class="drop">@for (p of shots(); track p.key) { <div><img [src]="p.url" [alt]="t('listing.photo', { n: $index + 1 })" />@if ($first) { <em>{{ t('editor.main') }}</em> } @else { <button type="button" class="btn mini light" style="position:absolute;inset-inline-start:6px;bottom:6px;min-height:34px;padding:0 10px;font-size:13px" (click)="first(p)">{{ t('editor.first') }}</button> }<button type="button" class="round" [attr.aria-label]="t('editor.removePhoto', { n: $index + 1 })" (click)="drop(p)"><gm-icon name="close" [size]="16" /></button></div> }
           @if (shots().length < market.config.photosMax) { <label><gm-icon name="photo" [size]="26" />{{ reading() ? t('editor.reading') : t('common.add') }}<input type="file" accept="image/*" multiple [disabled]="reading()" [attr.aria-label]="t('editor.addPhotos')" (change)="choose($event)" /></label> }</div></section>
         <fieldset><legend class="small strong" style="margin-bottom:10px">{{ t('editor.category') }}</legend><div class="row" style="--gap:8px">@for (c of market.config.categories; track c.code) { <button type="button" class="chip" [attr.aria-pressed]="c.code === category()" (click)="pick(c.code)">{{ c.label }}</button> }</div></fieldset>
         <gm-field name="title" [label]="t('editor.name')" [hint]="t('editor.nameHint')" [min]="3" [max]="80" [required]="true" [value]="d.title ?? ''" />
@@ -72,7 +72,7 @@ export class EditorPage extends Page {
   protected readonly done = signal<MyAdResult | null>(null);
   /** Attend le code du numéro ; survit à une fermeture de la page. */
   protected readonly checking = signal(false);
-  protected readonly regions = asOptions(this.market.config.regions);
+  protected readonly regions = this.market.regions;
 
   protected readonly load = new Load(async (): Promise<Partial<Words>> => {
     const id = this.id();

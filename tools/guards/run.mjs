@@ -67,7 +67,8 @@ const tplProblems = [];
 for (const f of files.filter((x) => /apps\/(web|market)\/src\/app\/.*\.ts$/.test(rel(x)) && !rel(x).includes('/mock/'))) {
   const m = readFileSync(f, 'utf8').match(/template:\s*`([\s\S]*?)`,\n/);
   if (!m) continue;
-  const text = m[1].replace(/\{\{[\s\S]*?\}\}/g, '').replace(/<[^>]+>/g, ' ');
+  // Ni les blocs (« @for (x of y; track x.id) { »), ni le nom de l'application ne sont des textes à traduire.
+  const text = m[1].replace(/\{\{[\s\S]*?\}\}/g, '').replace(/@[a-z][a-z ]*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*\{/g, ' ').replace(/Ngunu\s*(?:<[^>]+>\s*)*gui/g, ' ').replace(/<[^>]+>/g, ' ');
   if (/[A-Za-zÀ-ÿ’']{3,}\s+[A-Za-zÀ-ÿ’']{3,}/.test(text)) tplProblems.push(rel(f));
 }
 report('Textes des écrans via Transloco', tplProblems, true);

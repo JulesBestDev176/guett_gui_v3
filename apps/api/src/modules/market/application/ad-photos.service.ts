@@ -2,12 +2,19 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { loadConfig } from '../../../config';
 import { DomainError, notFound, unprocessable } from '../../../core/errors';
 import { FileStorage } from '../../../core/file-storage';
-import { PHOTO_MIME, rewritePhoto } from '../../../core/photo';
+import { PHOTO_MIME, rewritePhoto, shrinkPhoto } from '../../../core/photo';
 import { PrismaService } from '../../../core/prisma.service';
 import { VirusScanner } from '../../../core/virus-scanner';
 
 const POLL_MS = 60_000;
 const BATCH = 20;
+/** Petites versions gardées en mémoire : une vingtaine de Ko chacune. */
+const SMALL_KEPT = 400;
+
+interface StoredPhoto {
+  mime: string;
+  data: Uint8Array;
+}
 
 interface NewPhoto {
   phone: string;
@@ -25,6 +32,7 @@ export class AdPhotosService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('AdPhotos');
   private timer: NodeJS.Timeout | undefined;
   private running = false;
+  private readonly small = new Map<string, Promise<StoredPhoto>>();
 
   constructor(private readonly prisma: PrismaService, private readonly storage: FileStorage, private readonly scanner: VirusScanner) {}
 
@@ -58,7 +66,24 @@ export class AdPhotosService implements OnModuleInit, OnModuleDestroy {
     unprocessable('VALIDATION_FAILED', 'Cette photo contient un virus : nous ne l’avons pas gardée');
   }
 
-  async read(id: string): Promise<{ mime: string; data: Uint8Array }> {
+  /** Version légère pour les listes, faite une fois puis gardée en mémoire tant qu'elle sert. */
+  readSmall(id: string): Promise<StoredPhoto> {
+    const photo = this.small.get(id) ?? this.shrink(id);
+    this.small.delete(id);
+    this.small.set(id, photo);
+    if (this.small.size > SMALL_KEPT) for (const oldest of this.small.keys()) { this.small.delete(oldest); break; }
+    // Un échec n'est pas gardé : la demande suivante réessaie.
+    photo.catch(() => this.small.get(id) === photo && this.small.delete(id));
+    return photo;
+  }
+
+  private async shrink(id: string): Promise<StoredPhoto> {
+    const photo = await this.read(id);
+    // Une photo d'avant la réécriture peut ne pas s'ouvrir : elle part telle quelle.
+    return shrinkPhoto(photo.data).then((data) => ({ mime: PHOTO_MIME, data }), () => photo);
+  }
+
+  async read(id: string): Promise<StoredPhoto> {
     const { mime, data, storageKey } = (await this.prisma.adPhoto.findUnique({ where: { id }, select: { mime: true, data: true, storageKey: true } })) ?? notFound('Photo');
     if (data) return { mime, data };
     try {

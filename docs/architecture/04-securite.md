@@ -75,7 +75,7 @@ export function defineAbilityFor(m: { role: Role; userId: string }) {
 
 | Profil (nommé)  | Cible                                       | Limite                  | Clé              |
 | --------------- | ------------------------------------------- | ----------------------- | ---------------- |
-| `default`       | toute l'API authentifiée                    | 120 req / 60 s          | utilisateur      |
+| `default`       | toute l'API                                  | 300 req / 60 s          | utilisateur, sinon IP |
 | `burst`         | toute l'API                                 | 20 req / 1 s            | utilisateur ou IP |
 | `auth-login`    | `/auth/login`                               | 5 / 60 s et 20 / 15 min | IP + identifiant |
 | `auth-sensitive`| `/auth/register`, `/password/*`, `/invitations/*/accept` | 3 / 15 min  | IP               |
@@ -83,7 +83,8 @@ export function defineAbilityFor(m: { role: Role; userId: string }) {
 | `reports`       | `/reports/*`                                | 10 / 60 s               | utilisateur      |
 | `files`         | `POST /files`                               | 30 / 60 s               | utilisateur      |
 
-- `ThrottlerGuard` personnalisé : `getTracker()` = `userId` si connecté, sinon IP (`trust proxy` configuré pour lire `X-Forwarded-For` du seul reverse proxy).
+- `ThrottlerGuard` personnalisé : `getTracker()` = `userId` si connecté, sinon IP (`trust proxy` configuré pour lire `X-Forwarded-For` du seul reverse proxy). Derrière le tunnel Cloudflare, cette IP est une adresse interne commune à tous : l'adresse du visiteur vient alors de `CF-Connecting-IP`, qui n'est jamais cru sur une demande arrivée directement d'Internet.
+- Un jeton de session déjà remplacé et rejoué plus de 10 secondes après ferme toute la famille (SEC-11).
 - Réponse `429` avec `Retry-After` ; la PWA affiche « Trop de tentatives, réessayez dans N s ».
 - Stockage mémoire en V1 ; `@nest-lab/throttler-storage-redis` si plusieurs instances.
 - En complément : blocage progressif du compte après 10 échecs (délai exponentiel, pas de verrouillage définitif pour éviter le déni de service).

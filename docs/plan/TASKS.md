@@ -232,6 +232,7 @@
 - [x] **B.17** Prénom et nom de l'annonceur, demandés à la publication et montrés sur l'annonce. F-23-2, R-PA-15, UC-29
 - [x] **B.18** Photos reçues réécrites (réduites, sans données cachées) et analysées par un antivirus. F-23-2, R-PA-16, SEC-12
 - [ ] **B.19** Antivirus ClamAV démarré sur le serveur et `CLAMAV_HOST` posé dans l'API.
+- [x] **B.20** Contrôle de sécurité et de performance : limite de débit par visiteur réel, journaux sans jeton, session volée fermée, purge des lignes techniques, scripts en ligne interdits, index, petites photos dans les listes. SEC-5, SEC-6, SEC-10, SEC-11, R-PA-16
 - [ ] **B.14** Clés MinIO posées sur le serveur et première photo vue dans le seau.
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, PhoneResetInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
 import * as argon2 from 'argon2';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { AuditService } from '../../../core/audit.service';
 import { Clock } from '../../../core/clock';
@@ -24,6 +24,8 @@ export interface Session {
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const isResetPasswordResponse = (value: unknown): value is ResetPasswordResponse =>
   typeof value === 'object' && value !== null && 'reset' in value && value.reset === true;
+/** Deux demandes parties en même temps avec le même jeton : au-delà de ce délai, un jeton déjà remplacé a été volé. */
+const ROTATION_GRACE_MS = 10_000;
 const ARGON = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 const INVALID = () => new DomainError(401, 'UNAUTHENTICATED', 'Identifiant ou mot de passe incorrect');
 
@@ -121,9 +123,12 @@ export class AuthService {
       throw new DomainError(429, 'RATE_LIMITED', 'Trop d’essais : réessayez dans quelques minutes');
     }
     if (!(await argon2.verify(user.passwordHash, input.password))) {
-      const failures = user.failedLogins + 1;
-      const lockMinutes = failures >= 5 ? Math.min(30, 2 ** (failures - 5)) : 0;
-      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: failures, lockedUntil: lockMinutes ? new Date(now.getTime() + lockMinutes * 60_000) : null } });
+      // Compté par la base : des essais lancés en même temps comptent tous (SEC-6).
+      const { failedLogins } = await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
+      if (failedLogins >= 5) {
+        const lockMinutes = Math.min(30, 2 ** (failedLogins - 5));
+        await this.prisma.user.update({ where: { id: user.id }, data: { lockedUntil: new Date(now.getTime() + lockMinutes * 60_000) } });
+      }
       throw INVALID();
     }
     return user;
@@ -133,19 +138,22 @@ export class AuthService {
   async refresh(token: string | undefined, market = false): Promise<Session> {
     if (!token) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
     const now = this.clock.now();
-    return this.prisma.tx(async (db) => {
-      const row = await db.refreshToken.findUnique({ where: { tokenHash: sha256(token) } });
-      if (!row) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
-      if (row.revokedAt) {
-        await db.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: now } });
-        throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
+    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(token) } });
+    if (!row || row.expiresAt < now) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
+    if (row.revokedAt) {
+      // Hors de toute transaction : l'erreur qui suit annulerait la révocation. Deux onglets qui se croisent ne sont pas un vol.
+      if (now.getTime() - row.revokedAt.getTime() > ROTATION_GRACE_MS) {
+        await this.prisma.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: now } });
       }
-      if (row.expiresAt < now) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
+      throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
+    }
+    return this.prisma.tx(async (db) => {
       const membership = await this.currentMembership(db, row.userId);
       // Le site d'annonces accepte un compte sans élevage ; l'application attend une connexion pour ouvrir un élevage né de l'ancienne boutique.
       if (!market && (!membership || membership.farm.marketOnly)) throw new DomainError(401, 'UNAUTHENTICATED', 'Accès retiré');
       const next = await this.openSession(db, row.userId, membership?.farmId ?? null, row.familyId);
-      await db.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now, replacedBy: next.refreshId } });
+      const replaced = await db.refreshToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: now, replacedBy: next.refreshId } });
+      if (replaced.count !== 1) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
       if (membership) await db.membership.update({ where: { id: membership.id }, data: { lastSeenAt: now } });
       return next;
     });
@@ -169,7 +177,8 @@ export class AuthService {
   async resetPassword(input: ResetPasswordInput, idempotencyKey: string): Promise<ResetPasswordResponse> {
     const passwordHash = await argon2.hash(input.password, ARGON);
     const now = this.clock.now();
-    const requestHash = sha256(JSON.stringify({ tokenHash: sha256(input.token), password: input.password }));
+    // Empreinte à clé : une simple empreinte laisserait retrouver le mot de passe par essais.
+    const requestHash = createHmac('sha256', loadConfig().JWT_SECRET).update(JSON.stringify([input.token, input.password])).digest('hex');
     return this.prisma.tx(async (db) => {
       const reset = await db.passwordReset.findUnique({ where: { tokenHash: sha256(input.token) } });
       if (!reset) {

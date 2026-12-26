@@ -289,6 +289,7 @@ model PasswordReset {
   usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  @@index([userId])
   @@map("password_resets")
 }
 
@@ -429,6 +430,7 @@ model Membership {
 
   @@unique([farmId, userId])
   @@index([farmId, userId])
+  @@index([userId])
   @@map("memberships")
 }
 
@@ -685,6 +687,7 @@ model BreederPoolEvent {
   version   Int                  @default(1)
 
   @@index([farmId, poolId])
+  @@index([poolId])
   @@map("breeder_pool_events")
 }
 
@@ -721,6 +724,8 @@ model RearingLot {
   @@index([farmId, breedId])
   @@index([farmId, housingId])
   @@index([farmId, parentId])
+  @@index([housingId])
+  @@index([parentId])
   @@map("rearing_lots")
 }
 
@@ -746,6 +751,7 @@ model EggLot {
   @@unique([farmId, code])
   @@index([farmId, breedId])
   @@index([farmId, poolId])
+  @@index([poolId])
   @@map("egg_lots")
 }
 
@@ -779,6 +785,8 @@ model EggCollection {
   @@index([farmId, breedId])
   @@index([farmId, eggLotId])
   @@index([farmId, breedId, collectedOn])
+  @@index([eggLotId])
+  @@index([poolId])
   @@map("egg_collections")
 }
 
@@ -800,6 +808,7 @@ model EggMovement {
   version      Int             @default(1)
 
   @@index([farmId, collectionId])
+  @@index([collectionId])
   @@map("egg_movements")
 }
 
@@ -891,6 +900,8 @@ model BatchSource {
 
   @@index([farmId, batchId])
   @@index([farmId, collectionId])
+  @@index([batchId])
+  @@index([collectionId])
   @@map("batch_sources")
 }
 
@@ -913,6 +924,7 @@ model Candling {
   version   Int             @default(1)
 
   @@index([farmId, batchId])
+  @@index([batchId])
   @@map("candlings")
 }
 
@@ -935,6 +947,7 @@ model EggRemoval {
   version   Int             @default(1)
 
   @@index([farmId, batchId])
+  @@index([batchId])
   @@map("egg_removals")
 }
 
@@ -955,6 +968,7 @@ model HatchRecord {
   version     Int             @default(1)
 
   @@index([farmId, batchId])
+  @@index([batchId])
   @@map("hatch_records")
 }
 
@@ -978,6 +992,8 @@ model LotEvent {
 
   @@index([farmId, lotId])
   @@index([farmId, batchId])
+  @@index([batchId])
+  @@index([lotId])
   @@map("lot_events")
 }
 
@@ -997,6 +1013,7 @@ model Weighing {
   version    Int        @default(1)
 
   @@index([farmId, lotId])
+  @@index([lotId])
   @@map("weighings")
 }
 
@@ -1072,6 +1089,7 @@ model Order {
 
   @@unique([farmId, code])
   @@index([farmId, customerId])
+  @@index([customerId])
   @@map("orders")
 }
 
@@ -1096,6 +1114,7 @@ model OrderLine {
   @@index([farmId, orderId])
   @@index([farmId, breedId])
   @@index([farmId, ageBracketId])
+  @@index([orderId])
   @@map("order_lines")
 }
 
@@ -1114,6 +1133,7 @@ model Delivery {
   deliveryLineByDeliveryId DeliveryLine[] @relation("DeliveryLine_deliveryId")
 
   @@index([farmId, orderId])
+  @@index([orderId])
   @@map("deliveries")
 }
 
@@ -1132,6 +1152,9 @@ model DeliveryLine {
   @@index([farmId, deliveryId])
   @@index([farmId, orderLineId])
   @@index([farmId, lotId])
+  @@index([deliveryId])
+  @@index([lotId])
+  @@index([orderLineId])
   @@map("delivery_lines")
 }
 
@@ -1159,6 +1182,8 @@ model Payment {
   @@index([farmId, customerId])
   @@index([farmId, orderId])
   @@index([farmId, methodId])
+  @@index([customerId])
+  @@index([orderId])
   @@map("payments")
 }
 
@@ -1258,6 +1283,8 @@ model StockMovement {
 
   @@index([farmId, itemId])
   @@index([farmId, expenseId])
+  @@index([expenseId])
+  @@index([itemId])
   @@map("stock_movements")
 }
 
@@ -1303,6 +1330,7 @@ model Treatment {
   version        Int           @default(1)
 
   @@index([farmId, episodeId])
+  @@index([episodeId])
   @@map("treatments")
 }
 
@@ -1323,6 +1351,7 @@ model Vaccination {
   version   Int        @default(1)
 
   @@index([farmId, lotId])
+  @@index([lotId])
   @@map("vaccinations")
 }
 
@@ -1373,6 +1402,7 @@ model CashContribution {
   historical Boolean @default(false)
 
   @@index([farmId, date])
+  @@index([memberId])
   @@map("cash_contributions")
 }
 

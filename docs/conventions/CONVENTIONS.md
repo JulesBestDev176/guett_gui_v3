@@ -45,7 +45,7 @@ Règles **obligatoires** pour tout le code de Ngunu gui. Chaque règle a un iden
 | C-A-9 | Un module n'importe pas les repositories d'un autre : il utilise sa **façade** exportée (lint `no-restricted-imports` par module). |
 | C-A-10 | Toute ressource renvoyée contient `meta` (auteurs, dates, version) — R-T-10. |
 | C-A-11 | Pagination obligatoire sur les listes (max 100) ; pas de liste non bornée. |
-| C-A-12 | Logs via `Logger` pino uniquement, JSON, avec `requestId`, sans données personnelles (téléphone masqué `+221 77 *** ** 67`), sans secret, sans corps de requête d'auth. |
+| C-A-12 | Logs via `Logger` pino uniquement, JSON, avec `requestId`, sans données personnelles (téléphone masqué `+221 77 *** ** 67`), sans secret, sans corps de requête d'auth. D'une demande, seuls restent l'identifiant, la méthode, le chemin sans recherche, le navigateur, le statut et la durée (`core/request-log.ts`). |
 | C-A-13 | Configuration lue **une seule fois** et validée au démarrage (`ConfigModule` + Zod) ; le service refuse de démarrer si une variable manque. |
 | C-A-14 | Jobs planifiés : idempotents, verrou consultatif, `job_runs` tracé, temps lu via `Clock`. |
 

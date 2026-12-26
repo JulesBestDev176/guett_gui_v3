@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
+import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, MarketRegisterInput, PhoneResetInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { loadConfig } from '../../../config';
@@ -8,8 +8,9 @@ import { AuditService } from '../../../core/audit.service';
 import { Clock } from '../../../core/clock';
 import { DomainError } from '../../../core/errors';
 import { type Db, PrismaService } from '../../../core/prisma.service';
-import { STARTER_AGE_BRACKETS, STARTER_CHANNELS, STARTER_FARM_SETTINGS } from '../infrastructure/starter-values';
-import { STARTER_EGG_SETTINGS } from '@guettgui/domain';
+import type { User } from '../../../generated/prisma/client';
+import { FarmFactory } from './farm-factory';
+import { PhoneCodeService } from './phone-code.service';
 import { isEmail, toE164 } from './phone';
 import { SubscriptionFacade } from '../../subscription/facade';
 import { EmailOutboxService } from '../../email/application/email-outbox.service';
@@ -36,6 +37,8 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly emailOutbox: EmailOutboxService,
     private readonly subscriptions: SubscriptionFacade,
+    private readonly farms: FarmFactory,
+    private readonly codes: PhoneCodeService,
   ) {}
 
   async register(input: RegisterInput): Promise<Session> {
@@ -43,31 +46,80 @@ export class AuthService {
     if (!country) throw new DomainError(422, 'VALIDATION_FAILED', 'Pays non pris en charge');
     const login = await this.loginFields(input.identifier, [country.countryCode]);
     const passwordHash = await argon2.hash(input.password, ARGON);
-    const lang = country.defaultLanguage;
     return this.prisma.tx(async (db) => {
       await this.assertFree(db, login);
       const user = await db.user.create({ data: { fullName: input.fullName, ...login, passwordHash } });
-      const audit = { createdBy: user.id, updatedBy: user.id };
-      const farm = await db.farm.create({
-        data: {
-          name: input.farmName, countryCode: country.countryCode, currencyCode: country.defaultCurrency, locale: country.defaultLocale,
-          timezone: country.defaultTimezone, defaultLanguage: lang, ...audit,
-          settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_SETTINGS, traySize: country.traySize },
-        },
-      });
-      const scoped = { farmId: farm.id, ...audit };
-      await db.membership.create({ data: { ...scoped, userId: user.id, role: 'ADMIN', lastSeenAt: this.clock.now() } });
-      const methods = country.paymentMethods as Array<{ code: string; label: string; requiresReference: boolean }>;
-      await db.paymentMethod.createMany({ data: methods.map((m, i) => ({ ...scoped, code: m.code, label: m.label, requiresReference: m.requiresReference, sort: i })) });
-      await db.customerChannel.createMany({ data: (STARTER_CHANNELS[lang] ?? STARTER_CHANNELS['fr']!).map(([code, label]) => ({ ...scoped, code, label })) });
-      await db.ageBracket.createMany({ data: (STARTER_AGE_BRACKETS[lang] ?? STARTER_AGE_BRACKETS['fr']!).map(([code, label, minDays, maxDays], i) => ({ ...scoped, code, label, minDays, maxDays, sort: i })) });
-      await this.audit.log(db, { entityType: 'Farm', entityId: farm.id, summary: 'a créé l’élevage', route: '/parametres/elevage' }, user.id, farm.id);
+      const farm = await this.farms.create(db, { userId: user.id, name: input.farmName, country });
       await this.subscriptions.startTrial(db, { id: farm.id, timezone: farm.timezone }, user.id);
       return this.openSession(db, user.id, farm.id);
     });
   }
 
+  /** Compte d'acheteur de la boutique en ligne : une personne sans élevage (R-BT-1). */
+  async registerBuyer(input: MarketRegisterInput): Promise<Session> {
+    const login = await this.loginFields(input.identifier, [loadConfig().MARKET_COUNTRY]);
+    // R-BT-11 : un numéro n'ouvre un compte que si la personne a reçu le code.
+    const consume = login.phone && this.codes.enabled ? await this.codes.check(login.phone, 'REGISTER', input.code) : null;
+    const passwordHash = await argon2.hash(input.password, ARGON);
+    return this.prisma.tx(async (db) => {
+      await this.assertFree(db, login);
+      await consume?.(db);
+      const user = await db.user.create({ data: { fullName: input.fullName, ...login, passwordHash } });
+      return this.openSession(db, user.id, null);
+    });
+  }
+
+  /** Mot de passe oublié avec un téléphone : le code remplace le lien envoyé par e-mail ; les autres sessions sont fermées. */
+  async resetByPhone(input: PhoneResetInput): Promise<Session> {
+    const phone = toE164(input.phone, loadConfig().MARKET_COUNTRY) ?? '';
+    const consume = await this.codes.check(phone, 'RESET', input.code);
+    const passwordHash = await argon2.hash(input.password, ARGON);
+    return this.prisma.tx(async (db) => {
+      await consume(db);
+      const user = await db.user.update({ where: { phone }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
+      await db.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: this.clock.now() } });
+      return this.openSession(db, user.id, (await this.currentMembership(db, user.id))?.farmId ?? null);
+    });
+  }
+
+  /** Connexion à l'application de gestion : un élevage est nécessaire. */
   async login(input: LoginInput): Promise<Session> {
+    const user = await this.authenticate(input);
+    const membership = await this.currentMembership(this.prisma, user.id);
+    if (!membership) throw INVALID();
+    return this.prisma.tx(async (db) => {
+      await this.signedIn(db, user.id, membership.id);
+      // R-BT-2 : la première connexion à l'application ouvre l'élevage complet, et son essai.
+      const opened = await db.farm.updateMany({ where: { id: membership.farmId, marketOnly: true }, data: { marketOnly: false } });
+      if (opened.count) {
+        const farm = await db.farm.findUniqueOrThrow({ where: { id: membership.farmId }, select: { id: true, timezone: true } });
+        await this.subscriptions.startTrial(db, farm, user.id);
+      }
+      return this.openSession(db, user.id, membership.farmId);
+    });
+  }
+
+  /** Connexion à la boutique en ligne, avec ou sans élevage. */
+  async marketLogin(input: LoginInput): Promise<Session> {
+    const user = await this.authenticate(input);
+    return this.prisma.tx(async (db) => {
+      const membership = await this.currentMembership(db, user.id);
+      await this.signedIn(db, user.id, membership?.id ?? null);
+      return this.openSession(db, user.id, membership?.farmId ?? null);
+    });
+  }
+
+  private currentMembership(db: Db | PrismaService, userId: string) {
+    return db.membership.findFirst({ where: { userId, status: 'ACTIVE' }, orderBy: { lastSeenAt: { sort: 'desc', nulls: 'last' } }, include: { farm: { select: { marketOnly: true } } } });
+  }
+
+  private async signedIn(db: Db, userId: string, membershipId: string | null): Promise<void> {
+    const now = this.clock.now();
+    await db.user.update({ where: { id: userId }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: now } });
+    if (membershipId) await db.membership.update({ where: { id: membershipId }, data: { lastSeenAt: now } });
+  }
+
+  private async authenticate(input: LoginInput): Promise<User> {
     const countries = (await this.prisma.countryProfile.findMany({ select: { countryCode: true } })).map((c) => c.countryCode);
     const ids = isEmail(input.identifier)
       ? [{ email: input.identifier.toLowerCase() }]
@@ -88,17 +140,11 @@ export class AuthService {
       await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: failures, lockedUntil: lockMinutes ? new Date(now.getTime() + lockMinutes * 60_000) : null } });
       throw INVALID();
     }
-    const membership = await this.prisma.membership.findFirst({ where: { userId: user.id, status: 'ACTIVE' }, orderBy: { lastSeenAt: { sort: 'desc', nulls: 'last' } } });
-    if (!membership) throw INVALID();
-    return this.prisma.tx(async (db) => {
-      await db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: now } });
-      await db.membership.update({ where: { id: membership.id }, data: { lastSeenAt: now } });
-      return this.openSession(db, user.id, membership.farmId);
-    });
+    return user;
   }
 
   /** Rotation : chaque refresh remplace le jeton ; réutiliser un ancien jeton révoque toute la famille (SEC-11). */
-  async refresh(token: string | undefined): Promise<Session> {
+  async refresh(token: string | undefined, market = false): Promise<Session> {
     if (!token) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
     const now = this.clock.now();
     return this.prisma.tx(async (db) => {
@@ -109,11 +155,12 @@ export class AuthService {
         throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
       }
       if (row.expiresAt < now) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
-      const membership = await db.membership.findFirst({ where: { userId: row.userId, status: 'ACTIVE' }, orderBy: { lastSeenAt: { sort: 'desc', nulls: 'last' } } });
-      if (!membership) throw new DomainError(401, 'UNAUTHENTICATED', 'Accès retiré');
-      const next = await this.openSession(db, row.userId, membership.farmId, row.familyId);
+      const membership = await this.currentMembership(db, row.userId);
+      // La boutique accepte un acheteur sans élevage ; l'application attend une connexion pour ouvrir un élevage de boutique (R-BT-2).
+      if (!market && (!membership || membership.farm.marketOnly)) throw new DomainError(401, 'UNAUTHENTICATED', 'Accès retiré');
+      const next = await this.openSession(db, row.userId, membership?.farmId ?? null, row.familyId);
       await db.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now, replacedBy: next.refreshId } });
-      await db.membership.update({ where: { id: membership.id }, data: { lastSeenAt: now } });
+      if (membership) await db.membership.update({ where: { id: membership.id }, data: { lastSeenAt: now } });
       return next;
     });
   }
@@ -241,12 +288,12 @@ export class AuthService {
     if (taken) throw new DomainError(409, 'VALIDATION_FAILED', 'Un compte existe déjà avec cet identifiant', [{ path: 'identifier', message: 'Déjà utilisé' }]);
   }
 
-  private async openSession(db: Db, userId: string, farmId: string, familyId: string = randomUUID()): Promise<Session & { refreshId: string }> {
+  private async openSession(db: Db, userId: string, farmId: string | null, familyId: string = randomUUID()): Promise<Session & { refreshId: string }> {
     const cfg = loadConfig();
     const refreshToken = randomBytes(32).toString('base64url');
     const refreshExpiresAt = new Date(this.clock.now().getTime() + cfg.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
     const row = await db.refreshToken.create({ data: { userId, familyId, tokenHash: sha256(refreshToken), expiresAt: refreshExpiresAt } });
-    const accessToken = await this.jwt.signAsync({ sub: userId, farm: farmId });
+    const accessToken = await this.jwt.signAsync(farmId ? { sub: userId, farm: farmId } : { sub: userId });
     return { accessToken, refreshToken, refreshExpiresAt, refreshId: row.id };
   }
 }

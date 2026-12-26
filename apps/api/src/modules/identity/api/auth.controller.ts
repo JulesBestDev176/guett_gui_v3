@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { acceptInvitationInput, forgotPasswordInput, loginInput, registerInput, resetPasswordInput, type AcceptInvitationInput, type ForgotPasswordInput, type LoginInput, type RegisterInput, type ResetPasswordInput } from '@guettgui/contracts';
+import { acceptInvitationInput, forgotPasswordInput, loginInput, marketRegisterInput, phoneCodeInput, phoneResetInput, registerInput, resetPasswordInput, type AcceptInvitationInput, type ForgotPasswordInput, type LoginInput, type MarketRegisterInput, type PhoneCodeInput, type PhoneResetInput, type RegisterInput, type ResetPasswordInput } from '@guettgui/contracts';
 import type { Request, Response } from 'express';
 import { loadConfig } from '../../../config';
 import { Public } from '../../../core/policies';
 import { DomainError } from '../../../core/errors';
 import { ZodPipe } from '../../../core/zod.pipe';
+import { PhoneCodeService } from '../application/phone-code.service';
 import { AuthService, type Session } from '../application/auth.service';
 
 const COOKIE = 'gg_rt';
@@ -13,10 +14,10 @@ const COOKIE = 'gg_rt';
 /** Le jeton de rafraîchissement ne quitte jamais le cookie httpOnly (SEC-3) ; le corps ne porte que le jeton d'accès. */
 
 /** Limite par minute et par IP, ajustable pour les tests (AUTH_THROTTLE_FACTOR). */
-const authLimit = (n: number) => () => n * loadConfig().AUTH_THROTTLE_FACTOR;
+export const authLimit = (n: number) => () => n * loadConfig().AUTH_THROTTLE_FACTOR;
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly codes: PhoneCodeService) {}
 
   @Public()
   @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
@@ -38,6 +39,46 @@ export class AuthController {
   @Post('refresh')
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.respond(res, await this.auth.refresh(req.cookies?.[COOKIE] as string | undefined));
+  }
+
+  // Boutique en ligne (ADR 0015) : mêmes comptes et même cookie, un élevage n'est pas nécessaire.
+
+  @Public()
+  @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
+  @Post('market/register')
+  async marketRegister(@Body(new ZodPipe(marketRegisterInput)) input: MarketRegisterInput, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.auth.registerBuyer(input));
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('market/login')
+  async marketLogin(@Body(new ZodPipe(loginInput)) input: LoginInput, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.auth.marketLogin(input));
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: authLimit(5), ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('market/phone-code')
+  phoneCode(@Body(new ZodPipe(phoneCodeInput)) input: PhoneCodeInput) {
+    return this.codes.send(input);
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('market/reset-password')
+  async phoneReset(@Body(new ZodPipe(phoneResetInput)) input: PhoneResetInput, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.auth.resetByPhone(input));
+  }
+
+  @Public()
+  @HttpCode(200)
+  @Post('market/refresh')
+  async marketRefresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.auth.refresh(req.cookies?.[COOKIE] as string | undefined, true));
   }
 
   @Public()

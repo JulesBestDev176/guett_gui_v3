@@ -36,6 +36,13 @@ const schema = z.object({
    * Vide : personne n'accède aux routes /platform. Ne se donne jamais depuis l'application.
    */
   PLATFORM_ADMINS: z.string().default('').transform((v) => v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)),
+  /** Pays de la boutique en ligne (ADR 0015) : devise, régions, moyens de paiement et format des numéros en découlent. */
+  MARKET_COUNTRY: z.string().length(2).default('SN'),
+  /** Relayio envoie les codes par WhatsApp (ADR 0015). Sans clé, le téléphone est accepté sans code et le mot de passe oublié passe par l'e-mail. */
+  RELAYIO_URL: z.string().url().default('https://app-relayio.assanediallo.com'),
+  RELAYIO_API_KEY: z.string().optional().transform((v) => v || undefined),
+  /** Numéro WhatsApp d'envoi, sous l'identifiant de session que Relayio lui donne (`ses_…`). */
+  RELAYIO_INSTANCE_ID: z.string().optional().transform((v) => v || undefined),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

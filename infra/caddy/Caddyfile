@@ -33,6 +33,18 @@
 		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 
+	# Boutique en ligne : seconde application statique, sous /marche (ADR 0015).
+	redir /marche /marche/ permanent
+	handle /marche/* {
+		root * /srv
+		@asset path_regexp \.[0-9a-zA-Z]{8,}\.(js|css)$|/media/
+		header @asset Cache-Control "public, max-age=31536000, immutable"
+		@page not path_regexp \.[0-9a-zA-Z]{8,}\.(js|css)$|/media/
+		header @page Cache-Control "no-cache"
+		try_files {path} /marche/index.html
+		file_server
+	}
+
 	handle {
 		root * /srv
 		# index.html et le service worker ne sont jamais mis en cache (PERF-8) ; les fichiers hachés le sont un an.

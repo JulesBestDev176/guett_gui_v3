@@ -40,13 +40,16 @@ jobs:
         run: |
           npx tsc -p apps/web/tsconfig.app.json --noEmit
           npx tsc -p apps/admin/tsconfig.app.json --noEmit
+          npx tsc -p apps/market/tsconfig.app.json --noEmit
           npx tsc -p apps/api/tsconfig.app.json --noEmit
       - name: Tests unitaires (domaine, contrats)
         run: npx nx run-many -t test --projects=domain,contracts
-      - name: Build production (web, api, admin)
-        run: npx nx run-many -t build --projects=web,api,admin --configuration=production
+      - name: Build production (web, api, admin, market)
+        run: npx nx run-many -t build --projects=web,api,admin,market --configuration=production
       - name: Budgets PERF-1
-        run: node tools/check-bundle.mjs dist/apps/web/browser
+        run: |
+          node tools/check-bundle.mjs dist/apps/web/browser
+          node tools/check-bundle.mjs dist/apps/market/browser
       - name: Audit des dépendances de production (hautes et critiques)
         run: npm audit --omit=dev --audit-level=high
 

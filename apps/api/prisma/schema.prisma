@@ -258,6 +258,7 @@ model User {
   membershipByUserId    Membership[]    @relation("Membership_userId")
 
   cashContributions CashContribution[]
+  buyerProfile      BuyerProfile?
 
   @@map("users")
 }
@@ -291,6 +292,26 @@ model PasswordReset {
   @@map("password_resets")
 }
 
+/// Code à six chiffres envoyé par WhatsApp pour prouver un numéro (R-BT-11). Seule son empreinte est gardée.
+model PhoneCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  phone     String
+  purpose   PhoneCodePurpose
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([phone, purpose, createdAt])
+  @@map("phone_codes")
+}
+
+enum PhoneCodePurpose {
+  REGISTER
+  RESET
+}
+
 model Currency {
   code          String
   minorUnits    Int    @map("minor_units")
@@ -310,6 +331,8 @@ model CountryProfile {
   paymentMethods  Json   @map("payment_methods")
   phoneExample    String @map("phone_example")
   traySize        Int    @map("tray_size")
+  /// Régions proposées dans la boutique en ligne, dans l'ordre d'affichage.
+  regions         Json   @default("[]")
 
   @@id([countryCode])
   @@map("country_profiles")
@@ -325,6 +348,8 @@ model Farm {
   defaultLanguage    String              @map("default_language")
   settings           Json
   isDemo             Boolean             @default(false) @map("is_demo")
+  /// Compte ouvert pour la boutique seule : l'essai commence à la première connexion dans l'application (R-BT-2).
+  marketOnly         Boolean             @default(false) @map("market_only")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   createdBy          String?             @map("created_by") @db.Uuid
   updatedAt          DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
@@ -336,12 +361,12 @@ model Farm {
   customerChannels   CustomerChannel[]
   paymentMethods     PaymentMethod[]
   ageBrackets        AgeBracket[]
-  breeds              Breed[]
-  housings            Housing[]
-  breederPools        BreederPool[]
-  breederPoolEvents   BreederPoolEvent[]
-  rearingLots         RearingLot[]
-  eggLots             EggLot[]
+  breeds             Breed[]
+  housings           Housing[]
+  breederPools       BreederPool[]
+  breederPoolEvents  BreederPoolEvent[]
+  rearingLots        RearingLot[]
+  eggLots            EggLot[]
   eggCollections     EggCollection[]
   eggMovements       EggMovement[]
   incubators         Incubator[]
@@ -372,6 +397,14 @@ model Farm {
   vaccinations       Vaccination[]
   subscription       Subscription?
   subscriptionEvents SubscriptionEvent[]
+  shop               Shop?
+  deliveryZones      DeliveryZone[]
+  listings           Listing[]
+  listingPhotos      ListingPhoto[]
+  marketOrders       MarketOrder[]
+  marketOrderLines   MarketOrderLine[]
+  marketOrderEvents  MarketOrderEvent[]
+  reviews            Review[]
 
   @@map("farms")
 }
@@ -397,19 +430,19 @@ model Membership {
 }
 
 model Invitation {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  farmId    String    @map("farm_id") @db.Uuid
-  farm      Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
-  tokenHash String    @unique @map("token_hash")
-  role      Role
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
-  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
-  usedBy    String?   @map("used_by") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdBy String?   @map("created_by") @db.Uuid
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
-  updatedBy String?   @map("updated_by") @db.Uuid
-  version   Int       @default(1)
+  id                        String        @id @default(uuid(7)) @db.Uuid
+  farmId                    String        @map("farm_id") @db.Uuid
+  farm                      Farm          @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  tokenHash                 String        @unique @map("token_hash")
+  role                      Role
+  expiresAt                 DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt                    DateTime?     @map("used_at") @db.Timestamptz(3)
+  usedBy                    String?       @map("used_by") @db.Uuid
+  createdAt                 DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy                 String?       @map("created_by") @db.Uuid
+  updatedAt                 DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy                 String?       @map("updated_by") @db.Uuid
+  version                   Int           @default(1)
   emailOutboxByInvitationId EmailOutbox[] @relation("EmailOutbox_invitationId")
 
   @@index([farmId])
@@ -606,22 +639,22 @@ model Housing {
 }
 
 model BreederPool {
-  id          String              @id @default(uuid(7)) @db.Uuid
-  farmId      String              @map("farm_id") @db.Uuid
-  farm        Farm                @relation(fields: [farmId], references: [id], onDelete: Restrict)
-  breedId     String              @map("breed_id") @db.Uuid
-  breed       Breed               @relation("BreederPool_breedId", fields: [breedId], references: [id], onDelete: Restrict)
-  maleCount   Int                 @default(0) @map("male_count")
-  femaleCount Int                 @default(0) @map("female_count")
-  status      BreederPoolStatus   @default(ACTIVE)
+  id          String             @id @default(uuid(7)) @db.Uuid
+  farmId      String             @map("farm_id") @db.Uuid
+  farm        Farm               @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  breedId     String             @map("breed_id") @db.Uuid
+  breed       Breed              @relation("BreederPool_breedId", fields: [breedId], references: [id], onDelete: Restrict)
+  maleCount   Int                @default(0) @map("male_count")
+  femaleCount Int                @default(0) @map("female_count")
+  status      BreederPoolStatus  @default(ACTIVE)
   events      BreederPoolEvent[]
   collections EggCollection[]
   eggLots     EggLot[]
-  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdBy   String?             @map("created_by") @db.Uuid
-  updatedAt   DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
-  updatedBy   String?             @map("updated_by") @db.Uuid
-  version     Int                 @default(1)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   String?            @map("created_by") @db.Uuid
+  updatedAt   DateTime           @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy   String?            @map("updated_by") @db.Uuid
+  version     Int                @default(1)
 
   @@unique([farmId, breedId])
   @@index([farmId])
@@ -1290,7 +1323,6 @@ model Vaccination {
   @@map("vaccinations")
 }
 
-
 model HistoricalHatch {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   farmId    String   @map("farm_id") @db.Uuid
@@ -1306,7 +1338,6 @@ model HistoricalHatch {
   @@unique([farmId, breedId, hatchedOn, source])
   @@map("historical_hatches")
 }
-
 
 enum ExpenseFunding {
   CASH
@@ -1325,18 +1356,18 @@ model CashOpening {
 }
 
 model CashContribution {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  farmId      String   @map("farm_id") @db.Uuid
-  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
-  memberId    String   @map("member_id") @db.Uuid
-  member      User     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  id          String    @id @default(uuid(7)) @db.Uuid
+  farmId      String    @map("farm_id") @db.Uuid
+  farm        Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  memberId    String    @map("member_id") @db.Uuid
+  member      User      @relation(fields: [memberId], references: [id], onDelete: Restrict)
   date        DateTime? @db.Date
-  amountMinor Int      @map("amount_minor")
+  amountMinor Int       @map("amount_minor")
   note        String?
-  createdBy   String   @map("created_by") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  historical  Boolean  @default(false)
+  historical Boolean @default(false)
 
   @@index([farmId, date])
   @@map("cash_contributions")
@@ -1418,4 +1449,269 @@ model PlatformTariff {
   updatedBy    String?  @map("updated_by") @db.Uuid
 
   @@map("platform_tariffs")
+}
+
+/// ---- Boutique en ligne (ADR 0015) ----
+
+enum ListingStatus {
+  ACTIVE
+  HIDDEN
+  BLOCKED
+  ARCHIVED
+}
+
+enum MarketOrderStatus {
+  PLACED
+  CONFIRMED
+  READY
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+/// Rayon de la place de marché : référentiel commun à toutes les boutiques.
+model MarketCategory {
+  code     String    @id
+  label    String
+  color    String
+  art      String
+  sort     Int
+  active   Boolean   @default(true)
+  listings Listing[]
+
+  @@map("market_categories")
+}
+
+/// Boutique d'un élevage : une seule, visible par tous.
+model Shop {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  farmId        String         @unique @map("farm_id") @db.Uuid
+  farm          Farm           @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  slug          String         @unique
+  name          String
+  ownerName     String         @map("owner_name")
+  /// Nom, ville, région et éleveur sans accents, pour la recherche.
+  search        String         @default("")
+  about         String         @default("")
+  region        String
+  city          String
+  phone         String
+  color         String
+  art           String
+  countryCode   String         @map("country_code")
+  currencyCode  String         @map("currency_code")
+  paymentCodes  String[]       @map("payment_codes")
+  verifiedAt    DateTime?      @map("verified_at") @db.Timestamptz(3)
+  reviewedAt    DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  suspendedAt   DateTime?      @map("suspended_at") @db.Timestamptz(3)
+  suspendReason String?        @map("suspend_reason")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?        @map("created_by") @db.Uuid
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy     String?        @map("updated_by") @db.Uuid
+  version       Int            @default(1)
+  zones         DeliveryZone[]
+  listings      Listing[]
+  orders        MarketOrder[]
+  reviews       Review[]
+
+  @@index([countryCode, region])
+  @@map("shops")
+}
+
+/// Tarif de livraison d'une boutique ; le retrait à la ferme est toujours possible et gratuit.
+model DeliveryZone {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  farmId    String   @map("farm_id") @db.Uuid
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  shopId    String   @map("shop_id") @db.Uuid
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  name      String
+  feeMinor  Int      @map("fee_minor")
+  delay     String   @default("")
+  sort      Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy String?  @map("updated_by") @db.Uuid
+  version   Int      @default(1)
+
+  @@index([shopId])
+  @@index([farmId])
+  @@map("delivery_zones")
+}
+
+/// Annonce : un produit à vendre, avec son prix et ce qu'il en reste.
+model Listing {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  farmId       String            @map("farm_id") @db.Uuid
+  farm         Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  shopId       String            @map("shop_id") @db.Uuid
+  shop         Shop              @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  categoryCode String            @map("category_code")
+  category     MarketCategory    @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  title        String
+  detail       String            @default("")
+  about        String            @default("")
+  /// Titre, détail et rayon sans accents, pour la recherche.
+  search       String            @default("")
+  priceMinor   Int               @map("price_minor")
+  stock        Int
+  color        String
+  art          String
+  status       ListingStatus     @default(ACTIVE)
+  views        Int               @default(0)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String?           @map("created_by") @db.Uuid
+  updatedAt    DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?           @map("updated_by") @db.Uuid
+  version      Int               @default(1)
+  photos       ListingPhoto[]
+  orderLines   MarketOrderLine[]
+
+  @@index([shopId, status])
+  @@index([farmId])
+  @@index([status, categoryCode])
+  @@map("listings")
+}
+
+/// Photo réduite sur l'appareil avant l'envoi, gardée en base (sauvegardée avec le reste).
+model ListingPhoto {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  farmId    String   @map("farm_id") @db.Uuid
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  listingId String?  @map("listing_id") @db.Uuid
+  listing   Listing? @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  mime      String
+  data      Bytes
+  sort      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@index([listingId])
+  @@index([farmId])
+  @@map("listing_photos")
+}
+
+/// Commande passée en ligne à une seule boutique ; prix, frais et total sont figés.
+model MarketOrder {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  farmId        String             @map("farm_id") @db.Uuid
+  farm          Farm               @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  shopId        String             @map("shop_id") @db.Uuid
+  shop          Shop               @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  code          String             @unique
+  /// Clé de la demande : un panier de plusieurs boutiques donne une commande par boutique.
+  checkoutKey   String             @map("checkout_key")
+  buyerId       String?            @map("buyer_id") @db.Uuid
+  customerName  String             @map("customer_name")
+  phone         String
+  region        String
+  address       String
+  note          String?
+  paymentCode   String             @map("payment_code")
+  paymentLabel  String             @map("payment_label")
+  zoneName      String?            @map("zone_name")
+  subtotalMinor Int                @map("subtotal_minor")
+  feeMinor      Int                @map("fee_minor")
+  totalMinor    Int                @map("total_minor")
+  currencyCode  String             @map("currency_code")
+  status        MarketOrderStatus  @default(PLACED)
+  cancelReason  String?            @map("cancel_reason")
+  deliveredAt   DateTime?          @map("delivered_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?            @map("created_by") @db.Uuid
+  updatedAt     DateTime           @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy     String?            @map("updated_by") @db.Uuid
+  version       Int                @default(1)
+  lines         MarketOrderLine[]
+  events        MarketOrderEvent[]
+  review        Review?
+
+  @@unique([checkoutKey, shopId])
+  @@index([farmId, status])
+  @@index([shopId, createdAt])
+  @@index([buyerId])
+  @@map("market_orders")
+}
+
+model MarketOrderLine {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  farmId         String      @map("farm_id") @db.Uuid
+  farm           Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  orderId        String      @map("order_id") @db.Uuid
+  order          MarketOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  listingId      String      @map("listing_id") @db.Uuid
+  listing        Listing     @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  title          String
+  detail         String
+  unitPriceMinor Int         @map("unit_price_minor")
+  quantity       Int
+
+  @@index([orderId])
+  @@index([listingId])
+  @@index([farmId])
+  @@map("market_order_lines")
+}
+
+/// Étapes d'une commande, jamais effacées.
+model MarketOrderEvent {
+  id      String            @id @default(uuid(7)) @db.Uuid
+  farmId  String            @map("farm_id") @db.Uuid
+  farm    Farm              @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  orderId String            @map("order_id") @db.Uuid
+  order   MarketOrder       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status  MarketOrderStatus
+  byBuyer Boolean           @default(false) @map("by_buyer")
+  actorId String?           @map("actor_id") @db.Uuid
+  at      DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@index([farmId])
+  @@map("market_order_events")
+}
+
+model Review {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  farmId     String      @map("farm_id") @db.Uuid
+  farm       Farm        @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  shopId     String      @map("shop_id") @db.Uuid
+  shop       Shop        @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  orderId    String      @unique @map("order_id") @db.Uuid
+  order      MarketOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  rating     Int
+  body       String      @default("")
+  authorName String      @map("author_name")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([shopId, createdAt])
+  @@index([farmId])
+  @@map("reviews")
+}
+
+/// Préférences d'un acheteur connecté : favoris et adresses.
+model BuyerProfile {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  favorites String[] @db.Uuid
+  addresses Json     @default("[]")
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("buyer_profiles")
+}
+
+/// Message écrit depuis la page Aide.
+model MarketMessage {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String
+  phone     String
+  subject   String
+  body      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  handledAt DateTime? @map("handled_at") @db.Timestamptz(3)
+  handledBy String?   @map("handled_by") @db.Uuid
+
+  @@index([handledAt, createdAt])
+  @@map("market_messages")
 }

@@ -9,10 +9,10 @@ import { forbidden } from './errors';
 export type Action = 'manage' | 'read' | 'create' | 'update' | 'cancel' | 'force';
 export type Subject =
   | 'all' | 'Farm' | 'Membership' | 'AuditLog' | 'Referential' | 'Breeding' | 'Eggs' | 'Hatchery' | 'ForceCapacity'
-  | 'Flock' | 'Health' | 'Sales' | 'Money' | 'Report' | 'DemoData' | 'Alert' | 'Platform';
+  | 'Flock' | 'Health' | 'Sales' | 'Money' | 'Report' | 'DemoData' | 'Alert' | 'Market' | 'Account' | 'Platform';
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
-const BUSINESS: Subject[] = ['Referential', 'Breeding', 'Eggs', 'Hatchery', 'Flock', 'Health', 'Sales', 'Money', 'Alert'];
+const BUSINESS: Subject[] = ['Referential', 'Breeding', 'Eggs', 'Hatchery', 'Flock', 'Health', 'Sales', 'Money', 'Alert', 'Market'];
 
 export function abilityFor(role: Role): AppAbility {
   const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
@@ -50,6 +50,9 @@ export class PoliciesGuard implements CanActivate {
     if (!policy) forbidden('Route sans politique d’accès');
     // La plateforme n'est pas un droit d'élevage : même un ADMIN (« all ») en est exclu.
     if (policy.subject === 'Platform') return Context.get().platformAdmin === true || forbidden('Réservé à l’administrateur de la plateforme');
+    // Le compte de la personne elle-même (acheteur, session) : toute session suffit, avec ou sans élevage.
+    if (policy.subject === 'Account') return true;
+    if (Context.get().marketOnly && policy.subject !== 'Market') forbidden('Connectez-vous à l’application pour gérer votre élevage');
     const role = Context.get().role;
     if (!role || !abilityFor(role).can(policy.action, policy.subject)) forbidden();
     return true;

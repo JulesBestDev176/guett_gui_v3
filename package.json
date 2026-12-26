@@ -17,7 +17,7 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.0",
     "@nx/angular": "^24.1.0",
-    "@nx/devkit": "24.1.0",
+    "@nx/devkit": "24.1.1",
     "@nx/eslint": "24.1.0",
     "@nx/js": "24.1.0",
     "@nx/nest": "^24.1.0",

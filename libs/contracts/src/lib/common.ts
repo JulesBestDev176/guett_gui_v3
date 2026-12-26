@@ -54,6 +54,8 @@ export const ERROR_CODES = [
   'VERSION_CONFLICT',
   'IDEMPOTENCY_CONFLICT',
   'RATE_LIMITED',
+  /** Service annexe injoignable (voix de l'assistant). */
+  'SERVICE_UNAVAILABLE',
   'EGG_EXPIRED',
   'EGG_NOT_FERTILE',
   'BREED_MISMATCH',

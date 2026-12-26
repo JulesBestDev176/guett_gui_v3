@@ -27,6 +27,10 @@ const schema = z.object({
    * Indispensable derrière Coolify (Traefik) + Caddy pour que la limite de débit vise l'IP réelle du client (SEC-5).
    */
   TRUST_PROXY: z.string().default('loopback').transform((v) => (/^\d+$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v)),
+  /** Adresse interne du service vocal (apps/voice). Absente : l'assistant se passe d'écoute et de voix serveur (ADR 0013). */
+  VOICE_URL: z.string().optional().transform((v) => v || undefined).pipe(z.string().url().optional()),
+  /** Jeton partagé avec le service vocal, nécessaire s'il a une adresse publique. */
+  VOICE_TOKEN: z.string().optional().transform((v) => v || undefined),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

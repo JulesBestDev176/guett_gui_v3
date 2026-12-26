@@ -18,7 +18,7 @@ export function provideI18n() {
 
 function provideI18nCore() {
   return provideTransloco({
-    config: { availableLangs: ['fr'], defaultLang: 'fr', fallbackLang: 'fr', reRenderOnLangChange: true, prodMode: !isDevMode(), missingHandler: { logMissingKey: true } },
+    config: { availableLangs: ['fr', 'wo'], defaultLang: 'fr', fallbackLang: 'fr', reRenderOnLangChange: true, prodMode: !isDevMode(), missingHandler: { logMissingKey: true } },
     loader: InlineLoader,
   });
 }

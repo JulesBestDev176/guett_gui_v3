@@ -13,3 +13,6 @@ apps/web-e2e
 docs
 tmp-api.log
 *.log
+**/__pycache__
+**/.venv
+**/.pytest_cache

@@ -1,0 +1,10 @@
+# Version sans carte graphique, sinon plusieurs Go de bibliothèques inutiles.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
+transformers==5.27.1
+sentencepiece==0.2.3
+protobuf==7.37.1
+huggingface_hub==2.8.0
+numpy==2.5.5
+fastapi==0.168.5
+uvicorn==0.58.0

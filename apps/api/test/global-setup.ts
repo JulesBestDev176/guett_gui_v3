@@ -3,7 +3,9 @@ import { spawn, execSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import type { Server } from 'node:http';
 import type { TestProject } from 'vitest/node';
+import { fakeVoice } from './fakes/voice';
 
 /**
  * Tests d'intégration (C-T, STRATEGIE-DE-TESTS) : PostgreSQL réel dans un conteneur jetable,
@@ -14,6 +16,7 @@ const MAIN = join(API_DIR, '../../dist/apps/api/main.js');
 
 let pg: StartedPostgreSqlContainer | undefined;
 let api: ChildProcess | undefined;
+let voice: Server | undefined;
 
 const freePort = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
 
@@ -31,9 +34,11 @@ export async function setup(project: TestProject) {
   execSync('npx prisma migrate deploy', { cwd: API_DIR, env, stdio: 'pipe' });
   execSync('npx tsx prisma/seed.ts', { cwd: API_DIR, env, stdio: 'pipe' });
   const port = await freePort();
+  const voicePort = await freePort();
+  voice = await fakeVoice(voicePort);
   api = spawn(process.execPath, [MAIN], {
     cwd: API_DIR,
-    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100' },
+    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', VOICE_URL: `http://127.0.0.1:${voicePort}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';
@@ -52,6 +57,7 @@ export async function setup(project: TestProject) {
 
 export async function teardown() {
   api?.kill();
+  voice?.close();
   await pg?.stop();
 }
 

@@ -210,4 +210,6 @@
 - [ ] **T6.3** Météo et conseils (chaleur → ponte, ventilation). F-21-3
 - [ ] **T6.4** Prévisions statistiques (remplacent les règles quand l'historique suffit). F-21-4, ADR 0008
 - [ ] **T6.5** Relevés de couveuse (température, humidité) et incidents. F-08-7
+- [x] **T6.7** Assistant vocal et écrit, français et wolof : actions avec confirmation, réponses, service vocal Python. F-21-6, ADR 0013
+- [ ] **T6.8** Relecture des phrases wolof par un locuteur et mesure de l'écoute sur le terrain. F-21-6, ADR 0013
 - [ ] **T6.6** Langues supplémentaires (anglais, wolof) et multi-devise si un usage le justifie.

@@ -198,6 +198,8 @@ export function registerCore(s: MockServer): void {
   r.post('/demo/reset', () => { s.reset(); return { ok: true }; }, 'admin');
 
   r.get('/today', (ctx) => today(ctx, ctx.req.query.get('from')));
+  // La démo n'a pas de service vocal : l'assistant garde la voix du navigateur.
+  r.get('/assistant/voice', () => ({ listens: [], speaks: [] }));
   r.get('/alerts', (ctx) => alerts(ctx));
   r.post('/alerts/:id/done', (ctx) => setAlert(ctx, 'DONE'));
   r.post('/alerts/:id/snooze', (ctx) => setAlert(ctx, 'SNOOZED'));

@@ -22,7 +22,7 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 
 - **Accueil** : la tâche la plus urgente dans une carte à encoche qui défile (30 s, pause possible), « Noter » (ponte, commande, dépense, décès, problème), la suite, l'état de l'élevage, l'équipe.
 - **Élevage** : cheptel, œufs, couveuses, poussins, puis lots, santé et stocks. **Ventes** : commandes, œufs, poussins, poulets. **Argent** : le mois, les dépenses, qui doit, la caisse.
-- **Assistant** (`/assistant`) : écoute ou lit une phrase, répond, et n'enregistre qu'après confirmation.
+- **Assistant** (`/assistant`) : écoute ou lit une phrase en français ou en wolof, pose les questions qui manquent (réponses à toucher ou à dire), relit, et n'enregistre qu'après confirmation. Actions et réponses : ADR 0013.
 - **Menu** (avatar) : associés, qui a fait quoi, races, réglages, envoi des saisies, déconnexion.
 
 ## Écrans
@@ -31,7 +31,7 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 | ----- | ----- | ----------------- | -- | --- |
 | `/connexion`, `/inscription`, `/invitation/:token`, `/mot-de-passe` | Accès | formulaires courts, logo | UC-01, UC-02 | S0 |
 | `/bienvenue` | Bienvenue | quatre étapes, l'éleveur marche de l'une à l'autre ; seulement à la première visite | UC-01 | S0 |
-| `/assistant` | Assistant | globe de points, voix ou texte, réponse courte, confirmation avant d'enregistrer | — | S2 |
+| `/assistant` | Assistant | globe de points, choix français ou wolof, voix ou texte, questions courtes, confirmation avant d'enregistrer | F-21-6 | S6 |
 | `/demarrage` | Situation initiale | assistant 5 étapes (races, reproducteurs, groupes, couveuses, lots) | UC-03, UC-26 | S1 |
 | `/` | **Aujourd'hui** | nombre de choses à faire et progression ; la tâche la plus urgente en jaune avec son action ; les suivantes ; chiffres clés (œufs en stock, places libres, poussins, à encaisser) ; saisies de l'équipe | UC-14, UC-27 | S2 |
 | `/elevage` | **Élevage** | le parcours du vivant : reproducteurs, œufs, couveuses, lots, puis santé et stocks | — | S2 |

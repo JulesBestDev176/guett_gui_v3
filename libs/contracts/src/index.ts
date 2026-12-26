@@ -8,3 +8,4 @@ export * from './lib/sales';
 export * from './lib/finance';
 export * from './lib/health';
 export * from './lib/today';
+export * from './lib/assistant';

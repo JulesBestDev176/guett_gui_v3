@@ -157,6 +157,7 @@
     "main": "Principale",
     "name": "Titre",
     "nameHint": "Bélier Ladoum de 2 ans",
+    "nameShown": "Votre prénom et votre nom s’affichent sur l’annonce.",
     "noCategory": "Choisissez une catégorie.",
     "noPhoto": "Une vraie photo aide à vendre",
     "offer": "Durée de l’annonce",
@@ -177,6 +178,8 @@
   },
   "field": {
     "email": "Adresse e-mail",
+    "firstName": "Prénom",
+    "lastName": "Nom",
     "password": "Mot de passe",
     "passwordHelp": "8 caractères au moins",
     "phone": "Téléphone",
@@ -254,9 +257,11 @@
     "message": "Bonjour, votre annonce « {{title}} » est-elle toujours disponible ? {{link}}",
     "photo": "Photo {{n}}",
     "same": "Du même vendeur",
+    "seller": "Vendeur : {{name}}",
     "similar": "À voir aussi",
     "since": "Publiée le {{date}}",
-    "sold": "C’est vendu. Regardez les autres annonces plus bas."
+    "sold": "C’est vendu. Regardez les autres annonces plus bas.",
+    "write": "Écrire au vendeur sur WhatsApp : {{title}}"
   },
   "listings": {
     "categories": "Catégories",
@@ -391,12 +396,12 @@
     "town": "Ville"
   },
   "privacy": {
-    "p1": "Votre numéro WhatsApp, le contenu de vos annonces et vos paiements d’annonces. Si vous nous écrivez, votre nom et votre message.",
-    "p2": "Les personnes qui touchent « WhatsApp » ou « Appeler » pendant que votre annonce est en ligne, et notre équipe. Il disparaît quand l’annonce est vendue, retirée ou terminée.",
+    "p1": "Votre prénom, votre nom, votre numéro WhatsApp, le contenu de vos annonces et vos paiements d’annonces. Si vous nous écrivez, votre nom et votre message.",
+    "p2": "Votre nom est écrit sur l’annonce. Votre numéro se donne aux personnes qui touchent « WhatsApp » ou « Appeler » pendant que votre annonce est en ligne, et à notre équipe. Il disparaît quand l’annonce est vendue, retirée ou terminée.",
     "p3": "Un code pour prouver votre numéro, puis des nouvelles de votre annonce : en ligne, refusée, bientôt terminée. Jamais de publicité.",
     "p4": "Pour voir, corriger ou faire effacer vos informations, écrivez-nous depuis la page Aide.",
     "t1": "Ce que nous gardons",
-    "t2": "Qui voit votre numéro",
+    "t2": "Qui voit votre nom et votre numéro",
     "t3": "Les messages que nous envoyons",
     "t4": "Vos droits"
   },

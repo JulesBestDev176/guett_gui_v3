@@ -198,12 +198,12 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-29 — Publier une annonce
 - **Acteur :** vendeur, sans compte.
-- **Scénario :** 1. Il ajoute ses photos, une catégorie, un titre, un prix, un lieu et son numéro WhatsApp, et choisit une durée. 2. Il recopie le code reçu sur WhatsApp. 3. Il voit la somme, le numéro où payer et sa référence, puis paie hors du site. 4. La plateforme confirme le paiement : l'annonce est en ligne et le vendeur reçoit le lien. 5. Dans « Mes annonces », il modifie, marque vendue, retire ou prolonge.
-- **Variantes :** WhatsApp en panne → l'annonce attend que la plateforme appelle le numéro ; prix changé pendant la saisie → le nouveau prix s'affiche avant l'envoi ; paiement refusé avec un motif ; publication gratuite → en ligne tout de suite ; envoi refusé ou coupé → la raison vient à l'écran, la saisie reste.
-- **Règles :** R-PA-1 à R-PA-5, R-PA-7 à R-PA-9, R-PA-12.
+- **Scénario :** 1. Il ajoute ses photos, une catégorie, un titre, un prix, un lieu, son prénom, son nom et son numéro WhatsApp, et choisit une durée. 2. Il recopie le code reçu sur WhatsApp. 3. Il voit la somme, le numéro où payer et sa référence, puis paie hors du site. 4. La plateforme confirme le paiement : l'annonce est en ligne et le vendeur reçoit le lien. 5. Dans « Mes annonces », il modifie, marque vendue, retire ou prolonge.
+- **Variantes :** WhatsApp en panne → l'annonce attend que la plateforme appelle le numéro ; prix changé pendant la saisie → le nouveau prix s'affiche avant l'envoi ; paiement refusé avec un motif ; publication gratuite → en ligne tout de suite ; envoi refusé ou coupé → la raison vient à l'écran, la saisie reste ; photo refusée par l'antivirus → elle n'est pas gardée.
+- **Règles :** R-PA-1 à R-PA-5, R-PA-7 à R-PA-9, R-PA-12, R-PA-15, R-PA-16.
 
 ## UC-30 — Trouver une annonce et joindre le vendeur
 - **Acteur :** visiteur.
-- **Scénario :** 1. Il cherche par mot, catégorie, région ou prix. 2. Il ouvre une annonce. 3. Il touche « WhatsApp », qui prépare le message avec le lien, ou « Appeler ».
+- **Scénario :** 1. Il cherche par mot, catégorie, région ou prix. 2. Il ouvre une annonce. 3. Il touche « WhatsApp », qui prépare le message avec le lien, ou « Appeler ». Le bouton WhatsApp est aussi sur chaque carte de la liste.
 - **Variantes :** annonce vendue → elle est marquée et le numéro n'est plus donné ; annonce suspecte → il la signale.
 - **Règles :** R-PA-4, R-PA-6, R-PA-7, R-PA-10.

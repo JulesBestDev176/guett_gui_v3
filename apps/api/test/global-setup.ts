@@ -4,7 +4,9 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
+import type { Server as NetServer } from 'node:net';
 import type { TestProject } from 'vitest/node';
+import { fakeClamav } from './fakes/clamav';
 import { fakeRelayio } from './fakes/relayio';
 import { fakeS3 } from './fakes/s3';
 import { fakeVoice } from './fakes/voice';
@@ -21,6 +23,7 @@ let api: ChildProcess | undefined;
 let voice: Server | undefined;
 let relayio: Server | undefined;
 let s3: Server | undefined;
+let clamav: NetServer | undefined;
 
 const freePort = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
 
@@ -44,9 +47,11 @@ export async function setup(project: TestProject) {
   relayio = await fakeRelayio(relayioPort);
   const s3Port = await freePort();
   s3 = await fakeS3(s3Port);
+  const clamavPort = await freePort();
+  clamav = await fakeClamav(clamavPort);
   api = spawn(process.execPath, [MAIN], {
     cwd: API_DIR,
-    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}`, RELAYIO_URL: `http://127.0.0.1:${relayioPort}`, RELAYIO_API_KEY: 'relayio_test', RELAYIO_INSTANCE_ID: 'ses_test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'photos', S3_ACCESS_KEY_ID: 's3_test', S3_SECRET_ACCESS_KEY: 'secret_test' },
+    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}`, RELAYIO_URL: `http://127.0.0.1:${relayioPort}`, RELAYIO_API_KEY: 'relayio_test', RELAYIO_INSTANCE_ID: 'ses_test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'photos', S3_ACCESS_KEY_ID: 's3_test', S3_SECRET_ACCESS_KEY: 'secret_test', CLAMAV_HOST: '127.0.0.1', CLAMAV_PORT: String(clamavPort) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';
@@ -70,6 +75,7 @@ export async function teardown() {
   voice?.close();
   relayio?.close();
   s3?.close();
+  clamav?.close();
   await pg?.stop();
 }
 

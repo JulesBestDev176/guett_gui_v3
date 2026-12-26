@@ -196,7 +196,7 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | ID     | Fonctionnalité | Lot |
 | ------ | -------------- | --- |
 | F-23-1 | Site public : accueil, annonces par catégorie avec recherche et filtres, fiche avec WhatsApp et appel, signalement | B |
-| F-23-2 | Publier une annonce sans compte : photos, prix, lieu, numéro WhatsApp prouvé par un code, durée au choix | B |
+| F-23-2 | Publier une annonce sans compte : photos, prix, lieu, prénom et nom, numéro WhatsApp prouvé par un code, durée au choix | B |
 | F-23-3 | Mes annonces : modifier, marquer vendue, retirer, remettre, prolonger, voir combien de fois le numéro a été demandé | B |
 | F-23-4 | Paiement hors du site (numéro, lien Wave avec le montant, code QR), confirmé ou refusé à la main par la plateforme | B |
 | F-23-5 | Administration : annonces, historique, numéros bloqués, signalements, messages, prix, durées, remises, catégories | B |

@@ -12,6 +12,8 @@ test('UC-29 : une personne publie sans compte, gratuitement au lancement', async
   await page.getByLabel('Titre').fill('Pintades de 4 mois');
   await page.getByLabel(/^Prix en/).fill('7 000');
   await page.getByLabel('Ville ou quartier').fill('Rufisque');
+  await page.getByLabel('Prénom', { exact: true }).fill('Awa');
+  await page.getByLabel('Nom', { exact: true }).fill('Ndiaye');
   await expect(page.getByText('En ligne pendant 1 mois')).toBeVisible();
   await page.getByLabel('Numéro WhatsApp').fill(phone());
   // Le brouillon survit à une fermeture de la page.
@@ -36,6 +38,8 @@ test('UC-29 : si la publication échoue, le téléphone montre la raison et gard
   await page.getByLabel('Titre').fill('Pintades de 4 mois');
   await page.getByLabel(/^Prix en/).fill('7 000');
   await page.getByLabel('Ville ou quartier').fill('Rufisque');
+  await page.getByLabel('Prénom', { exact: true }).fill('Awa');
+  await page.getByLabel('Nom', { exact: true }).fill('Ndiaye');
   await page.getByLabel('Numéro WhatsApp').fill(phone());
   await page.getByRole('checkbox').check();
   const publish = page.getByRole('main').getByRole('button', { name: 'Publier', exact: true });
@@ -49,6 +53,27 @@ test('UC-29 : si la publication échoue, le téléphone montre la raison et gard
     await expect(page.getByLabel('Titre')).toHaveValue('Pintades de 4 mois');
     await page.evaluate(() => window.scrollTo({ top: 0 }));
   }
+});
+
+test('UC-30 R-PA-6 : sur une carte, le bouton WhatsApp demande le numéro puis ouvre le message prêt', async ({ page, context }) => {
+  const id = '01a2b43b-0000-7000-8000-000000000001';
+  const ad = { id, title: 'Poussins de 3 jours', priceMinor: 1000, categoryCode: 'CHICKS', color: 'sun', art: 'chick', region: 'Dakar', city: 'Yeumbeul', photos: [], sold: false };
+  const gone = { ...ad, id: id.replace(/1$/, '2'), title: 'Coq vendu', sold: true };
+  await page.route('**/api/v1/market/listings?*', (route) => route.fulfill({ json: { items: [ad, gone], total: 2, page: 1, pageSize: 24 } }));
+  await page.route('**/api/v1/market/listings', (route) => route.fulfill({ json: { items: [ad, gone], total: 2, page: 1, pageSize: 24 } }));
+  await page.route(`**/api/v1/market/listings/${id}/contact`, (route) => route.fulfill({ json: { phone: '+221770000000' } }));
+  await context.route('https://wa.me/**', (route) => route.fulfill({ contentType: 'text/html', body: 'WhatsApp' }));
+  await page.goto(`${SITE}/annonces`);
+  const [chat] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Écrire au vendeur sur WhatsApp : Poussins de 3 jours' }).click()]);
+  await chat.waitForURL(/wa\.me/);
+  const url = new URL(chat.url());
+  expect(url.pathname).toBe('/221770000000');
+  expect(url.searchParams.get('text')).toContain(`${SITE}/annonces/${id}`);
+  // Vendue : le numéro n'est plus donné.
+  await expect(page.getByRole('button', { name: /Coq vendu/ })).toHaveCount(0);
+  // Le reste de la carte ouvre la fiche.
+  await page.getByRole('link', { name: /Poussins de 3 jours/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/annonces/${id}$`));
 });
 
 test('UC-30 : le site tient dans l’écran d’un téléphone et n’est pas une application à installer', async ({ page }) => {

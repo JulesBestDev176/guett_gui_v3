@@ -106,8 +106,8 @@ export class MarketStatsService {
     // Un nombre cherche un numéro ; sinon un lieu ou un titre d'annonce.
     const where = digits.length >= 4 ? Prisma.sql`WHERE phone LIKE ${`%${digits}%`}` : words.length ? Prisma.sql`WHERE ${Prisma.join(words.map((w) => Prisma.sql`strpos(search, ${w}) > 0`), ' AND ')}` : Prisma.empty;
     const [rows, [{ total }]] = await Promise.all([
-      this.prisma.$queryRaw<Array<{ phone: string; city: string; region: string; ads: bigint; online: bigint; paid: bigint; views: bigint; contacts: bigint; first_at: Date; last_at: Date; blocked: boolean }>>`
-        SELECT a.phone, (array_agg(a.city ORDER BY a.id DESC))[1] AS city, (array_agg(a.region ORDER BY a.id DESC))[1] AS region, count(*) AS ads,
+      this.prisma.$queryRaw<Array<{ phone: string; name: string; city: string; region: string; ads: bigint; online: bigint; paid: bigint; views: bigint; contacts: bigint; first_at: Date; last_at: Date; blocked: boolean }>>`
+        SELECT a.phone, (array_agg(trim(a.first_name || ' ' || a.last_name) ORDER BY a.id DESC))[1] AS name, (array_agg(a.city ORDER BY a.id DESC))[1] AS city, (array_agg(a.region ORDER BY a.id DESC))[1] AS region, count(*) AS ads,
           count(*) FILTER (WHERE a.decision = 'OPEN' AND a.ends_on >= ${today}::date) AS online,
           COALESCE(sum((SELECT sum(p.amount_minor) FROM ad_payments p WHERE p.ad_id = a.id AND p.status = 'CONFIRMED')), 0)::bigint AS paid,
           sum(a.views) AS views, sum(a.contacts) AS contacts, min(a.created_at) AS first_at, max(a.created_at) AS last_at,
@@ -117,7 +117,7 @@ export class MarketStatsService {
     ]);
     return {
       items: rows.map((r) => ({
-        phone: r.phone, city: r.city, region: r.region, ads: Number(r.ads), online: Number(r.online), paidMinor: Number(r.paid), views: Number(r.views), contacts: Number(r.contacts),
+        phone: r.phone, name: r.name, city: r.city, region: r.region, ads: Number(r.ads), online: Number(r.online), paidMinor: Number(r.paid), views: Number(r.views), contacts: Number(r.contacts),
         firstAt: r.first_at.toISOString(), lastAt: r.last_at.toISOString(), blocked: r.blocked,
       })),
       total: Number(total), page: n, pageSize: PAGE,

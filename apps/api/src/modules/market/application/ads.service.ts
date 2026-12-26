@@ -10,7 +10,7 @@ import { AdAccessService, type Advertiser } from './ad-access.service';
 import { AdMessagesService } from './ad-messages.service';
 import { AdPhotosService } from './ad-photos.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
-import { AD_INCLUDE, type AdRow, AdView, online, stateOf } from './ad.view';
+import { AD_INCLUDE, type AdRow, AdView, online, sellerName, stateOf } from './ad.view';
 
 /** Au-delà, un numéro ne fait que remplir la liste des paiements à valider. */
 const MAX_WAITING = 10;
@@ -55,7 +55,7 @@ export class AdsService {
     const { now } = await this.settings.moment();
     const loose = await this.prisma.adPhoto.count({ where: { phone, adId: null, createdAt: { gt: new Date(now.getTime() - 86_400_000) } } });
     if (loose >= MAX_LOOSE_PHOTOS) throw new DomainError(429, 'RATE_LIMITED', 'Trop de photos envoyées aujourd’hui : réessayez demain');
-    return this.photos.add({ phone, mime: input.mime, data, createdAt: now });
+    return this.photos.add({ phone, data, createdAt: now });
   }
 
   async create(who: Advertiser, input: AdInput, requestKey: string): Promise<MyAdResult> {
@@ -72,8 +72,8 @@ export class AdsService {
       if (waiting >= MAX_WAITING) conflict('INVALID_STATE', `Vous avez déjà ${MAX_WAITING} annonces en attente de paiement : réglez-les ou retirez-les d’abord`);
       if (amountMinor === 0 && (await db.classifiedAd.count({ where: { phone, ...online(at.today) } })) >= MAX_FREE) conflict('INVALID_STATE', `Vous avez déjà ${MAX_FREE} annonces gratuites en ligne : retirez-en une d’abord`);
       const category = await this.category(db, input.categoryCode);
-      const { title, about, categoryCode, priceMinor, region, city } = input;
-      const ad = await db.classifiedAd.create({ data: { phone, requestKey, phoneVerifiedAt: verified ? now : null, title, about, categoryCode, priceMinor, region, city, search: searchable(title, category.label, category.labelAr, city, region), language: Context.get().language, createdAt: now, updatedAt: now } });
+      const { firstName, lastName, title, about, categoryCode, priceMinor, region, city } = input;
+      const ad = await db.classifiedAd.create({ data: { phone, requestKey, phoneVerifiedAt: verified ? now : null, firstName, lastName, title, about, categoryCode, priceMinor, region, city, search: searchable(title, category.label, category.labelAr, city, region, sellerName(input)), language: Context.get().language, createdAt: now, updatedAt: now } });
       await this.attach(db, at, ad.id, phone, input.photos);
       await db.adEvent.create({ data: { adId: ad.id, action: 'CREATED', at: now } });
       await this.request(db, at, await lockAd(db, ad.id), input.months, amountMinor, requestKey);
@@ -89,10 +89,10 @@ export class AdsService {
       const ad = await this.own(db, id, phone);
       checkVersion(ad);
       const { photos, ...fields } = input;
-      const next = { title: ad.title, categoryCode: ad.categoryCode, city: ad.city, region: ad.region, ...fields };
+      const next = { firstName: ad.firstName, lastName: ad.lastName, title: ad.title, categoryCode: ad.categoryCode, city: ad.city, region: ad.region, ...fields };
       const category = next.categoryCode === ad.categoryCode ? ad.category : await this.category(db, next.categoryCode);
       if (photos) await this.attach(db, at, id, phone, photos);
-      await db.classifiedAd.update({ where: { id }, data: { ...fields, search: searchable(next.title, category.label, category.labelAr, next.city, next.region), ...changedBy(null, now) } });
+      await db.classifiedAd.update({ where: { id }, data: { ...fields, search: searchable(next.title, category.label, category.labelAr, next.city, next.region, sellerName(next)), ...changedBy(null, now) } });
       await db.adEvent.create({ data: { adId: id, action: 'EDITED', at: now } });
     });
     return this.result(id);

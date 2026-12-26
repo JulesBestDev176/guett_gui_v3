@@ -1765,6 +1765,9 @@ model ClassifiedAd {
   phone           String
   /// Numéro prouvé par un code WhatsApp, ou confirmé à la main par l'administration.
   phoneVerifiedAt DateTime?      @map("phone_verified_at") @db.Timestamptz(3)
+  /// Nom montré aux acheteurs ; vide sur les annonces d'avant R-PA-15.
+  firstName       String         @default("") @map("first_name")
+  lastName        String         @default("") @map("last_name")
   /// Un envoi répété ne crée pas de deuxième annonce.
   requestKey      String         @map("request_key")
   categoryCode    String         @map("category_code")

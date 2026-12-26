@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { AdCard, AdStateCode, MarketArt } from '@guettgui/contracts';
 import { photoUrl } from '../core/api';
 import { type Load, Page } from '../core/page';
+import { Seller } from '../core/seller';
 import { ArtImage, Icon } from './icon';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
@@ -65,7 +66,7 @@ export class Wait extends Page {
   readonly of = input.required<Load<unknown>>();
 }
 
-/** Annonce dans une liste : toute la carte mène à la fiche. */
+/** Annonce dans une liste : la carte mène à la fiche, le bouton vert écrit au vendeur. */
 @Component({
   selector: 'gm-tile',
   imports: [RouterLink, Icon, Photo],
@@ -75,12 +76,18 @@ export class Wait extends Page {
     <gm-photo [photo]="item().photos[0]" [art]="item().art" />
     <div class="head"><h3><bdi>{{ item().title }}</bdi></h3><span>{{ place() }}</span></div>@if (item().sold) { <span class="badge sold">{{ t('state.SOLD') }}</span> }
     <a class="overlay" [routerLink]="['/annonces', item().id]" [attr.aria-label]="item().title + ', ' + place()"></a>
-    <div class="foot"><strong class="num">{{ market.money(item().priceMinor) }}</strong><span class="round dark" aria-hidden="true"><gm-icon name="arrow" /></span></div>
+    <div class="foot"><strong class="num">{{ market.money(item().priceMinor) }}</strong>@if (!item().sold) { <button type="button" class="round chat" [disabled]="busy()" [attr.aria-label]="t('listing.write', { title: item().title })" (click)="write()"><gm-icon name="whatsapp" [size]="24" /></button> }</div>
   </article>`,
 })
 export class Tile extends Page {
   readonly item = input.required<AdCard>();
+  private readonly seller = inject(Seller);
   protected readonly place = computed(() => this.market.place(this.item()));
+
+  protected write() {
+    const ad = this.item();
+    void this.act(async () => this.seller.chat(await this.seller.phone(ad.id), ad));
+  }
 }
 
 const STATE_COLORS: Record<AdStateCode, string> = { WAITING: '#ffd95c', REFUSED: '#ffc9dc', ONLINE: '#a8ebc4', ENDED: '#dfe6d8', SOLD: '#b7dcff', WITHDRAWN: '#dfe6d8', BLOCKED: '#ff9d7d' };

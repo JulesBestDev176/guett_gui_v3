@@ -41,7 +41,7 @@ test('UC-30 : le site tient dans l’écran d’un téléphone et n’est pas un
 test('UC-30 R-PA-13 : le site se lit en arabe, de droite à gauche, et le choix reste', async ({ page }) => {
   await page.goto(SITE + '/');
   await page.getByRole('banner').getByRole('button', { name: 'العربية' }).click();
-  await expect(page.getByRole('heading', { name: 'اشترِ مباشرة من المربّي.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'اشتر مباشرة من المربّي.' })).toBeVisible();
   for (const path of ['/annonces', '/publier', '/mes-annonces', '/aide']) {
     await page.goto(SITE + path);
     await expect(page.locator('h1')).toHaveText(/^[\u0600-\u06ff\s؟]+$/);

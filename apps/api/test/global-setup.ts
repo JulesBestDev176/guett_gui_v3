@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import type { TestProject } from 'vitest/node';
+import { fakeRelayio } from './fakes/relayio';
 import { fakeVoice } from './fakes/voice';
 
 /**
@@ -17,6 +18,7 @@ const MAIN = join(API_DIR, '../../dist/apps/api/main.js');
 let pg: StartedPostgreSqlContainer | undefined;
 let api: ChildProcess | undefined;
 let voice: Server | undefined;
+let relayio: Server | undefined;
 
 const freePort = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
 
@@ -36,9 +38,11 @@ export async function setup(project: TestProject) {
   const port = await freePort();
   const voicePort = await freePort();
   voice = await fakeVoice(voicePort);
+  const relayioPort = await freePort();
+  relayio = await fakeRelayio(relayioPort);
   api = spawn(process.execPath, [MAIN], {
     cwd: API_DIR,
-    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}` },
+    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}`, RELAYIO_URL: `http://127.0.0.1:${relayioPort}`, RELAYIO_API_KEY: 'relayio_test', RELAYIO_INSTANCE_ID: 'ses_test' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';
@@ -52,15 +56,17 @@ export async function setup(project: TestProject) {
     if (i === 299) throw new Error(`L’API ne répond pas :\n${logs.slice(-3000)}`);
   }
   project.provide('apiBase', base);
+  project.provide('relayioUrl', `http://127.0.0.1:${relayioPort}`);
   project.provide('databaseUrl', pg.getConnectionUri());
 }
 
 export async function teardown() {
   api?.kill();
   voice?.close();
+  relayio?.close();
   await pg?.stop();
 }
 
 declare module 'vitest' {
-  export interface ProvidedContext { apiBase: string; databaseUrl: string }
+  export interface ProvidedContext { apiBase: string; databaseUrl: string; relayioUrl: string }
 }

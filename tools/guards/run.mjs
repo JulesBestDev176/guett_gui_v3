@@ -17,7 +17,7 @@ function walk(dir, out = []) {
   return out;
 }
 const rel = (p) => relative(ROOT, p).split(sep).join('/');
-const files = ['apps/api/src', 'apps/api/test', 'apps/web/src', 'apps/admin/src', 'apps/web-e2e/src', 'apps/web-e2e/src-api', 'libs'].flatMap((d) => walk(join(ROOT, d)));
+const files = ['apps/api/src', 'apps/api/test', 'apps/web/src', 'apps/admin/src', 'apps/market/src', 'apps/web-e2e/src', 'apps/web-e2e/src-api', 'libs'].flatMap((d) => walk(join(ROOT, d)));
 const report = (name, problems, debt = false) => {
   if (!problems.length) return console.log(`✔ ${name}`);
   const fatal = !debt || strict;
@@ -64,7 +64,7 @@ report(`Règles couvertes par un test (${rules.length} règles)`, rules.filter((
 
 // 5. Pas de texte français en dur dans les gabarits (C-L-1) — à migrer vers Transloco.
 const tplProblems = [];
-for (const f of files.filter((x) => /apps\/web\/src\/app\/.*\.ts$/.test(rel(x)) && !rel(x).includes('/mock/'))) {
+for (const f of files.filter((x) => /apps\/(web|market)\/src\/app\/.*\.ts$/.test(rel(x)) && !rel(x).includes('/mock/'))) {
   const m = readFileSync(f, 'utf8').match(/template:\s*`([\s\S]*?)`,\n/);
   if (!m) continue;
   const text = m[1].replace(/\{\{[\s\S]*?\}\}/g, '').replace(/<[^>]+>/g, ' ');

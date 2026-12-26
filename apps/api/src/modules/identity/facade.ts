@@ -7,6 +7,9 @@ import { Clock } from '../../core/clock';
 import { Context } from '../../core/context';
 import { notFound } from '../../core/errors';
 import { PrismaService, type Db } from '../../core/prisma.service';
+import type { CountryProfile, Farm } from '../../generated/prisma/client';
+import { FarmFactory } from './application/farm-factory';
+import { PhoneCodeService } from './application/phone-code.service';
 import { toE164 } from './application/phone';
 
 export interface PaymentMethodRef {
@@ -34,7 +37,7 @@ const PASSWORD_LINK_TTL_MS = 24 * 3_600_000;
 /** Ce que les autres modules (ventes, argent, tableau de bord) peuvent demander au module identité / élevage. */
 @Injectable()
 export class IdentityFacade {
-  constructor(private readonly prisma: PrismaService, private readonly clock: Clock) {}
+  constructor(private readonly prisma: PrismaService, private readonly clock: Clock, private readonly farms: FarmFactory, private readonly codes: PhoneCodeService) {}
 
   /** Pays, devise et langue de l'élevage courant (ADR 0012). */
   async farmProfile(db: Db | PrismaService = this.prisma): Promise<{ countryCode: string; currencyCode: string; locale: string }> {
@@ -72,12 +75,45 @@ export class IdentityFacade {
     return rows.map((m) => m.userId);
   }
 
+  // ---- Boutique en ligne (ADR 0015) ----
+
+  country(countryCode: string): Promise<CountryProfile> {
+    return this.prisma.countryProfile.findUniqueOrThrow({ where: { countryCode } });
+  }
+
+  /** Les comptes ouverts avec un téléphone demandent-ils un code WhatsApp ? */
+  get phoneCodes(): boolean {
+    return this.codes.enabled;
+  }
+
+  phoneIn(countryCode: string, raw: string): string | null {
+    return toE164(raw, countryCode);
+  }
+
+  user(userId: string, db: Db | PrismaService = this.prisma): Promise<{ id: string; fullName: string; phone: string | null; email: string | null }> {
+    return db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, fullName: true, phone: true, email: true } });
+  }
+
+  async renameUser(db: Db, userId: string, fullName: string): Promise<void> {
+    await db.user.update({ where: { id: userId }, data: { fullName } });
+  }
+
+  /** Élevage ouvert pour la boutique seule : pas d'essai tant que l'application n'est pas utilisée (R-BT-2). */
+  createMarketFarm(db: Db, input: { userId: string; name: string; country: CountryProfile }): Promise<Farm> {
+    return this.farms.create(db, { ...input, marketOnly: true });
+  }
+
+  farm(id: string, db: Db | PrismaService = this.prisma): Promise<{ id: string; name: string; countryCode: string; marketOnly: boolean }> {
+    return db.farm.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, countryCode: true, marketOnly: true } });
+  }
+
   // ---- Plateforme (ADR 0014) : identité des élevages, jamais leurs données métier. ----
 
   /** Tous les élevages avec leur premier administrateur et le nombre de comptes actifs. */
   async platformFarms(farmId?: string): Promise<PlatformFarmIdentity[]> {
     const rows = await this.prisma.farm.findMany({
-      where: farmId ? { id: farmId } : {},
+      // Un élevage de boutique seule n'a pas d'abonnement (R-BT-2).
+      where: { ...(farmId ? { id: farmId } : {}), marketOnly: false },
       select: {
         id: true, name: true, countryCode: true, currencyCode: true, timezone: true, createdAt: true,
         memberships: { select: { role: true, status: true, lastSeenAt: true, user: { select: { fullName: true, phone: true, email: true } } }, orderBy: { createdAt: 'asc' } },

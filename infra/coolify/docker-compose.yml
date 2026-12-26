@@ -22,6 +22,8 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:?}
       EMAIL_OUTBOX_ENCRYPTION_KEY: ${EMAIL_OUTBOX_ENCRYPTION_KEY:?}
       PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
+      RELAYIO_API_KEY: ${RELAYIO_API_KEY:-}
+      RELAYIO_INSTANCE_ID: ${RELAYIO_INSTANCE_ID:-}
       # Traefik (Coolify) puis Caddy (web) : 2 relais de confiance avant l'IP réelle du client.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       EXPOSE_OPENAPI: ${EXPOSE_OPENAPI:-false}
@@ -45,6 +47,8 @@ services:
       SITE_ADDRESS: ':80'
       # api:3000 = réseau interne Docker Compose (même stack, pas besoin d'URL publique).
       API_UPSTREAM: api:3000
+      # Domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : la boutique est sous /marche.
+      MARKET_HOST: ${MARKET_HOST:-}
     expose:
       - '80'
     healthcheck:

@@ -10,7 +10,8 @@ import { PrismaService } from './prisma.service';
 
 export interface AccessPayload {
   sub: string;
-  farm: string;
+  /** Absent pour un compte d'acheteur, qui n'appartient à aucun élevage (R-BT-1). */
+  farm?: string;
 }
 
 /**
@@ -37,20 +38,34 @@ export class AuthGuard implements CanActivate {
       if (isPublic) return true;
       throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
     }
+    const c = Context.get();
+    if (!payload.farm) {
+      const user = await this.prisma.user.findUnique({ where: { id: payload.sub }, select: { email: true, phone: true } });
+      if (!user) {
+        if (isPublic) return true;
+        throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
+      }
+      c.userId = payload.sub;
+      c.platformAdmin = this.isPlatformAdmin(user);
+      return true;
+    }
     const membership = await this.prisma.membership.findUnique({
       where: { farmId_userId: { farmId: payload.farm, userId: payload.sub } },
-      select: { role: true, status: true, user: { select: { email: true, phone: true } } },
+      select: { role: true, status: true, farm: { select: { marketOnly: true } }, user: { select: { email: true, phone: true } } },
     });
     if (!membership || membership.status !== 'ACTIVE') {
       if (isPublic) return true;
       throw new DomainError(401, 'UNAUTHENTICATED', 'Accès retiré');
     }
-    const c = Context.get();
     c.userId = payload.sub;
     c.farmId = payload.farm;
     c.role = membership.role;
-    const { email, phone } = membership.user;
-    c.platformAdmin = loadConfig().PLATFORM_ADMINS.some((id) => id === email?.toLowerCase() || id === phone);
+    c.marketOnly = membership.farm.marketOnly;
+    c.platformAdmin = this.isPlatformAdmin(membership.user);
     return true;
+  }
+
+  private isPlatformAdmin({ email, phone }: { email: string | null; phone: string | null }): boolean {
+    return loadConfig().PLATFORM_ADMINS.some((id) => id === email?.toLowerCase() || id === phone);
   }
 }

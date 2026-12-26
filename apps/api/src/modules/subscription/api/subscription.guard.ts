@@ -16,7 +16,9 @@ export class SubscriptionGuard implements CanActivate {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets) || this.reflector.getAllAndOverride<boolean>(ALLOW_INACTIVE, targets)) return true;
-    if (this.reflector.getAllAndOverride<{ subject: Subject } | undefined>(POLICY, targets)?.subject === 'Platform') return true;
+    // La plateforme, le compte de la personne et la boutique en ligne ne dépendent pas de l'abonnement de l'élevage (ADR 0015).
+    const subject = this.reflector.getAllAndOverride<{ subject: Subject } | undefined>(POLICY, targets)?.subject;
+    if (subject === 'Platform' || subject === 'Account' || subject === 'Market') return true;
     const status = await this.subscriptions.status(Context.farmId());
     if (status.writable) return true;
     throw new DomainError(402, 'SUBSCRIPTION_INACTIVE', status.state === 'SUSPENDED'

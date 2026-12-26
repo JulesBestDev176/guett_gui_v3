@@ -30,13 +30,31 @@ const COUNTRIES = [
   { countryCode: 'FR', name: 'France', defaultCurrency: 'EUR', defaultLocale: 'fr-FR', defaultTimezone: 'Europe/Paris', phoneExample: '06 12 34 56 78', paymentMethods: [pm('CASH', 'Espèces', false), pm('CARD', 'Carte', false), pm('BANK_TRANSFER', 'Virement', true)] },
 ];
 
+/** Régions proposées dans la boutique en ligne ; un pays sans liste laisse la saisie libre. */
+const REGIONS: Record<string, string[]> = {
+  SN: ['Dakar', 'Thiès', 'Saint-Louis', 'Diourbel', 'Louga', 'Fatick', 'Kaolack', 'Kaffrine', 'Tambacounda', 'Kédougou', 'Kolda', 'Sédhiou', 'Ziguinchor', 'Matam'],
+};
+
+/** Rayons de la boutique en ligne (ADR 0015). */
+const CATEGORIES = [
+  { code: 'POULTRY', label: 'Volaille', color: 'lemon', art: 'rooster' },
+  { code: 'CHICKS', label: 'Poussins', color: 'sun', art: 'chick' },
+  { code: 'EGGS', label: 'Œufs', color: 'sand', art: 'basket' },
+  { code: 'SHEEP', label: 'Moutons', color: 'sky', art: 'ram' },
+  { code: 'GOATS', label: 'Chèvres', color: 'coral', art: 'goat' },
+  { code: 'CATTLE', label: 'Vaches', color: 'mint', art: 'cow' },
+  { code: 'RABBITS', label: 'Lapins', color: 'rose', art: 'rabbit' },
+  { code: 'FEED', label: 'Aliments', color: 'sun', art: 'feed' },
+];
+
 async function main(): Promise<void> {
   for (const c of CURRENCIES) await prisma.currency.upsert({ where: { code: c.code }, create: c, update: c });
   for (const c of COUNTRIES) {
-    const data = { ...c, defaultLanguage: 'fr', traySize: 30 };
+    const data = { ...c, defaultLanguage: 'fr', traySize: 30, regions: REGIONS[c.countryCode] ?? [] };
     await prisma.countryProfile.upsert({ where: { countryCode: c.countryCode }, create: data, update: data });
   }
-  console.log(`Référence : ${CURRENCIES.length} devises, ${COUNTRIES.length} pays.`);
+  for (const [sort, c] of CATEGORIES.entries()) await prisma.marketCategory.upsert({ where: { code: c.code }, create: { ...c, sort }, update: { ...c, sort } });
+  console.log(`Référence : ${CURRENCIES.length} devises, ${COUNTRIES.length} pays, ${CATEGORIES.length} rayons.`);
 }
 
 main().finally(() => prisma.$disconnect());

@@ -1,14 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import type { LocalDate } from '@guettgui/domain';
 import { Context } from '../../core/context';
+import { FarmTime } from '../../core/farm-time.service';
 import { fromLocal, toLocal } from '../../core/dates';
 import { PrismaService } from '../../core/prisma.service';
+import { BreedingFacade } from '../breeding/facade';
+import { AvailabilityService } from './application/availability.service';
 import { ORDER_INCLUDE, orderTotals } from './application/sales.view';
 
 /** Ce que les autres modules (argent, aujourd'hui, bilans) peuvent demander aux ventes. */
 @Injectable()
 export class SalesFacade {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly breeding: BreedingFacade, private readonly availability: AvailabilityService, private readonly time: FarmTime) {}
+
+  /** Ce qui est disponible à la vente aujourd'hui, au prix de la grille (jamais une prévision). */
+  async readyToSell(): Promise<Array<{ title: string; detail: string; stock: number; priceMinor: number | null }>> {
+    const today = await this.time.today();
+    const breeds = (await this.breeding.breeds()).filter((b) => b.active);
+    const rows = await Promise.all(breeds.map((b) => this.availability.availabilityFor(b.id, today)));
+    return rows.flatMap((list, i) => list.map((r) => ({ title: breeds[i]!.name, detail: r.label, stock: Math.max(0, r.certain - r.reserved), priceMinor: r.unitPriceMinor }))).filter((r) => r.stock > 0);
+  }
 
   /** Paiements non annulés du mois `YYYY-MM` (montant, encaissé par). */
   async paymentsInRange(from: string, to: string): Promise<Array<{ amountMinor: number; receivedBy: string | null }>> {

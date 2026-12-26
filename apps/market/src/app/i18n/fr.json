@@ -1,0 +1,666 @@
+{
+  "about": {
+    "p1": "Ngunu gui réunit en un seul endroit ce que les éleveurs ont à vendre : volaille, moutons, chèvres, vaches, lapins, œufs et aliments.",
+    "p2": "L’application aide l’éleveur à suivre ses lots, ses naissances et ses dépenses. La boutique l’aide à vendre. On peut utiliser l’une, l’autre ou les deux.",
+    "p3": "Avant de donner le badge « Vérifié », nous contrôlons l’identité et le téléphone de l’éleveur.",
+    "t1": "Un marché, toutes les fermes",
+    "t2": "La boutique et l’application",
+    "t3": "Des éleveurs vérifiés"
+  },
+  "actions": {
+    "confirm": "Confirmer",
+    "ready": "C’est prêt",
+    "reason": "Motif pour le client",
+    "refuse": "Refuser",
+    "ship": "Je prends la route"
+  },
+  "addresses": {
+    "add": "Ajouter une adresse",
+    "default": "Par défaut",
+    "hint": "Maison, bureau…",
+    "name": "Nom",
+    "none": "Aucune adresse.",
+    "remove": "Retirer {{name}}",
+    "title": "Où vous livrer ?"
+  },
+  "admin": {
+    "account": "Compte",
+    "both": "Boutique et application",
+    "buyer": "Acheteur",
+    "buyersSub": "Les 200 plus gros volumes, regroupés par téléphone.",
+    "byShop": "Volume par éleveur",
+    "farmer": "Éleveur",
+    "handled": "C’est traité",
+    "listing": "Annonce",
+    "messages": "Messages reçus",
+    "newShops": "Nouvelles boutiques",
+    "noMessage": "Aucun message",
+    "noPending": "Aucune boutique à contrôler.",
+    "number": "Numéro",
+    "on": "Le {{date}}",
+    "only": "Boutique seule",
+    "price": "Prix",
+    "putBack": "Remettre",
+    "reason": "Motif",
+    "remove": "Retirer du site",
+    "reply": "Répondre",
+    "resume": "Réactiver",
+    "searchHint": "Chercher un nom, une ville…",
+    "shop": "Boutique",
+    "skip": "Sans badge",
+    "state": "État",
+    "stock": "Stock",
+    "suspend": "Suspendre",
+    "toCheck": "Boutiques à contrôler",
+    "today": "Le marché aujourd’hui",
+    "unread": "Messages à traiter",
+    "verify": "Vérifier",
+    "volume": "Volume des commandes"
+  },
+  "art": {
+    "basket": "Panier",
+    "chick": "Poussin",
+    "cow": "Vache",
+    "feed": "Aliment",
+    "goat": "Chèvre",
+    "guineafowl": "Pintade",
+    "hen": "Poule",
+    "rabbit": "Lapin",
+    "ram": "Bélier",
+    "rooster": "Coq",
+    "sheep": "Mouton"
+  },
+  "buyer": {
+    "again": "Commander encore",
+    "follow": "Suivre {{code}}",
+    "last": "Dernières commandes",
+    "noOrder": "Aucune commande pour le moment.",
+    "noneText": "Vos achats apparaîtront ici.",
+    "now": {
+      "CONFIRMED": "L’éleveur prépare",
+      "PLACED": "En attente de l’éleveur",
+      "READY": "C’est prêt",
+      "SHIPPED": "Votre commande arrive"
+    },
+    "orders": "Mes commandes"
+  },
+  "cart": {
+    "added": "{{name}} est dans le panier",
+    "browse": "Voir les animaux",
+    "changed": "Une annonce n’est plus en vente ou son stock a baissé : votre panier a été mis à jour.",
+    "delivery": "Livraison {{zone}}",
+    "empty": "Votre panier est vide",
+    "emptyText": "Il y a sûrement une bête pour vous.",
+    "less": "Un de moins : {{name}}",
+    "max": "Il n’y en a que {{count}}.",
+    "more": "Un de plus : {{name}}",
+    "order": "Commander",
+    "pickup": "Je viens à {{city}}",
+    "receive": "Comment recevoir la commande de {{name}}",
+    "remove": "Retirer : {{name}}",
+    "see": "Voir le panier",
+    "several": "{{count}} éleveurs, {{count}} commandes séparées. Vous payez à la réception.",
+    "single": "Une seule commande. Vous payez à la réception.",
+    "title": "Votre panier",
+    "total": "Total"
+  },
+  "checkout": {
+    "guest": "Vous pouvez commander sans compte.",
+    "method": "Moyen de paiement",
+    "note": "Un mot pour l’éleveur (facultatif)",
+    "pay": "Comment payer à la réception ?",
+    "send": "Envoyer ma commande",
+    "sendAll": "Envoyer mes commandes",
+    "title": "Où et comment ?"
+  },
+  "code": {
+    "change": "Changer de numéro",
+    "check": "Valider",
+    "digit": "Chiffre {{n}}",
+    "group": "Code à 6 chiffres",
+    "phrase": "Un petit code et c’est ouvert.",
+    "resend": "Renvoyer le code",
+    "sent": "Il vient d’arriver sur WhatsApp au {{phone}}. Il reste valable {{minutes}} minutes.",
+    "title": "Votre code",
+    "wait": "Renvoyer dans {{seconds}} s"
+  },
+  "color": {
+    "coral": "Corail",
+    "lemon": "Citron",
+    "mint": "Menthe",
+    "rose": "Rose",
+    "sand": "Sable",
+    "sky": "Ciel",
+    "sun": "Soleil"
+  },
+  "common": {
+    "add": "Ajouter",
+    "all": "Tout",
+    "allRegions": "Toutes les régions",
+    "back": "Retour",
+    "call": "Appeler",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "continue": "Continuer",
+    "crumbs": "Fil d’Ariane",
+    "free": "Gratuit",
+    "loading": "Chargement…",
+    "rating": "Note :",
+    "region": "Région",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "saved": "C’est enregistré.",
+    "search": "Chercher",
+    "send": "Envoyer",
+    "unverified": "Pas encore vérifié",
+    "verified": "Vérifié"
+  },
+  "customers": {
+    "call": "Appeler {{name}}",
+    "none": "Pas encore de client",
+    "noneText": "Ils apparaîtront après la première commande.",
+    "order": "1 commande",
+    "orders": "{{count}} commandes",
+    "title": "Vos clients"
+  },
+  "delay": {
+    "d1": "sous 24 h",
+    "d2": "sous 48 h",
+    "d3": "sous 72 h",
+    "today": "le jour même"
+  },
+  "delivery": {
+    "add": "Ajouter une zone",
+    "delay": "Délai",
+    "fee": "Frais en {{currency}}",
+    "name": "Quartiers ou villes",
+    "numbers": "Écrivez les frais en chiffres.",
+    "pay": "Le client paie la course à la livraison.",
+    "title": "Où livrez-vous ?"
+  },
+  "editor": {
+    "about": "Ce que l’acheteur doit savoir",
+    "addPhotos": "Ajouter des photos",
+    "archive": "Retirer",
+    "archiveYes": "Oui, retirer l’annonce",
+    "badPhoto": "Cette photo ne s’ouvre pas. Essayez en JPEG ou PNG.",
+    "category": "Rayon",
+    "color": "Couleur du fond",
+    "detail": "Âge, poids ou format",
+    "edit": "Modifier l’annonce",
+    "first": "En premier",
+    "hide": "Masquer",
+    "inShop": "Dans la boutique",
+    "main": "Principale",
+    "name": "Nom",
+    "new": "Que vendez-vous ?",
+    "noPhoto": "Un dessin en attendant",
+    "numbers": "Écrivez le prix et la quantité en chiffres.",
+    "online": "Votre annonce est en ligne.",
+    "photoCount": "{{count}} sur {{max}}",
+    "photos": "Photos",
+    "preview": "Aperçu",
+    "price": "Prix en {{currency}}",
+    "removePhoto": "Retirer la photo {{n}}",
+    "sending": "Envoi…",
+    "show": "Remettre en ligne",
+    "stock": "Combien en avez-vous ?",
+    "yours": "Votre annonce"
+  },
+  "errors": {
+    "offline": "Pas de connexion. Vérifiez votre réseau et réessayez.",
+    "server": "Le service a un problème. Réessayez dans un instant.",
+    "title": "Impossible d’afficher cette page",
+    "unknown": "Quelque chose n’a pas marché. Réessayez."
+  },
+  "favorites": {
+    "none": "Pas encore de favori",
+    "noneText": "Touchez le cœur d’une annonce pour la garder ici.",
+    "title": "Vos coups de cœur"
+  },
+  "field": {
+    "address": "Adresse ou repère",
+    "addressHint": "Quartier, rue, en face de…",
+    "email": "Adresse e-mail",
+    "fullName": "Prénom et nom",
+    "password": "Mot de passe",
+    "passwordHelp": "8 caractères au moins",
+    "phone": "Téléphone",
+    "yourName": "Votre nom"
+  },
+  "filter": {
+    "all": "Toutes",
+    "current": "En cours",
+    "done": "Terminées",
+    "empty": "Épuisées",
+    "hidden": "Masquées",
+    "online": "En ligne",
+    "toConfirm": "À confirmer"
+  },
+  "footer": {
+    "about": "À propos",
+    "all": "Tous les animaux",
+    "buy": "Acheter",
+    "farmers": "Les éleveurs",
+    "help": "Aide et contact",
+    "open": "Ouvrir ma boutique",
+    "privacy": "Vie privée",
+    "sell": "Vendre",
+    "seller": "Espace éleveur",
+    "tagline": "Le marché en ligne des éleveurs.",
+    "terms": "Conditions"
+  },
+  "help": {
+    "a1": "Oui. Votre panier est rangé par ferme. Chaque éleveur reçoit sa commande, la confirme et vous livre de son côté.",
+    "a2": "À la réception, directement à l’éleveur, avec un des moyens qu’il accepte : {{list}}.",
+    "a3": "Ouvrez « Suivre une commande » avec son numéro et votre téléphone. Pas besoin de compte.",
+    "a4": "Refusez la livraison ou écrivez-nous le jour même. Nous voyons la suite avec l’éleveur.",
+    "a5": "Non. La boutique marche toute seule. Si vous utilisez déjà l’application Ngunu gui, connectez-vous avec le même compte.",
+    "message": "Message",
+    "q1": "Puis-je commander chez plusieurs éleveurs ?",
+    "q2": "Comment payer ?",
+    "q3": "Comment suivre ma commande ?",
+    "q4": "Que faire si l’animal arrive malade ou blessé ?",
+    "q5": "Faut-il l’application pour vendre ?",
+    "s1": "Une commande",
+    "s2": "Ma boutique",
+    "s3": "Mon compte",
+    "s4": "Autre chose",
+    "sent": "Message envoyé",
+    "sentText": "Nous vous répondons au numéro que vous avez donné.",
+    "subject": "Sujet",
+    "title": "On vous aide",
+    "write": "Écrivez-nous"
+  },
+  "hero": {
+    "pause": "Arrêter la promenade",
+    "play": "Relancer la promenade"
+  },
+  "home": {
+    "allFarmers": "Tous les éleveurs",
+    "farmers": "Les éleveurs",
+    "lead": "Volaille, moutons, vaches, œufs : trouvez ce qui est prêt près de chez vous et commandez à la ferme de votre choix.",
+    "none": "Les premières annonces arrivent bientôt.",
+    "ready": "Prêts à partir",
+    "search": "Que cherchez-vous ?",
+    "searchHint": "Poussins, bélier, une ville…",
+    "seeAll": "Tout voir",
+    "title": "Achetez direct à l’éleveur."
+  },
+  "listing": {
+    "add": "Ajouter au panier",
+    "farm": "Voir la ferme",
+    "like": "Favori",
+    "photo": "Photo {{n}}",
+    "pickup": "Retrait à la ferme, {{city}}",
+    "reviews": "Avis des acheteurs",
+    "similar": "À voir aussi"
+  },
+  "listingStatus": {
+    "BLOCKED": "Retirée par Ngunu gui",
+    "HIDDEN": "Masquée"
+  },
+  "listings": {
+    "available": "Disponible maintenant",
+    "categories": "Rayons",
+    "clear": "Effacer les filtres",
+    "max": "Prix maximum en {{currency}}",
+    "none": "Rien pour le moment",
+    "noneText": "Essayez une autre région ou un prix plus haut.",
+    "sort": "Trier",
+    "title": "Tous les animaux",
+    "word": "Mot",
+    "wordHint": "Coq, pintade…"
+  },
+  "login": {
+    "forgot": "Mot de passe oublié ?",
+    "identifier": "Téléphone ou e-mail",
+    "new": "Pas encore de compte ?",
+    "phrase": "La ferme vous attend.",
+    "register": "S’inscrire",
+    "same": "Vous utilisez déjà l’application Ngunu gui ? C’est le même compte.",
+    "title": "Bon retour"
+  },
+  "lost": {
+    "home": "Aller à l’accueil",
+    "text": "Revenez au troupeau.",
+    "title": "Cette page s’est échappée"
+  },
+  "meta": {
+    "created": "Ajouté par {{name}} le {{date}}",
+    "updated": "modifié par {{name}} le {{date}}"
+  },
+  "nav": {
+    "about": "À propos",
+    "cart": "Panier",
+    "close": "Fermer le menu",
+    "farmers": "Éleveurs",
+    "help": "Aide",
+    "home": "Accueil",
+    "listings": "Animaux",
+    "login": "Se connecter",
+    "main": "Principal",
+    "menu": "Menu",
+    "open": "Ouvrir le menu",
+    "privacy": "Vie privée",
+    "sell": "Vendre",
+    "skip": "Aller au contenu",
+    "space": "Mon espace",
+    "terms": "Conditions",
+    "track": "Suivre une commande"
+  },
+  "open": {
+    "art": "Ce que vous élevez surtout",
+    "askText": "Votre compte fait partie de l’élevage {{name}}. Seul son responsable peut ouvrir la boutique.",
+    "askTitle": "Demandez au responsable",
+    "city": "Ville ou commune",
+    "color": "Votre couleur",
+    "name": "Nom de la boutique",
+    "phone": "Téléphone pour les clients",
+    "phoneHelp": "Il s’affiche dans votre boutique pour l’appel et WhatsApp.",
+    "phrase1": "Dites-nous où vous êtes.",
+    "phrase2": "Et voilà votre enseigne.",
+    "step": "Étape {{n}} sur 2",
+    "title1": "Votre élevage",
+    "title2": "Votre vitrine"
+  },
+  "order": {
+    "call": "Appeler l’éleveur",
+    "cancelYes": "Oui, annuler la commande",
+    "cancelled": "Commande annulée.",
+    "delivery": "Livraison, {{zone}}",
+    "keep": "La garder",
+    "pickup": "Retrait à la ferme",
+    "total": "Total, {{method}}"
+  },
+  "orderStatus": {
+    "CANCELLED": "Annulée",
+    "CONFIRMED": "Confirmée",
+    "DELIVERED": "Livrée",
+    "PLACED": "À confirmer",
+    "READY": "Prête",
+    "SHIPPED": "En route"
+  },
+  "orders": {
+    "none": "Aucune commande"
+  },
+  "pager": {
+    "label": "Pages",
+    "next": "Page suivante",
+    "of": "Page {{page}} sur {{pages}}",
+    "previous": "Page précédente"
+  },
+  "password": {
+    "byMail": "Nous envoyons un lien à votre adresse e-mail.",
+    "byPhone": "Nous envoyons un code sur votre WhatsApp, puis vous choisissez un nouveau mot de passe.",
+    "getCode": "Recevoir un code",
+    "getMail": "Recevoir le lien",
+    "login": "Revenir à la connexion",
+    "mailText": "Si un compte utilise cette adresse, un lien pour changer le mot de passe vient d’y être envoyé.",
+    "mailTitle": "Regardez vos e-mails",
+    "new": "Nouveau mot de passe",
+    "phrase": "Ça arrive à tout le monde.",
+    "title": "Mot de passe oublié",
+    "useMail": "Utiliser mon e-mail",
+    "usePhone": "Utiliser mon téléphone"
+  },
+  "place": {
+    "farm": "Ferme",
+    "market": "Marché",
+    "pasture": "Pâturage",
+    "town": "Ville"
+  },
+  "privacy": {
+    "p1": "Votre nom, votre téléphone et vos adresses, pour que l’éleveur puisse vous livrer.",
+    "p2": "Seulement l’éleveur chez qui vous commandez, et notre équipe si vous demandez de l’aide.",
+    "p3": "Pour vérifier votre numéro, nous vous envoyons un code par WhatsApp. Votre numéro ne sert pas à la publicité.",
+    "t1": "Ce que nous gardons",
+    "t2": "Qui les voit",
+    "t3": "Le code de vérification"
+  },
+  "profile": {
+    "password": "Changer mon mot de passe",
+    "security": "Sécurité",
+    "sellText": "Ouvrez votre boutique avec ce même compte.",
+    "sellTitle": "Vous élevez aussi ?",
+    "title": "Votre profil"
+  },
+  "qty": {
+    "less": "Un de moins",
+    "more": "Un de plus"
+  },
+  "register": {
+    "accept": "J’accepte les",
+    "already": "Déjà un compte ?",
+    "and": "et les règles de",
+    "buy": "Acheter",
+    "buyPhrase": "Toutes les fermes, un seul compte.",
+    "buyText": "Commander chez tous les éleveurs",
+    "create": "Créer mon compte",
+    "getCode": "Recevoir mon code WhatsApp",
+    "privacy": "vie privée",
+    "sell": "Vendre",
+    "sellInfo": "Vous utilisez déjà l’application Ngunu gui ? Ne créez pas de deuxième compte :",
+    "sellPhrase": "Montrez ce que vous élevez.",
+    "sellText": "Ouvrir ma boutique",
+    "terms": "conditions",
+    "title": "Créer un compte",
+    "whatsapp": "Numéro WhatsApp",
+    "why": "Je viens pour"
+  },
+  "review": {
+    "body": "Quelques mots pour les autres acheteurs (facultatif)",
+    "done": "Merci, votre avis est publié.",
+    "group": "Note sur 5",
+    "send": "Envoyer mon avis",
+    "title": "Alors, content ?",
+    "value": "{{n}} sur 5"
+  },
+  "reviews": {
+    "none": "Pas encore d’avis",
+    "noneText": "Vos clients pourront en laisser après chaque livraison.",
+    "title": "Ce qu’on dit de vous"
+  },
+  "road": {
+    "label": "Comment ça marche",
+    "p1": "Un panier pour toutes les fermes. Chaque éleveur reçoit sa part.",
+    "p2": "Il vérifie que l’animal est prêt et vous rappelle si besoin.",
+    "p3": "Vous suivez la commande avec son numéro, même sans compte.",
+    "p4": "Vous réglez l’éleveur quand la bête est devant vous.",
+    "t1": "Vous choisissez.",
+    "t2": "L’éleveur confirme.",
+    "t3": "Il prend la route.",
+    "t4": "Vous payez à l’arrivée."
+  },
+  "sales": {
+    "average": "Panier moyen",
+    "best": "Ce qu’on vous commande le plus",
+    "chart": "Ventes par mois : {{list}}",
+    "counted": "Une vente compte quand la commande est livrée.",
+    "months": "Mois après mois",
+    "none": "Les chiffres arrivent avec la première commande.",
+    "sold": "{{count}} commandés",
+    "views": "Visites de vos annonces"
+  },
+  "sell": {
+    "bothText": "Vous suivez déjà vos lots dans l’application ? Connectez-vous avec le même compte : ce qui est prêt à vendre vous est proposé dans votre boutique.",
+    "bothTitle": "Boutique et application",
+    "link": "Relier mon application",
+    "open": "Ouvrir ma boutique",
+    "shopText": "Un numéro de téléphone suffit. Vous ajoutez vos animaux et vous recevez les commandes, sans installer d’application.",
+    "shopTitle": "Juste la boutique",
+    "title": "Vous élevez ? Vendez ici."
+  },
+  "sellPage": {
+    "lead": "Ouvrez votre boutique en quelques minutes. Vous restez maître de vos prix, de vos zones de livraison et de vos ventes.",
+    "login": "J’ai déjà un compte",
+    "p1": "Une photo, un âge, un prix, combien vous en avez. C’est en ligne.",
+    "p2": "Vous confirmez ou refusez depuis votre téléphone.",
+    "p3": "Le client paie à la réception, directement à vous.",
+    "t1": "Ajoutez vos animaux",
+    "t2": "Recevez les commandes",
+    "t3": "Livrez et soyez payé",
+    "title": "Vos bêtes, vos prix, vos clients."
+  },
+  "seller": {
+    "describe": "Décrire votre élevage",
+    "fine": "Tout va bien de ce côté.",
+    "low": "Bientôt épuisé",
+    "month": "Vendu ce mois",
+    "notYet": "Pas encore",
+    "online": "Annonces en ligne",
+    "rating": "Note",
+    "ratingOf": "Note, {{count}} avis",
+    "recent": "Commandes récentes",
+    "sales": "Vos ventes",
+    "see": "Voir ma boutique",
+    "setZones": "Définir où vous livrez",
+    "share": "Partagez votre boutique pour recevoir la première.",
+    "stepLeft": "Encore 1 étape avant de vendre",
+    "stepsLeft": "Encore {{count}} étapes avant de vendre",
+    "suspended": "Votre boutique est suspendue et n’est plus visible.",
+    "waiting": "On vous attend"
+  },
+  "sellerListings": {
+    "add": "Ajouter une annonce",
+    "edit": "Modifier {{name}}",
+    "none": "Aucune annonce ici",
+    "noneText": "Ajoutez votre premier animal, une photo suffit.",
+    "title": "Vos annonces",
+    "viewed": "vue 1 fois",
+    "views": "vue {{count}} fois"
+  },
+  "sellerOrder": {
+    "now": "Et maintenant ?",
+    "pickup": "Vient chercher à la ferme",
+    "prepare": "À préparer",
+    "received": "Reçue le {{date}}"
+  },
+  "sellerOrders": {
+    "none": "Rien ici",
+    "noneText": "Aucune commande dans cette liste."
+  },
+  "shop": {
+    "buyers": "Ils ont acheté ici",
+    "identity": "Identité et téléphone",
+    "items": "À vendre ici",
+    "listing": "1 annonce",
+    "listings": "{{count}} annonces",
+    "noAbout": "Cette ferme vient d’ouvrir sa boutique.",
+    "noRating": "Pas encore de note",
+    "none": "Bientôt des annonces",
+    "noneText": "Revenez dans quelques jours.",
+    "payments": "Paiement à la réception : {{list}}",
+    "pickup": "Retrait à {{city}}",
+    "rating": "{{rating}} sur 5",
+    "receive": "Comment recevoir",
+    "region": "Région : {{region}}",
+    "reviews": "{{count}} avis",
+    "since": "Ici depuis {{year}}",
+    "verified": "Éleveur vérifié"
+  },
+  "shopEdit": {
+    "about": "Votre élevage en deux phrases",
+    "alone": "Votre boutique marche seule. Connectez-vous à l’application avec ce même compte quand vous voulez suivre aussi vos lots.",
+    "always": "(toujours accepté)",
+    "app": "Application Ngunu gui",
+    "city": "Ville",
+    "linked": "Reliée. Vos lots prêts à vendre vous sont proposés dans vos annonces.",
+    "look": "Couleur et dessin",
+    "name": "Nom",
+    "noAbout": "Décrivez votre élevage en deux phrases.",
+    "payments": "Paiements acceptés",
+    "phone": "Téléphone des clients",
+    "see": "Voir",
+    "title": "Votre vitrine"
+  },
+  "shops": {
+    "many": "{{count}} éleveurs",
+    "none": "Personne ici",
+    "noneText": "Aucun éleveur ne correspond pour le moment.",
+    "one": "1 éleveur",
+    "title": "Choisissez votre éleveur",
+    "verified": "Vérifiés seulement",
+    "word": "Nom ou ville"
+  },
+  "sort": {
+    "popular": "Les plus vus",
+    "priceAsc": "Prix croissant",
+    "priceDesc": "Prix décroissant",
+    "recent": "Les plus récents"
+  },
+  "space": {
+    "addresses": "Adresses",
+    "buyers": "Acheteurs",
+    "customers": "Clients",
+    "delivery": "Livraison",
+    "farmers": "Éleveurs",
+    "favorites": "Favoris",
+    "hello": "Bonjour {{name}}",
+    "home": "Accueil",
+    "listings": "Annonces",
+    "logout": "Se déconnecter",
+    "messages": "Messages",
+    "orders": "Commandes",
+    "overview": "Vue globale",
+    "profile": "Profil",
+    "reviews": "Avis",
+    "sales": "Ventes",
+    "shop": "Ma boutique",
+    "toAccount": "Mes achats",
+    "toAdmin": "Administration",
+    "toShop": "Ma boutique"
+  },
+  "steps": {
+    "confirmed": "Confirmée par l’éleveur",
+    "delivered": "Livrée et payée",
+    "pickup": "Prête, à retirer à la ferme",
+    "placed": "Commande envoyée",
+    "ready": "Prête",
+    "shipped": "En route",
+    "taken": "Retirée et payée"
+  },
+  "stock": {
+    "less": "Retirer un du stock : {{name}}",
+    "many": "{{count}} en stock",
+    "more": "Ajouter un au stock : {{name}}",
+    "none": "Épuisé",
+    "one": "1 seul"
+  },
+  "suggestion": {
+    "sell": "Mettre en vente",
+    "title": "Un lot est prêt dans votre application"
+  },
+  "terms": {
+    "p1": "Chaque éleveur vend en son nom. Ngunu gui met en relation et n’est pas propriétaire des animaux.",
+    "p2": "La vente est conclue quand l’éleveur confirme la commande. Le client paie à la réception.",
+    "p3": "Le client peut annuler tant que l’éleveur n’a pas confirmé, et refuser à la réception un animal malade ou différent de l’annonce.",
+    "t1": "Qui vend ?",
+    "t2": "Quand la vente est faite",
+    "t3": "Annuler ou refuser"
+  },
+  "thanks": {
+    "account": "Créer un compte",
+    "many": "Chaque éleveur va confirmer sa commande. Gardez ces numéros pour les suivre.",
+    "more": "Continuer mes achats",
+    "one": "{{name}} va confirmer votre commande. Gardez ce numéro pour la suivre.",
+    "title": "C’est envoyé."
+  },
+  "tile": {
+    "add": "Ajouter au panier : {{name}}",
+    "like": "Favori : {{name}}"
+  },
+  "title": {
+    "account": "Mon compte",
+    "admin": "Administration",
+    "lost": "Page introuvable",
+    "order": "Ma commande",
+    "sent": "Commande envoyée"
+  },
+  "track": {
+    "code": "Numéro de commande",
+    "find": "Chercher ma commande",
+    "phone": "Téléphone donné à la commande",
+    "title": "Où en est ma commande ?"
+  }
+}

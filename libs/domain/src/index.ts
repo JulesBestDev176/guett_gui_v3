@@ -9,3 +9,4 @@ export * from './lib/sales';
 export * from './lib/forecast';
 export * from './lib/genealogy';
 export * from './lib/subscription';
+export * from './lib/market';

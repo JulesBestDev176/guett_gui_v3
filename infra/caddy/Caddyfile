@@ -3,6 +3,8 @@
 # SITE_ADDRESS :
 #   - « :80 » (défaut) derrière Coolify : Traefik termine le TLS et transmet en HTTP ;
 #   - « app.exemple.sn » pour un serveur seul : Caddy obtient lui-même le certificat (TLS automatique).
+# MARKET_HOST : domaine de la boutique en ligne (« boutique.exemple.sn », sans https://). Facultatif : sans lui,
+# la boutique est sous /marche du domaine de l'application.
 # API_UPSTREAM : adresse interne de l'API (défaut api:3000).
 {
 	admin off
@@ -10,6 +12,13 @@
 		# Traefik (Coolify) est sur le réseau privé : on garde l'IP réelle du client dans X-Forwarded-For.
 		trusted_proxies static private_ranges
 	}
+}
+
+(market_cache) {
+	@asset path_regexp [-.][0-9a-zA-Z_-]{8,}\.(js|css)$|/media/
+	header @asset Cache-Control "public, max-age=31536000, immutable"
+	@page not path_regexp [-.][0-9a-zA-Z_-]{8,}\.(js|css)$|/media/
+	header @page Cache-Control "no-cache"
 }
 
 {$SITE_ADDRESS::80} {
@@ -31,6 +40,33 @@
 
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:api:3000}
+	}
+
+	# Boutique en ligne : seconde application statique (ADR 0015).
+	# Avec un domaine à elle, elle s'ouvre à la racine de ce domaine et /marche y renvoie.
+	@market expression `"{$MARKET_HOST}" != "" && {host} == "{$MARKET_HOST}" && !path('/api/*', '/healthz', '/marche', '/marche/*')`
+	@marketMoved {
+		expression `"{$MARKET_HOST}" != ""`
+		path_regexp moved ^/marche(?:/(.*))?$
+	}
+	redir @marketMoved https://{$MARKET_HOST}/{re.moved.1}{?query} temporary
+	redir /marche /marche/ permanent
+
+	handle /marche/* {
+		root * /srv
+		import market_cache
+		try_files {path} /marche/index.html
+		file_server
+	}
+
+	handle @market {
+		root * /srv/marche
+		import market_cache
+		# Même application, page d'accueil dont la base est « / » (apps/web/Dockerfile).
+		@home path / /index.html
+		rewrite @home /index.root.html
+		try_files {path} /index.root.html
+		file_server
 	}
 
 	handle {

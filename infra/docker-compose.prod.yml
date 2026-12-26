@@ -28,6 +28,8 @@ services:
       WEB_ORIGIN: https://${DOMAIN:?}
       PUBLIC_APP_URL: https://${DOMAIN}
       PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
+      RELAYIO_API_KEY: ${RELAYIO_API_KEY:-}
+      RELAYIO_INSTANCE_ID: ${RELAYIO_INSTANCE_ID:-}
       TRUST_PROXY: '1'
       EXPOSE_OPENAPI: 'false'
       VOICE_URL: ${VOICE_URL:-}
@@ -37,8 +39,10 @@ services:
     restart: unless-stopped
     depends_on: [api]
     environment:
-      SITE_ADDRESS: ${DOMAIN}
+      # MARKET_HOST : domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : la boutique est sous /marche.
+      SITE_ADDRESS: "${DOMAIN}${MARKET_HOST:+, ${MARKET_HOST}}"
       API_UPSTREAM: api:3000
+      MARKET_HOST: ${MARKET_HOST:-}
     ports:
       - '80:80'
       - '443:443'

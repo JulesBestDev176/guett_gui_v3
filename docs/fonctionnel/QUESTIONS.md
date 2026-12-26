@@ -69,3 +69,4 @@ Légende : 🔴 à confirmer avant le lot indiqué · 🟡 utile, peut attendre 
 | Q28 ⚪ | Nom affiché de l’application ? | **Ngunu gui** depuis le 26/12/2026 (avant : Guett Gui). Les noms techniques gardent `guettgui` | S0 |
 | Q29 ⚪ | L’application servira-t-elle à **d’autres éleveurs** (abonnement) ? | Oui : un abonnement par élevage, renouvelé à la main par l’administrateur de la plateforme (ADR 0014) | A |
 | Q30 ⚪ | Réseau au poulailler : 3G/4G faible ou **aucun réseau** ? | Faible/intermittent : hors ligne en S5 | S5 |
+| Q31 🟡 | La **boutique en ligne** sera-t-elle payante pour les éleveurs (abonnement, commission) ? | Gratuite ; aucun tarif n'est affiché sur le site | B |

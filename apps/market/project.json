@@ -1,0 +1,45 @@
+{
+  "name": "market",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "gm",
+  "sourceRoot": "apps/market/src",
+  "tags": ["type:app", "scope:market"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/market",
+        "baseHref": "/marche/",
+        "browser": "apps/market/src/main.ts",
+        "tsConfig": "apps/market/tsconfig.app.json",
+        "assets": [{ "glob": "**/*", "input": "apps/market/public" }],
+        "styles": ["apps/market/src/styles.css"]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [{ "type": "initial", "maximumWarning": "700kb", "maximumError": "900kb" }],
+          "outputHashing": "all"
+        },
+        "development": { "optimization": false, "extractLicenses": false, "sourceMap": true }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": { "signal": true },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": { "port": 4400, "proxyConfig": "apps/web/proxy.conf.json" },
+      "configurations": {
+        "production": { "buildTarget": "market:build:production" },
+        "development": { "buildTarget": "market:build:development" }
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": { "command": "tsc -p apps/market/tsconfig.app.json --noEmit" }
+    }
+  }
+}

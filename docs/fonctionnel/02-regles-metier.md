@@ -172,3 +172,4 @@ Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un suje
 | R-PA-8  | Le vendeur reçoit un message WhatsApp quand l'annonce est en ligne ou prolongée, quand le paiement est refusé, et une fois avant la fin. Jamais la nuit. |
 | R-PA-9  | Seule la plateforme confirme un paiement, retire une annonce, bloque un numéro et change les réglages. Bloquer un numéro retire toutes ses annonces. |
 | R-PA-10 | Un visiteur peut signaler une annonce ou écrire à la plateforme ; chaque signalement et chaque message se marque « traité ». |
+| R-PA-11 | Le tableau de bord compte l'argent confirmé, les annonces déposées, les nouveaux numéros, les vues et les numéros demandés, au jour du pays du site. Une période (7 jours, 30 jours, 12 mois) se compare à la précédente de même longueur ; si celle-ci est vide, aucun pourcentage n'est écrit. |

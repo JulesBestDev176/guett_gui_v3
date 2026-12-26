@@ -11,11 +11,12 @@ import { AdView } from './application/ad.view';
 import { AdsService } from './application/ads.service';
 import { CatalogService } from './application/catalog.service';
 import { MarketAdminService } from './application/market-admin.service';
+import { MarketStatsService } from './application/market-stats.service';
 
 /** Site d'annonces payantes, sans compte vendeur (ADR 0016). */
 @Module({
   imports: [IdentityModule, WhatsAppModule],
   controllers: [MarketPublicController, AdvertiserController, MarketSessionController, MarketAdminController],
-  providers: [AdSettingsService, AdView, AdAccessService, AdMessagesService, AdsService, CatalogService, MarketAdminService],
+  providers: [AdSettingsService, AdView, AdAccessService, AdMessagesService, AdsService, CatalogService, MarketAdminService, MarketStatsService],
 })
 export class MarketModule {}

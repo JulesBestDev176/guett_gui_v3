@@ -24,7 +24,7 @@ import { Icon, type IconName } from './icon';
     }
     <main id="content" tabindex="-1" #content><router-outlet /></main>
     <footer class="footer"><div class="wrap section stack" style="--gap:36px"><div class="cols">
-      <div class="stack" style="--gap:12px"><a class="brand" routerLink="/"><img src="logo.png" [alt]="t('site.name')" width="120" height="52" /></a><p style="max-width:36ch;color:#dfe8e1">{{ t('footer.tagline') }}</p></div>
+      <div class="stack" style="--gap:12px"><a class="brand" routerLink="/"><img src="logo-light.png" [alt]="t('site.name')" width="120" height="52" /></a><p style="max-width:36ch;color:#dfe8e1">{{ t('footer.tagline') }}</p></div>
       <nav aria-labelledby="f-buy"><h3 id="f-buy">{{ t('footer.buy') }}</h3><a routerLink="/annonces">{{ t('footer.all') }}</a><a routerLink="/aide">{{ t('footer.help') }}</a></nav>
       <nav aria-labelledby="f-sell"><h3 id="f-sell">{{ t('footer.sell') }}</h3><a routerLink="/publier">{{ t('publish.cta') }}</a><a routerLink="/mes-annonces">{{ t('nav.mine') }}</a></nav>
       <nav aria-labelledby="f-site"><h3 id="f-site">{{ t('site.name') }}</h3><a routerLink="/a-propos">{{ t('footer.about') }}</a><a routerLink="/conditions">{{ t('footer.terms') }}</a><a routerLink="/vie-privee">{{ t('footer.privacy') }}</a><a routerLink="/admin">{{ t('footer.admin') }}</a></nav></div></div></footer>`,
@@ -68,7 +68,7 @@ export class SiteLayout extends Page {
 }
 
 const NAV: Array<{ path: string; label: string; icon: IconName }> = [
-  { path: '/admin', label: 'space.overview', icon: 'grid' }, { path: '/admin/paiements', label: 'space.payments', icon: 'check' }, { path: '/admin/annonces', label: 'space.listings', icon: 'photo' },
+  { path: '/admin', label: 'space.overview', icon: 'grid' }, { path: '/admin/paiements', label: 'space.payments', icon: 'check' }, { path: '/admin/annonces', label: 'space.listings', icon: 'photo' }, { path: '/admin/vendeurs', label: 'space.sellers', icon: 'people' }, { path: '/admin/categories', label: 'settings.categories', icon: 'tag' },
   { path: '/admin/signalements', label: 'space.reports', icon: 'shield' }, { path: '/admin/messages', label: 'space.messages', icon: 'message' }, { path: '/admin/reglages', label: 'space.settings', icon: 'settings' },
 ];
 
@@ -78,8 +78,8 @@ const NAV: Array<{ path: string; label: string; icon: IconName }> = [
   imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="space">
-    <div class="mobile-bar"><a class="brand" routerLink="/"><img src="logo.png" [alt]="t('site.name')" width="120" height="52" /></a><button type="button" class="round" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div>
-    <aside #side class="side"><a class="brand" routerLink="/"><img src="logo.png" [alt]="t('site.name')" width="120" height="52" /></a>
+    <div class="mobile-bar"><a class="brand" routerLink="/"><img src="logo-light.png" [alt]="t('site.name')" width="120" height="52" /></a><button type="button" class="round" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div>
+    <aside #side class="side"><a class="brand" routerLink="/"><img src="logo-light.png" [alt]="t('site.name')" width="120" height="52" /></a>
       <nav [attr.aria-label]="t('space.admin')">@for (l of links; track l.path) { <a [routerLink]="l.path" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: l === links[0] }"><gm-icon [name]="l.icon" />{{ t(l.label) }}</a> }
         <a routerLink="/"><gm-icon name="eye" />{{ t('space.site') }}</a></nav>
       <div class="me"><span class="avatar">{{ letters() }}</span><div style="flex:1"><strong>{{ name() }}</strong></div><button type="button" class="round" style="background:rgba(255,255,255,.14);color:#fff" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div></aside>

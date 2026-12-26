@@ -1482,6 +1482,7 @@ model MarketCategory {
   active   Boolean        @default(true)
   listings Listing[]
   ads      ClassifiedAd[]
+  days     MarketDay[]
 
   @@map("market_categories")
 }
@@ -1865,6 +1866,18 @@ model AdEvent {
 
   @@index([adId, at])
   @@map("ad_events")
+}
+
+/// Vues et numéros demandés, par jour du pays du site et par catégorie.
+model MarketDay {
+  day          DateTime       @db.Date
+  categoryCode String         @map("category_code")
+  category     MarketCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  views        Int            @default(0)
+  contacts     Int            @default(0)
+
+  @@id([day, categoryCode])
+  @@map("market_days")
 }
 
 /// Message WhatsApp à envoyer à un annonceur. `dedupeKey` : le même avis ne part qu'une fois.

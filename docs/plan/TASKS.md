@@ -222,6 +222,7 @@
 - [x] **B.3** Site public, publier et « Mes annonces » (`apps/market`). F-23-1 à F-23-3, UC-29, UC-30
 - [x] **B.4** Administration du site. F-23-4, F-23-5
 - [x] **B.5** Déploiement dans l'image web : domaine à elle (`MARKET_HOST`) ou chemin `/marche/`.
+- [x] **B.9** Matériel avicole, tableau de bord complet, vendeurs, historique des paiements, ordre des catégories. F-23-7, R-PA-11
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.
 - [ ] **B.8** Paiement automatique (Wave, Orange Money) qui confirme sans l'administration.

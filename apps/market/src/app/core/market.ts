@@ -56,6 +56,9 @@ export class Market {
   short(minor: number) {
     return new Intl.NumberFormat(this.config.country.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(minor / 10 ** this.config.currency.minorUnits);
   }
+  count(n: number) {
+    return new Intl.NumberFormat(this.config.country.locale).format(n);
+  }
   /** Numéro saisi → indicatif et chiffres, pour reconnaître celui qui a déjà reçu un code. */
   e164(typed: string) {
     const digits = typed.replace(/\D/g, '');
@@ -63,6 +66,13 @@ export class Market {
   }
   date(iso: string) {
     return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', timeZone: this.config.country.timezone }).format(new Date(iso));
+  }
+  /** Jour et heure du pays du site. */
+  moment(iso: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: this.config.country.timezone }).format(new Date(iso));
+  }
+  shortDay(d: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   }
   /** Jour local `AAAA-MM-JJ`, sans décalage de fuseau. */
   day(d: string) {

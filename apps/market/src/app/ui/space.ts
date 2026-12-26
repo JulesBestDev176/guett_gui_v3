@@ -22,14 +22,16 @@ export class Head {
   imports: [NgTemplateOutlet, RouterLink],
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `<ng-template #body><span>{{ label() }}</span><strong class="num">{{ value() }}</strong></ng-template>
-    @if (link(); as l) { <a class="stat" [style.--c]="color()" [routerLink]="l"><ng-container [ngTemplateOutlet]="body" /></a> } @else { <div class="stat" [style.--c]="color()"><ng-container [ngTemplateOutlet]="body" /></div> }`,
+  template: `<ng-template #body><span>{{ label() }}</span><strong class="num">{{ value() }}</strong>@if (note()) { <small>{{ note() }}</small> }</ng-template>
+    @if (link(); as l) { <a class="stat" [style.--c]="color()" [routerLink]="l" [queryParams]="query()"><ng-container [ngTemplateOutlet]="body" /></a> } @else { <div class="stat" [style.--c]="color()"><ng-container [ngTemplateOutlet]="body" /></div> }`,
 })
 export class Stat {
   readonly label = input.required<string>();
   readonly value = input.required<string | number>();
   readonly color = input.required<string>();
+  readonly note = input('');
   readonly link = input<string | null>(null);
+  readonly query = input<Record<string, string> | null>(null);
 }
 
 /** Qui a ajouté et modifié (ADR 0011). */

@@ -8,43 +8,58 @@
     "t3": "Et l’application ?"
   },
   "admin": {
+    "activity": "Derniers gestes",
     "allStates": "Tous les états",
     "blockPhone": "Bloquer le numéro",
     "blockedPhones": "Numéros bloqués",
-    "cashed": "Encaissé",
-    "chart": "Encaissé par mois : {{list}}",
+    "categoryCounts": "{{online}} en ligne, {{ads}} déposées, {{views}} vues, {{contacts}} contacts",
+    "change": "{{sign}}{{percent}} %, avant : {{before}}",
     "counts": "Vue {{views}} fois, numéro demandé {{contacts}} fois, signalements en cours : {{reports}}",
+    "date": "Date",
+    "endingSoon": "{{count}} à finir sous 7 jours",
     "extended": "L’annonce est prolongée.",
     "extension": "Prolongation, {{count}} mois",
+    "failedMessages": "Messages WhatsApp qui ne sont pas partis cette semaine : {{count}}",
     "first": "Nouvelle annonce, {{count}} mois",
     "handled": "C’est traité",
     "history": "Historique",
+    "manage": "Gérer",
     "messages": "Messages reçus",
+    "metrics": "Chiffre à suivre",
+    "noAd": "Aucune annonce pour le moment.",
+    "noBefore": "Rien la période d’avant",
     "noMessage": "Aucun message",
-    "noPayment": "Dites aux vendeurs où payer : ajoutez votre numéro de paiement.",
+    "noOnline": "Aucune annonce en ligne.",
+    "noPayment": "Les vendeurs ne savent pas encore où payer.",
     "noPending": "Aucun paiement en attente",
     "noReport": "Aucun signalement",
+    "nothingYet": "Rien sur cette période.",
     "online": "Annonces en ligne",
     "open": "Ouvrir l’annonce",
     "paid": "Paiement reçu",
     "paymentsSub": "Vérifiez que l’argent est arrivé, puis confirmez : l’annonce part en ligne.",
+    "period": "Période",
     "phoneCheck": "Ce numéro n’a pas reçu de code. J’ai appelé la personne et c’est bien elle.",
+    "progress": "Évolution",
     "published": "L’annonce est en ligne.",
     "putBack": "Remettre",
     "reason": "Motif",
     "refuse": "Refuser",
     "refuseHint": "Le vendeur recevra ce motif",
+    "regions": "Annonces en ligne par région",
     "remove": "Retirer du site",
     "reply": "Répondre",
-    "reports": "Signalements à voir",
     "searchHint": "Titre, ville, référence ou numéro",
     "state": "État",
-    "thisMonth": "{{amount}} ce mois",
+    "states": "État des annonces",
+    "table": "Voir en tableau",
     "toConfirm": "Paiements à confirmer",
     "today": "Le site aujourd’hui",
+    "top": "Les plus vues en ce moment",
+    "topCounts": "{{views}} vues, {{contacts}} contacts",
     "unblock": "Débloquer",
     "unproven": "numéro non prouvé",
-    "unread": "Messages à traiter",
+    "unread": "Messages à lire",
     "until": "jusqu’au {{date}}",
     "untilDay": "Jusqu’au {{date}}"
   },
@@ -52,14 +67,28 @@
     "basket": "Panier",
     "chick": "Poussin",
     "cow": "Vache",
+    "drinker": "Abreuvoir",
     "feed": "Aliment",
+    "feeder": "Mangeoire",
     "goat": "Chèvre",
     "guineafowl": "Pintade",
     "hen": "Poule",
+    "incubator": "Couveuse",
     "rabbit": "Lapin",
     "ram": "Bélier",
     "rooster": "Coq",
     "sheep": "Mouton"
+  },
+  "categories": {
+    "add": "Ajouter une catégorie",
+    "art": "Dessin",
+    "color": "Couleur",
+    "counts": "{{online}} en ligne sur {{total}}",
+    "down": "Descendre {{name}}",
+    "hidden": "Masquée",
+    "new": "Nouvelle catégorie",
+    "sub": "L’ordre ici est celui du site. Une catégorie masquée ne se choisit plus.",
+    "up": "Monter {{name}}"
   },
   "code": {
     "change": "Changer de numéro",
@@ -98,6 +127,11 @@
     "search": "Chercher",
     "send": "Envoyer"
   },
+  "decision": {
+    "CANCELLED": "Annulé",
+    "CONFIRMED": "Reçu",
+    "REFUSED": "Refusé"
+  },
   "done": {
     "another": "Publier une autre annonce",
     "call": "WhatsApp n’a pas pu envoyer de code. Nous vous appelons pour vérifier votre numéro avant de publier.",
@@ -107,7 +141,7 @@
   },
   "editor": {
     "about": "Ce que l’acheteur doit savoir",
-    "aboutHint": "Âge, poids, vaccins, quantité…",
+    "aboutHint": "Âge, poids, vaccins, quantité, état du matériel…",
     "accept": "J’accepte les",
     "addPhotos": "Ajouter des photos",
     "and": "et les règles de",
@@ -204,7 +238,7 @@
   "home": {
     "beFirst": "Publiez la vôtre",
     "latest": "Les dernières annonces",
-    "lead": "Volaille, moutons, vaches, œufs : trouvez une annonce près de chez vous et parlez directement au vendeur.",
+    "lead": "Volaille, moutons, œufs, matériel avicole : trouvez une annonce près de chez vous et parlez directement au vendeur.",
     "none": "Les premières annonces arrivent bientôt.",
     "search": "Que cherchez-vous ?",
     "searchHint": "Poussins, bélier, une ville…",
@@ -248,6 +282,13 @@
   "meta": {
     "created": "Ajouté par {{name}} le {{date}}",
     "updated": "modifié par {{name}} le {{date}}"
+  },
+  "metric": {
+    "ads": "Annonces déposées",
+    "cashed": "Encaissé",
+    "contacts": "Numéros demandés",
+    "sellers": "Nouveaux vendeurs",
+    "views": "Vues"
   },
   "mine": {
     "again": "Publier de nouveau",
@@ -321,6 +362,19 @@
     "thenOnline": "Votre annonce est en ligne dès que nous l’avons reçu.",
     "to": "Au numéro"
   },
+  "payments": {
+    "all": "Toutes les décisions",
+    "automatic": "Sans l’équipe",
+    "decision": "Décision",
+    "none": "Aucun paiement trouvé",
+    "sum": "Encaissé dans cette liste",
+    "waiting": "À confirmer"
+  },
+  "period": {
+    "month": "30 jours",
+    "week": "7 jours",
+    "year": "12 mois"
+  },
   "place": {
     "farm": "Ferme",
     "market": "Marché",
@@ -372,6 +426,22 @@
     "noAccountText": "Votre numéro WhatsApp suffit. Avec lui, vous retrouvez vos annonces, vous les modifiez et vous les prolongez.",
     "title": "Vous vendez ? Montrez-le ici."
   },
+  "sellers": {
+    "blocked": "Bloqué",
+    "contacts": "Contacts",
+    "most": "Ceux qui publient le plus",
+    "none": "Aucun vendeur trouvé",
+    "online": "En ligne",
+    "paid": "Ceux qui ont le plus payé",
+    "recent": "Les plus récents",
+    "searchHint": "Numéro, ville ou annonce",
+    "see": "Voir ses annonces",
+    "since": "Depuis le {{date}}",
+    "sort": "Trier",
+    "sub": "Un vendeur est un numéro WhatsApp qui a déposé une annonce.",
+    "total": "A payé",
+    "views": "Vues"
+  },
   "settings": {
     "addDuration": "Ajouter une durée",
     "categories": "Catégories",
@@ -413,6 +483,7 @@
     "overview": "Vue globale",
     "payments": "Paiements",
     "reports": "Signalements",
+    "sellers": "Vendeurs",
     "settings": "Réglages",
     "site": "Voir le site"
   },
@@ -426,7 +497,7 @@
     "WITHDRAWN": "Retirée"
   },
   "terms": {
-    "p1": "Chaque personne publie et vend en son nom. Daaral Bi affiche les annonces, n’est pas propriétaire des animaux et n’est pas partie à la vente.",
+    "p1": "Chaque personne publie et vend en son nom. Daaral Bi affiche les annonces, n’est pas propriétaire de ce qui est vendu et n’est pas partie à la vente.",
     "p2": "Le prix affiché au moment de publier est celui que vous payez. L’annonce est en ligne à la réception du paiement, pour toute la durée choisie. Retirer une annonce avant la fin n’arrête pas le décompte des jours.",
     "p3": "Un animal volé ou protégé, une annonce trompeuse, une photo prise à quelqu’un d’autre, une demande d’avance. Nous retirons ces annonces et nous pouvons bloquer le numéro.",
     "p4": "Voyez l’animal, vérifiez son état et ses papiers. Nous ne contrôlons pas chaque annonce et nous ne remboursons pas une vente entre particuliers.",

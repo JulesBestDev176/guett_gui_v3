@@ -17,7 +17,7 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Plateforme                    | `Platform`              | `platform_settings`    | —                   | Ce que gère l'administrateur de Ngunu gui, au-dessus des élevages           |
 | Tarif                         | `PlatformTariff`        | `platform_tariffs`     | —                   | Prix de base et prix par collaborateur, par mois et par devise              |
 | Site d’annonces               | `Market`                | module                 | —                   | « Daaral Bi » (`MARKET_NAME`), « le lieu où l’on vend les bêtes » en wolof : site public où un vendeur publie sans compte (ADR 0016) |
-| Annonce                       | `ClassifiedAd`          | `classified_ads`       | —                   | Animal ou produit proposé par un numéro WhatsApp, en ligne pour une durée payée. Chemin d’API `listings` |
+| Annonce                       | `ClassifiedAd`          | `classified_ads`       | —                   | Animal, produit ou matériel proposé par un numéro WhatsApp, en ligne pour une durée payée. Chemin d’API `listings` |
 | Photo d’annonce               | `AdPhoto`               | `ad_photos`            | —                   | Image réduite par le navigateur |
 | Vendeur, annonceur            | `Advertiser`            | —                      | —                   | Personne reconnue par son numéro WhatsApp, sans compte |
 | Paiement d’annonce            | `AdPayment`             | `ad_payments`          | —                   | Durée demandée et somme attendue, confirmées ou refusées par la plateforme |
@@ -27,7 +27,8 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Message au vendeur            | `AdMessage`             | `ad_messages`          | —                   | Message WhatsApp en attente ou envoyé |
 | Numéro bloqué                 | `BlockedPhone`          | `blocked_phones`       | —                   | Numéro qui ne peut plus publier |
 | Réglages des annonces         | `AdSettings`            | `ad_settings`          | —                   | Prix du mois, durées, paiement, photos, rappel |
-| Catégorie                     | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons… |
+| Catégorie                     | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons, matériel avicole (`EQUIPMENT`)… |
+| Journée du site               | `MarketDay`             | `market_days`          | —                   | Vues et numéros demandés, par jour et par catégorie |
 | Message reçu                  | `MarketMessage`         | `market_messages`      | —                   | Message envoyé à la plateforme depuis la page d’aide |
 | Code WhatsApp                 | `PhoneCode`             | `phone_codes`          | —                   | Code haché à usage unique qui prouve un numéro |
 | Boutique seule                | `marketOnly`            | colonne                | —                   | Élevage né de l’ancienne boutique en ligne (ADR 0015), qui n’utilise pas encore l’application |

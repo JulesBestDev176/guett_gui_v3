@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, searchable } from './market';
+import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, searchable, statsWindow } from './market';
 
 describe('Site d’annonces', () => {
   it('R-PA-2 le montant suit le prix du mois, la durée et la remise', () => {
@@ -28,6 +28,15 @@ describe('Site d’annonces', () => {
     expect(minutesUntilDay('10:30')).toBe(0);
     expect(minutesUntilDay('00:05')).toBe(535);
     expect(minutesUntilDay('21:00')).toBe(720);
+  });
+  it('R-PA-11 compare une période à la précédente, de même longueur', () => {
+    const week = statsWindow('2027-03-03', 'week');
+    expect(week).toMatchObject({ from: '2027-02-25', before: { from: '2027-02-18', to: '2027-02-24' } });
+    expect([week.points.length, week.points.at(-1)]).toEqual([7, '2027-03-03']);
+    expect(statsWindow('2027-03-03', 'month').points).toHaveLength(30);
+    const year = statsWindow('2027-03-31', 'year');
+    expect(year).toMatchObject({ from: '2026-04-01', before: { from: '2025-04-01', to: '2026-03-31' } });
+    expect([year.points[0], year.points.at(-1), year.points.length]).toEqual(['2026-04', '2027-03', 12]);
   });
   it('cherche sans accents et fabrique un code de catégorie', () => {
     expect(searchable('Œufs à couver', null, 'Thiès')).toBe('oeufs a couver thies');

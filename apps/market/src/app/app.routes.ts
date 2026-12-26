@@ -27,8 +27,11 @@ const platform = () => import('./pages/admin');
 
 export const routes: Routes = [
   { path: 'admin', component: SpaceLayout, canActivate: [admin], title: 'title.admin', children: [
-    { path: '', loadComponent: () => platform().then((m) => m.AdminHome) },
+    { path: '', loadComponent: () => import('./pages/admin-home').then((m) => m.AdminHome) },
     { path: 'paiements', loadComponent: () => platform().then((m) => m.AdminPayments) },
+    { path: 'paiements/historique', loadComponent: () => import('./pages/admin-history').then((m) => m.AdminHistory) },
+    { path: 'vendeurs', loadComponent: () => import('./pages/admin-sellers').then((m) => m.AdminSellers) },
+    { path: 'categories', loadComponent: () => import('./pages/admin-categories').then((m) => m.AdminCategories) },
     { path: 'annonces', loadComponent: () => platform().then((m) => m.AdminListings) },
     { path: 'signalements', loadComponent: () => platform().then((m) => m.AdminReports) },
     { path: 'messages', loadComponent: () => platform().then((m) => m.AdminMessages) },

@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { adSettingsInput, blockAdInput, blockPhoneInput, categoryInput, confirmAdPaymentInput, refuseAdPaymentInput, unblockPhoneInput, type AdSettingsInput, type BlockAdInput, type BlockPhoneInput, type CategoryInput, type RefuseAdPaymentInput, type UnblockPhoneInput } from '@guettgui/contracts';
+import { adSettingsInput, blockAdInput, blockPhoneInput, categoryInput, categoryOrderInput, confirmAdPaymentInput, refuseAdPaymentInput, unblockPhoneInput, type AdSettingsInput, type BlockAdInput, type BlockPhoneInput, type CategoryInput, type CategoryOrderInput, type RefuseAdPaymentInput, type UnblockPhoneInput } from '@guettgui/contracts';
 import { CheckPolicies } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
 import { AdSettingsService } from '../application/ad-settings.service';
 import { MarketAdminService } from '../application/market-admin.service';
+import { MarketStatsService } from '../application/market-stats.service';
 
 @Controller('market')
 export class MarketSessionController {
@@ -19,12 +20,24 @@ export class MarketSessionController {
 /** Réservé aux comptes de PLATFORM_ADMINS (R-PA-9). */
 @Controller('market/admin')
 export class MarketAdminController {
-  constructor(private readonly admin: MarketAdminService, private readonly settings: AdSettingsService) {}
+  constructor(private readonly admin: MarketAdminService, private readonly settings: AdSettingsService, private readonly stats: MarketStatsService) {}
 
   @CheckPolicies('read', 'Platform')
   @Get('overview')
-  overview() {
-    return this.admin.overview();
+  overview(@Query('period') period?: string) {
+    return this.stats.overview(period);
+  }
+
+  @CheckPolicies('read', 'Platform')
+  @Get('sellers')
+  sellers(@Query('q') q?: string, @Query('sort') sort?: string, @Query('page') page?: string) {
+    return this.stats.sellers(q, sort, page);
+  }
+
+  @CheckPolicies('read', 'Platform')
+  @Get('payments/history')
+  history(@Query('q') q?: string, @Query('status') status?: string, @Query('page') page?: string) {
+    return this.stats.history(q, status, page);
   }
 
   @CheckPolicies('read', 'Platform')
@@ -116,6 +129,19 @@ export class MarketAdminController {
   @Patch('settings')
   saveSettings(@Body(new ZodPipe(adSettingsInput)) input: AdSettingsInput) {
     return this.settings.save(input);
+  }
+
+  @CheckPolicies('read', 'Platform')
+  @Get('categories')
+  categories() {
+    return this.settings.categories();
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @HttpCode(200)
+  @Post('categories/order')
+  orderCategories(@Body(new ZodPipe(categoryOrderInput)) input: CategoryOrderInput) {
+    return this.settings.orderCategories(input);
   }
 
   @CheckPolicies('manage', 'Platform')

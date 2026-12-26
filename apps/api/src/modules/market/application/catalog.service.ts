@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AD_SORTS, type AdContact, type AdPage, type AdPublic, type AdReportData, type AdSort, type ContactInput, type MarketArt, type MarketColor, type MarketConfig } from '@guettgui/contracts';
 import { searchable } from '@guettgui/domain';
 import { getCountryCallingCode, type CountryCode } from 'libphonenumber-js';
+import { fromLocal } from '../../../core/dates';
 import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { PrismaService } from '../../../core/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
@@ -86,7 +87,7 @@ export class CatalogService {
     const open = await this.open();
     const ad = await this.prisma.classifiedAd.findFirst({ where: { AND: [open, { id }] }, include: CARD_INCLUDE });
     if (!ad) notFound('Annonce');
-    await this.prisma.classifiedAd.updateMany({ where: { id }, data: { views: { increment: 1 } } });
+    await this.count(ad, 'views');
     const others = (where: Prisma.ClassifiedAdWhereInput) => this.prisma.classifiedAd.findMany({ where: { AND: [open, { decision: 'OPEN', id: { not: id } }, where] }, include: CARD_INCLUDE, orderBy: NEWEST, take: 4 });
     const [sameSeller, similar] = await Promise.all([others({ phone: ad.phone }), others({ phone: { not: ad.phone }, categoryCode: ad.categoryCode })]);
     return { ...this.view.card(ad), about: ad.about, publishedAt: (ad.publishedAt ?? ad.createdAt).toISOString(), sameSeller: sameSeller.map((a) => this.view.card(a)), similar: similar.map((a) => this.view.card(a)) };
@@ -95,10 +96,18 @@ export class CatalogService {
   /** Le numéro se donne un par un, à la demande, et chaque demande est comptée (R-PA-6). */
   async contact(id: string): Promise<AdContact> {
     const { today } = await this.settings.moment();
-    const ad = await this.prisma.classifiedAd.findFirst({ where: { AND: [online(today), { id }] }, select: { phone: true } });
+    const ad = await this.prisma.classifiedAd.findFirst({ where: { AND: [online(today), { id }] }, select: { id: true, phone: true, categoryCode: true } });
     if (!ad) conflict('INVALID_STATE', 'Cette annonce n’est plus en ligne');
-    await this.prisma.classifiedAd.updateMany({ where: { id }, data: { contacts: { increment: 1 } } });
-    return ad;
+    await this.count(ad, 'contacts');
+    return { phone: ad.phone };
+  }
+
+  /** Compteur de l'annonce et du jour (R-PA-11), sans lire avant d'écrire. */
+  private async count({ id, categoryCode }: { id: string; categoryCode: string }, what: 'views' | 'contacts'): Promise<void> {
+    const { today } = await this.settings.moment();
+    const day = fromLocal(today);
+    await this.prisma.classifiedAd.updateMany({ where: { id }, data: { [what]: { increment: 1 } } });
+    await this.prisma.marketDay.upsert({ where: { day_categoryCode: { day, categoryCode } }, create: { day, categoryCode, [what]: 1 }, update: { [what]: { increment: 1 } } });
   }
 
   async report(id: string, input: AdReportData): Promise<{ sent: true }> {

@@ -45,6 +45,27 @@ export function minutesUntilDay(now: string, from = '09:00', to = '20:00'): numb
   return (minutes(from) - minutes(now) + 1440) % 1440;
 }
 
+export const STATS_PERIODS = ['week', 'month', 'year'] as const;
+export type StatsPeriod = (typeof STATS_PERIODS)[number];
+export interface StatsWindow {
+  from: LocalDate;
+  /** Période d'avant, de même longueur, pour comparer. */
+  before: { from: LocalDate; to: LocalDate };
+  /** Un point par jour (`AAAA-MM-JJ`) ou par mois (`AAAA-MM`), le dernier est en cours. */
+  points: string[];
+}
+
+/** R-PA-11 : 7 ou 30 derniers jours, ou 12 derniers mois, jour en cours compris. */
+export function statsWindow(today: LocalDate, period: StatsPeriod): StatsWindow {
+  if (period === 'year') {
+    const from = addMonths(`${today.slice(0, 7)}-01` as LocalDate, -11);
+    return { from, before: { from: addMonths(from, -12), to: addMonths(today, -12) }, points: Array.from({ length: 12 }, (_, i) => addMonths(from, i).slice(0, 7)) };
+  }
+  const days = period === 'week' ? 7 : 30;
+  const from = addDays(today, 1 - days);
+  return { from, before: { from: addDays(from, -days), to: addDays(from, -1) }, points: Array.from({ length: days }, (_, i) => addDays(from, i)) };
+}
+
 /** Texte de recherche : minuscules, sans accents ni ligatures. */
 export function searchable(...parts: Array<string | null | undefined>): string {
   return parts.filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();

@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { amountMinor, shortText, uuid, type WithMeta } from './common';
+import { amountMinor, shortText, uuid, type Page, type WithMeta } from './common';
 import type { CurrencyInfo } from './farm';
 
 /** Palette et dessins des catégories : des codes, l'écran choisit les teintes et les tracés. */
 export const MARKET_COLORS = ['lemon', 'sun', 'coral', 'sky', 'rose', 'mint', 'sand'] as const;
 export type MarketColor = (typeof MARKET_COLORS)[number];
-export const MARKET_ARTS = ['rooster', 'hen', 'chick', 'guineafowl', 'sheep', 'ram', 'goat', 'cow', 'rabbit', 'feed', 'basket'] as const;
+export const MARKET_ARTS = ['rooster', 'hen', 'chick', 'guineafowl', 'sheep', 'ram', 'goat', 'cow', 'rabbit', 'feed', 'basket', 'feeder', 'drinker', 'incubator'] as const;
 export type MarketArt = (typeof MARKET_ARTS)[number];
 export const AD_SORTS = ['recent', 'popular', 'price-asc', 'price-desc'] as const;
 export type AdSort = (typeof AD_SORTS)[number];
@@ -230,13 +230,67 @@ export interface BlockedPhoneRow {
   by: string;
 }
 
+export type StatsPeriod = 'week' | 'month' | 'year';
+export const AD_METRICS = ['cashed', 'ads', 'sellers', 'views', 'contacts'] as const;
+/** `cashed` : argent confirmé, en plus petite unité ; `ads` : annonces déposées ; `sellers` : numéros qui publient pour la première fois. */
+export type AdMetric = (typeof AD_METRICS)[number];
+
+export interface AdminSeller {
+  phone: string;
+  city: string;
+  region: string;
+  ads: number;
+  online: number;
+  paidMinor: number;
+  views: number;
+  contacts: number;
+  firstAt: string;
+  lastAt: string;
+  blocked: boolean;
+}
+
+export type AdPaymentDecision = 'CONFIRMED' | 'REFUSED' | 'CANCELLED';
+export interface AdPaymentRecord {
+  id: string;
+  adNumber: number;
+  title: string;
+  phone: string;
+  months: number;
+  amountMinor: number;
+  status: AdPaymentDecision;
+  reason: string | null;
+  decidedAt: string;
+  /** Absent : fait par le site ou par le vendeur. */
+  by: string | null;
+}
+export interface AdPaymentHistory extends Page<AdPaymentRecord> {
+  /** Somme confirmée parmi les paiements trouvés. */
+  cashedMinor: number;
+}
+
 export interface AdminMarketOverview {
   payments: number;
   online: number;
   reports: number;
   messages: number;
-  /** Montants confirmés, six derniers mois, du plus ancien au mois en cours. */
-  months: Array<{ month: string; amountMinor: number; count: number }>;
+  /** Somme des paiements qui attendent une décision. */
+  pendingMinor: number;
+  /** En ligne, mais finies dans les sept jours. */
+  endingSoon: number;
+  /** Messages WhatsApp qui n'ont pas pu partir ces sept derniers jours. */
+  failedMessages: number;
+  period: StatsPeriod;
+  /** Chaque chiffre de la période, et le même sur la période d'avant. */
+  totals: Record<AdMetric, { now: number; before: number }>;
+  /** Un point par jour, ou par mois sur un an. */
+  points: Array<{ at: string } & Record<AdMetric, number>>;
+  categories: Array<{ code: string; label: string; online: number } & Record<Exclude<AdMetric, 'sellers'>, number>>;
+  /** Annonces en ligne par région, la plus fournie d'abord. */
+  regions: Array<{ region: string; online: number }>;
+  states: Array<{ state: AdStateCode; count: number }>;
+  /** Annonces en ligne les plus vues. */
+  top: Array<{ id: string; number: number; title: string; views: number; contacts: number }>;
+  activity: Array<AdHistoryEntry & { number: number; title: string }>;
   /** L'administration n'a pas encore dit où payer. */
   paymentReady: boolean;
 }
@@ -271,10 +325,14 @@ export type AdSettingsInput = z.infer<typeof adSettingsInput>;
 export interface AdSettingsView extends Omit<AdSettingsInput, 'paymentPhone' | 'contactPhone'>, WithMeta {
   paymentPhone: string | null;
   contactPhone: string | null;
-  categories: AdminCategory[];
 }
 export interface AdminCategory extends MarketCategory {
   active: boolean;
+  online: number;
+  total: number;
 }
 export const categoryInput = z.object({ code: z.string().max(40).optional(), label: z.string().trim().min(2).max(30), color: z.enum(MARKET_COLORS), art: z.enum(MARKET_ARTS), active: z.boolean() }).strict();
 export type CategoryInput = z.infer<typeof categoryInput>;
+/** Tous les codes, dans l'ordre voulu sur le site. */
+export const categoryOrderInput = z.object({ codes: z.array(z.string().max(40)).min(1).max(200) }).strict();
+export type CategoryOrderInput = z.infer<typeof categoryOrderInput>;

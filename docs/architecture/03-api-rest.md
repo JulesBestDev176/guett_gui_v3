@@ -180,8 +180,8 @@ Une écriture d'un élevage dont l'abonnement est terminé ou suspendu répond 4
 | GET/POST | `/market/my-listings` · POST `/market/my-listings/photos` (`X-Advertiser-Token`) | F-23-2, F-23-3 |
 | PATCH/POST | `/market/my-listings/{id}` · `/decision` · `/extend` (`X-Advertiser-Token`) | F-23-3 |
 | POST | `/auth/market/login` · `/refresh` · `/phone-code` · `/reset-password` (administration) | F-23-5 |
-| GET | `/market/session` · `/market/admin/overview` · `/payments` · `/listings` · `/phones` · `/reports` · `/messages` · `/settings` | F-23-4, F-23-5 |
-| POST | `/market/admin/payments/{id}/confirm` · `/refuse` · `/listings/{id}/block` · `/phones/block` · `/phones/unblock` · `/reports/{id}/handle` · `/messages/{id}/handle` · `/categories` | F-23-4, F-23-5 |
+| GET | `/market/session` · `/market/admin/overview?period=week\|month\|year` · `/sellers` · `/payments` · `/payments/history` · `/categories` · `/listings` · `/phones` · `/reports` · `/messages` · `/settings` | F-23-4, F-23-5, F-23-7 |
+| POST | `/market/admin/payments/{id}/confirm` · `/refuse` · `/listings/{id}/block` · `/phones/block` · `/phones/unblock` · `/reports/{id}/handle` · `/messages/{id}/handle` · `/categories` · `/categories/order` | F-23-4, F-23-5, F-23-7 |
 | PATCH | `/market/admin/settings` | F-23-5 |
 
 Les réponses publiques n'ont pas de `meta` : l'auteur d'une annonce est un numéro, qui ne se donne qu'à la demande (R-PA-6).

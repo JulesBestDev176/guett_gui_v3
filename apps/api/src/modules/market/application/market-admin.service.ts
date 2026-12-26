@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AD_STATES, type AdminAd, type AdminAdPayment, type AdminMarketOverview, type AdminMessage, type AdminReport, type AdStateCode, type BlockAdInput, type BlockedPhoneRow, type BlockPhoneInput, type MarketSession, type Page } from '@guettgui/contracts';
-import { addMonths, type LocalDate } from '@guettgui/domain';
+import { AD_STATES, type AdminAd, type AdminAdPayment, type AdminMessage, type AdminReport, type AdStateCode, type BlockAdInput, type BlockedPhoneRow, type BlockPhoneInput, type MarketSession, type Page } from '@guettgui/contracts';
 import { Context } from '../../../core/context';
 import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { PrismaService } from '../../../core/prisma.service';
@@ -8,12 +7,11 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
 import { AdMessagesService } from './ad-messages.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
-import { AD_INCLUDE, ADMIN_INCLUDE, AdView, online, stateOf, whereState } from './ad.view';
+import { AD_INCLUDE, ADMIN_INCLUDE, AdView, stateOf, whereState } from './ad.view';
 import { AdsService, changedBy, lockAd } from './ads.service';
 import { pageNumber, searchWords } from './catalog.service';
 
 const PAGE = 50;
-const MONTHS = 6;
 
 /** Administration du site d'annonces, réservée à la plateforme (R-PA-9). */
 @Injectable()
@@ -23,26 +21,6 @@ export class MarketAdminService {
   async session(): Promise<MarketSession> {
     const { id, fullName } = await this.identity.user(Context.userId());
     return { user: { id, fullName }, admin: Context.get().platformAdmin === true };
-  }
-
-  async overview(): Promise<AdminMarketOverview> {
-    const { today, settings, country: { defaultTimezone } } = await this.settings.moment();
-    const month = (k: number) => addMonths(`${today.slice(0, 7)}-01` as LocalDate, k).slice(0, 7);
-    const [payments, live, reports, messages, sums] = await Promise.all([
-      this.prisma.adPayment.count({ where: { status: 'PENDING' } }),
-      this.prisma.classifiedAd.count({ where: online(today) }),
-      this.prisma.adReport.count({ where: { handledAt: null } }),
-      this.prisma.marketMessage.count({ where: { handledAt: null } }),
-      this.prisma.$queryRaw<Array<{ month: string; amount: bigint; count: bigint }>>`
-        SELECT to_char(decided_at AT TIME ZONE ${defaultTimezone}, 'YYYY-MM') AS month, sum(amount_minor) AS amount, count(*) AS count
-        FROM ad_payments WHERE status = 'CONFIRMED' AND amount_minor > 0 AND to_char(decided_at AT TIME ZONE ${defaultTimezone}, 'YYYY-MM') >= ${month(1 - MONTHS)} GROUP BY 1`,
-    ]);
-    const byMonth = new Map(sums.map((s) => [s.month, s]));
-    return {
-      payments, online: live, reports, messages,
-      months: Array.from({ length: MONTHS }, (_, i) => month(i + 1 - MONTHS)).map((m) => ({ month: m, amountMinor: Number(byMonth.get(m)?.amount ?? 0), count: Number(byMonth.get(m)?.count ?? 0) })),
-      paymentReady: settings.monthlyMinor === 0 || !!settings.paymentPhone || !!settings.paymentInfo,
-    };
   }
 
   /** Les plus anciens d'abord : premier payé, premier servi. */

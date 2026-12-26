@@ -45,6 +45,7 @@ const CATEGORIES = [
   { code: 'CATTLE', label: 'Vaches', color: 'mint', art: 'cow' },
   { code: 'RABBITS', label: 'Lapins', color: 'rose', art: 'rabbit' },
   { code: 'FEED', label: 'Aliments', color: 'sun', art: 'feed' },
+  { code: 'EQUIPMENT', label: 'Matériel avicole', color: 'sky', art: 'feeder' },
 ];
 
 async function main(): Promise<void> {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import type { AdAccess, AdContact, AdminAd, AdminAdPayment, AdminMarketOverview, AdminMessage, AdminReport, AdPage, AdPublic, AdSettingsInput, AdSettingsView, BlockedPhoneRow, MarketConfig, MarketSession, MyAdResult, MyAdsPage, Page } from '@guettgui/contracts';
+import type { AdAccess, AdContact, AdminAd, AdminAdPayment, AdminCategory, AdminMarketOverview, AdminMessage, AdminReport, AdminSeller, AdPage, AdPaymentHistory, AdPublic, AdSettingsInput, AdSettingsView, BlockedPhoneRow, MarketConfig, MarketSession, MyAdResult, MyAdsPage, Page } from '@guettgui/contracts';
 import { randomUUID } from 'node:crypto';
 import { addDays, Client, newFarm, uniqueEmail } from './client';
 import { connectTestDatabase } from './support-database';
@@ -46,8 +46,7 @@ describe('Site d’annonces', () => {
   const seen = (id: string) => guest.get<AdPublic>(`/market/listings/${id}`);
   const endOn = (id: string, day: string) => database.prisma.classifiedAd.update({ where: { id }, data: { endsOn: new Date(`${day}T00:00:00Z`) } });
   const settings = async (change: Partial<AdSettingsInput>) => {
-    const { categories, meta, paymentPhone, contactPhone, ...rest } = await boss.ok<AdSettingsView>('GET', '/market/admin/settings');
-    void categories;
+    const { meta, paymentPhone, contactPhone, ...rest } = await boss.ok<AdSettingsView>('GET', '/market/admin/settings');
     return boss.ok<AdSettingsView>('PATCH', '/market/admin/settings', { ...rest, paymentPhone: paymentPhone ?? '', contactPhone: contactPhone ?? '', ...change }, { 'if-match': `"${meta.version}"` });
   };
 
@@ -245,7 +244,7 @@ describe('Site d’annonces', () => {
 
   it('R-PA-9 seule la plateforme administre ; elle retire une annonce et bloque un numéro', async () => {
     const farm = (await newFarm()).c;
-    for (const path of ['overview', 'payments', 'listings', 'reports', 'messages', 'settings', 'phones']) {
+    for (const path of ['overview', 'payments', 'listings', 'reports', 'messages', 'settings', 'phones', 'categories', 'sellers', 'payments/history']) {
       expect((await farm.get(`/market/admin/${path}`)).status, path).toBe(403);
       expect((await boss.get(`/market/admin/${path}`)).status, path).toBe(200);
     }
@@ -282,13 +281,51 @@ describe('Site d’annonces', () => {
     expect(report).toMatchObject({ reason: 'SCAM', handled: false, ad: { phone: a.phone, state: 'ONLINE' } });
     const before = await boss.ok<AdminMarketOverview>('GET', '/market/admin/overview');
     expect(before.reports).toBeGreaterThan(0);
-    expect(before.months).toHaveLength(6);
-    expect(before.months.at(-1)!.amountMinor).toBeGreaterThanOrEqual(1000);
     await boss.ok('POST', `/market/admin/reports/${report.id}/handle`);
     expect((await boss.post(`/market/admin/reports/${report.id}/handle`)).status).toBe(404);
     await guest.ok('POST', '/market/messages', { name: 'Fatou', phone: phone(), subject: 'Autre chose', body: 'Bonjour' });
     const message = (await boss.ok<AdminMessage[]>('GET', '/market/admin/messages'))[0]!;
     expect((await boss.ok<AdminMessage[]>('POST', `/market/admin/messages/${message.id}/handle`)).find((m) => m.id === message.id)!.handled).toBe(true);
+  });
+
+  it('R-PA-11 le tableau de bord compte l’argent, les annonces, les vendeurs, les vues et les contacts', async () => {
+    const overview = (period = '') => boss.ok<AdminMarketOverview>('GET', `/market/admin/overview${period && `?period=${period}`}`);
+    const before = await overview('week');
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish({ title: 'Couveuse 60 œufs', categoryCode: 'EQUIPMENT', months: 3, expectedAmountMinor: 3000 });
+    const { ad: refused } = await a.publish({ title: 'Mangeoires', categoryCode: 'EQUIPMENT' });
+    expect((await overview('week')).pendingMinor).toBe(before.pendingMinor + 4000);
+    await confirm(ad.id);
+    await boss.ok('POST', `/market/admin/payments/${(await paymentOf(refused.id)).id}/refuse`, { reason: 'Aucun paiement reçu' });
+    await seen(ad.id);
+    await seen(ad.id);
+    await guest.ok('POST', `/market/listings/${ad.id}/contact`);
+
+    const after = await overview('week');
+    const grown = Object.fromEntries(Object.entries(after.totals).map(([k, v]) => [k, v.now - before.totals[k as 'ads'].now]));
+    expect(grown).toEqual({ cashed: 3000, ads: 2, sellers: 1, views: 2, contacts: 1 });
+    expect(after.points).toHaveLength(7);
+    expect(after.points.at(-1)).toMatchObject({ at: today });
+    expect(after.points.reduce((sum, p) => sum + p.cashed, 0)).toBe(after.totals.cashed.now);
+    const of = (o: AdminMarketOverview) => o.categories.find((c) => c.code === 'EQUIPMENT')!;
+    expect(of(after).online - of(before).online).toBe(1);
+    expect(of(after).cashed - of(before).cashed).toBe(3000);
+    expect(after.states.reduce((sum, s) => sum + s.count, 0)).toBe(await database.prisma.classifiedAd.count());
+    expect(after.activity[0]).toMatchObject({ action: 'REFUSED', by: 'Équipe Test', number: refused.number });
+    expect((await overview()).points).toHaveLength(30);
+    const year = await overview('year');
+    expect([year.points.length, year.points.at(-1)!.at]).toEqual([12, today.slice(0, 7)]);
+    expect((await boss.get('/market/admin/overview?period=siecle')).status).toBe(422);
+
+    const sellers = (query: string) => boss.ok<Page<AdminSeller>>('GET', `/market/admin/sellers?${query}`);
+    expect((await sellers(`q=${a.tel}`)).items).toMatchObject([{ phone: a.phone, ads: 2, online: 1, paidMinor: 3000, views: 2, contacts: 1, blocked: false }]);
+    expect((await sellers('sort=paid&q=couveuse')).items.map((s) => s.phone)).toContain(a.phone);
+    expect((await boss.get('/market/admin/sellers?sort=x')).status).toBe(422);
+
+    const history = (query: string) => boss.ok<AdPaymentHistory>('GET', `/market/admin/payments/history?q=${a.tel}${query}`);
+    expect(await history('')).toMatchObject({ total: 2, cashedMinor: 3000 });
+    expect((await history('&status=REFUSED')).items).toMatchObject([{ adNumber: refused.number, amountMinor: 1000, reason: 'Aucun paiement reçu', by: 'Équipe Test' }]);
+    expect((await boss.get('/market/admin/payments/history?status=PENDING')).status).toBe(422);
   });
 
   it('publie avec photos, cherche, filtre, corrige et refuse une version dépassée', async () => {
@@ -325,10 +362,19 @@ describe('Site d’annonces', () => {
     expect((await (await new Advertiser().enter()).list()).guide).toMatchObject({ phone: '+221771234567', info: 'Wave ou Orange Money' });
     expect((await boss.patch('/market/admin/settings', { monthlyMinor: -1 })).status).toBe(422);
     const label = `Dindes ${n++}`;
-    const added = (await boss.ok<AdSettingsView>('POST', '/market/admin/categories', { label, color: 'sun', art: 'hen', active: true })).categories.find((c) => c.label === label)!;
+    const added = (await boss.ok<AdminCategory[]>('POST', '/market/admin/categories', { label, color: 'sun', art: 'incubator', active: true })).find((c) => c.label === label)!;
     expect((await boss.post('/market/admin/categories', { label, color: 'sun', art: 'hen', active: true })).status).toBe(409);
-    await boss.ok('POST', '/market/admin/categories', { ...added, active: false });
-    expect((await guest.ok<MarketConfig>('GET', '/market/config')).categories.map((c) => c.code)).not.toContain(added.code);
+    expect(added).toMatchObject({ art: 'incubator', online: 0, total: 0 });
+    const shown = async () => (await guest.ok<MarketConfig>('GET', '/market/config')).categories.map((c) => c.code);
+    const codes = (await boss.ok<AdminCategory[]>('GET', '/market/admin/categories')).map((c) => c.code);
+    expect(codes).toContain('EQUIPMENT');
+    const first = [added.code, ...codes.filter((c) => c !== added.code)];
+    expect((await boss.ok<AdminCategory[]>('POST', '/market/admin/categories/order', { codes: first })).map((c) => c.code)).toEqual(first);
+    expect((await shown())[0]).toBe(added.code);
+    expect((await boss.post('/market/admin/categories/order', { codes: first.slice(1) })).status, 'liste incomplète').toBe(409);
+    expect((await boss.post('/market/admin/categories/order', { codes: [...first.slice(1), first[1]!] })).status, 'code en double').toBe(409);
+    await boss.ok('POST', '/market/admin/categories', { code: added.code, label, color: 'sun', art: 'incubator', active: false });
+    expect(await shown()).not.toContain(added.code);
   });
 
   it('un mot de passe oublié se change avec un code WhatsApp, sans dire si le compte existe', async () => {

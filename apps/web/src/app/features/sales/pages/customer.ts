@@ -1,78 +1,68 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Customer, Order } from '@guettgui/contracts';
 import { Session } from '../../../core/auth/session';
 import { command, pagedQuery, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { AuditMeta, Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Art, AuditMeta, Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
-import { whatsappLink } from '../data-access/sales';
+import { orderSummary, productArt, whatsappLink } from '../data-access/sales';
 
 @Component({
   selector: 'gg-customer',
-  imports: [Pager, RouterLink, AuditMeta, Icon, PageHeader, StateView, LabelPipe],
+  imports: [Art, AuditMeta, Avatar, Icon, LabelPipe, PageHeader, Pager, RouterLink, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="q.data()?.name ?? 'Client'" />
-    <div class="page">
+    <div class="page" [class.!pb-40]="session.canWrite()">
       @if (q.data(); as c) {
-        <div class="card">
-          <dl class="dl">
-            @if (c.phone) { <dt>Téléphone</dt><dd>{{ c.phone }}</dd> }
-            @if (c.zone) { <dt>Quartier</dt><dd>{{ c.zone }}</dd> }
-            @if (c.channelLabel) { <dt>Connu par</dt><dd>{{ c.channelLabel }}</dd> }
-            <dt>Solde</dt>
-            <dd [class.text-soon]="c.balanceMinor > 0" [class.text-good]="c.balanceMinor < 0">
-              {{ c.balanceMinor > 0 ? 'doit ' : c.balanceMinor < 0 ? 'avance ' : '' }}{{ fmt.money(c.balanceMinor < 0 ? -c.balanceMinor : c.balanceMinor) }}
-            </dd>
-          </dl>
+        <section class="hero">
+          <gg-avatar [name]="c.name" [size]="46" class="mb-3" />
+          <p class="hero-value !text-[34px]">{{ fmt.money(abs(c.balanceMinor)) }}</p>
+          <p class="hero-sub">{{ c.balanceMinor > 0 ? 'à encaisser' : c.balanceMinor < 0 ? 'd’avance' : 'rien à encaisser' }}{{ c.phone ? ', ' + c.phone : '' }}</p>
+        </section>
+
+        <div class="actions">
+          @if (payable(); as o) { @if (session.canWrite()) { <a [routerLink]="['/ventes/commandes', o.id]" [queryParams]="{ action: 'payer' }" class="action"><span class="tile"><gg-icon name="cash" [size]="21" /></span>Paiement</a> } }
           @if (c.phone) {
-            <div class="mt-4 grid grid-cols-2 gap-3">
-              <a class="btn btn-primary" [href]="'tel:' + c.phone.replace(' ', '')">
-                <gg-icon name="phone" [size]="20" />Appeler
-              </a>
-              <a class="btn btn-outline" [href]="wa(c.phone)" target="_blank" rel="noopener noreferrer">
-                <gg-icon name="share" [size]="20" />WhatsApp
-              </a>
-            </div>
+            <a class="action" [href]="wa(c.phone)" target="_blank" rel="noopener noreferrer"><span class="tile"><gg-icon name="speak" [size]="21" /></span>WhatsApp</a>
+            <a class="action" [href]="'tel:' + c.phone.replaceAll(' ', '')"><span class="tile"><gg-icon name="phone" [size]="21" /></span>Appeler</a>
           }
         </div>
+        <dl class="facts">
+          <div><dt>Commandes</dt><dd>{{ c.ordersCount }}</dd></div>
+          @if (c.zone) { <div><dt>Quartier</dt><dd>{{ c.zone }}</dd></div> }
+          @if (c.channelLabel) { <div><dt>Connu par</dt><dd>{{ c.channelLabel }}</dd></div> }
+        </dl>
 
-        <h2 class="section-title">Commandes <small>{{ c.ordersCount }}</small></h2>
+        <h2 class="section-title">Commandes</h2>
         @if (orders.isPending()) { <gg-state kind="loading" /> } @else if (orders.data()?.length) {
           <div class="card-flush">
             @for (o of orders.data(); track o.id) {
-              <a [routerLink]="['/ventes/commandes', o.id]" class="row !min-h-16">
-                <span class="row-main">
-                  <span class="row-title block">{{ o.code }} · {{ 'order' | label: o.status }}</span>
-                  <span class="row-sub block">
-                    {{ fmt.day(o.wantedOn) }}
-                    @for (l of o.lines; track l.id; let last = $last) {
-                      · {{ l.quantity }} {{ l.label }}@if (l.sex !== 'MIXED') { ({{ 'sex' | label: l.sex }})}@if (!last) {,}
-                    }
-                  </span>
-                </span>
-                <b class="tnum shrink-0">{{ fmt.money(o.totalMinor) }}</b>
+              <a [routerLink]="['/ventes/commandes', o.id]" class="row">
+                <span class="tile"><gg-art [name]="productArt(o.lines[0]?.product)" [size]="30" /></span>
+                <span class="row-main"><span class="row-title block">{{ orderSummary(o) }}</span><span class="row-sub block tnum">{{ fmt.day(o.wantedOn, { relative: false }) }}, {{ fmt.money(o.totalMinor) }}</span></span>
+                <span class="badge shrink-0" [class.badge-bad]="o.isLate" [class.badge-good]="o.status === 'DELIVERED'">{{ o.isLate ? 'En retard' : ('order' | label: o.status) }}</span>
+                <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
               </a>
             }
           </div>
-        } @else {
-          <p class="p-4 text-detail">Aucune commande</p>
-        }
+        } @else { <gg-state title="Aucune commande" icon="calendar" /> }
 
         <gg-pager [page]="orders.page" [hasNext]="orders.hasNext()" [busy]="orders.isPending()" />
         @if (session.isAdmin()) {
-          <button type="button" class="btn btn-outline mt-4 w-full" [disabled]="exportData.isPending()" (click)="exportData.mutate(c.id, { onSuccess: exportCustomer })">Exporter les données du client</button>
-          <button type="button" class="btn btn-outline mt-2 w-full text-bad" [disabled]="anonymize.isPending()" (click)="confirmAnonymize(c)">Anonymiser le client</button>
+          <button type="button" class="btn btn-outline mt-5 w-full" [disabled]="exportData.isPending()" (click)="exportData.mutate(c.id, { onSuccess: exportCustomer })">Exporter les données du client</button>
+          <button type="button" class="btn btn-danger mt-2 w-full" [disabled]="anonymize.isPending()" (click)="confirmAnonymize(c)">Anonymiser le client</button>
         }
-        <gg-audit-meta [meta]="c.meta" verb="Ajoute" />
+        <gg-audit-meta [meta]="c.meta" verb="Ajouté" />
       } @else if (q.isError()) {
         <gg-state kind="error" [message]="q.error()?.message ?? ''">
           <button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button>
         </gg-state>
       } @else { <gg-state kind="loading" /> }
     </div>
+    @if (session.canWrite() && q.data()) { <div class="bottom-bar"><a routerLink="/ventes/commandes/nouvelle" [queryParams]="{ client: id() }" class="btn btn-primary">Nouvelle commande</a></div> }
   `,
 })
 export class CustomerPage {
@@ -83,6 +73,11 @@ export class CustomerPage {
   readonly id = input.required<string>();
   protected readonly q = query<Customer & { orders: Order[] }>(() => ['customer', this.id()], () => `/customers/${this.id()}`, () => ({ includeOrders: false }));
   protected readonly orders = pagedQuery<Order>(() => ['customer-orders', this.id()], () => '/customers/' + this.id() + '/orders');
+  /** Première commande qui reste à payer : le paiement s'enregistre toujours sur une commande. */
+  protected readonly payable = computed(() => (this.orders.data() ?? []).find((o) => o.restMinor > 0 && o.status !== 'CANCELLED'));
+  protected readonly orderSummary = orderSummary;
+  protected readonly productArt = productArt;
+  protected readonly abs = Math.abs;
   protected readonly exportData = command((api, id: string) => api.get<Customer & { orders: Order[] }>('/customers/' + id),
     { success: () => null });
 

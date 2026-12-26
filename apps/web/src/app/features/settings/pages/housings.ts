@@ -1,92 +1,55 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import type { Housing, UpdateHousingInput } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { Icon, PageHeader, Sheet, StateView, Stepper } from '../../../shared/ui';
+import { Chips, Icon, PageHeader, Sheet, StateView, Stepper, TextField, type Option } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-housings',
-  imports: [FormsModule, Icon, PageHeader, Sheet, StateView, Stepper, LabelPipe],
+  imports: [Chips, Icon, LabelPipe, PageHeader, Sheet, StateView, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Bâtiments" />
-    <div class="page">
+    <div class="page" [class.!pb-40]="session.canWrite()">
       @if (q.data(); as list) {
         <div class="card-flush">
           @for (h of list; track h.id) {
-            <div class="row" [class.cursor-pointer]="session.canWrite()" (click)="session.canWrite() && startEdit(h)">
-              <span class="row-icon"><gg-icon name="house" /></span>
+            <button type="button" class="row" [disabled]="!session.canWrite()" (click)="startEdit(h)">
+              <span class="tile"><gg-icon name="house" [size]="21" /></span>
               <span class="row-main">
-                <span class="row-title block">
-                  {{ h.name }}
-                  @if (h.inMaintenance) {
-                    <span class="ml-2 inline-block rounded-full bg-soon/15 px-2 py-0.5 text-[12px] font-medium text-soon">Maintenance</span>
-                  }
-                </span>
-                <span class="row-sub block">{{ 'housing' | label: h.kind }} · {{ h.occupied }} / {{ h.capacity }}</span>
+                <span class="row-title block">{{ h.name }}</span>
+                <span class="row-sub block tnum">{{ 'housing' | label: h.kind }}, {{ h.occupied }} sur {{ h.capacity }}</span>
+                <span class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-tile-2" aria-hidden="true"><span class="block h-full rounded-full bg-brand" [style.width.%]="h.capacity ? (h.occupied / h.capacity) * 100 : 0"></span></span>
               </span>
-              @if (session.canWrite()) { <gg-icon name="chevron" class="text-detail shrink-0" /> }
-            </div>
+              @if (h.inMaintenance) { <span class="badge badge-warn">Maintenance</span> }
+              @if (session.canWrite()) { <gg-icon name="chevron" [size]="18" color="var(--color-dash)" /> }
+            </button>
           } @empty { <p class="p-4 text-detail">Aucun bâtiment</p> }
         </div>
       } @else { <gg-state kind="loading" /> }
-      @if (session.canWrite()) {
-        <button class="btn btn-outline mt-4 w-full" (click)="startAdd()">
-          <gg-icon name="plus" [size]="20" />Ajouter un bâtiment
-        </button>
-      }
-      <div class="h-20" aria-hidden="true"></div>
     </div>
+    @if (session.canWrite()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="startAdd()">Ajouter un bâtiment</button></div> }
 
-    <!-- Sheet ajout / édition -->
-    <gg-sheet [(open)]="open" [title]="editing() ? 'Modifier le bâtiment' : 'Nouveau bâtiment'">
-      <input class="field" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" maxlength="80" />
-      <select class="field mt-3" [(ngModel)]="kindStr" aria-label="Usage">
-        @for (k of kinds; track k.value) {
-          <option [value]="k.value">{{ k.label }}</option>
-        }
-      </select>
-      <div class="card mt-3 flex items-center justify-between">
-        <span>Places</span>
-        <gg-stepper [(value)]="capacity" [min]="editing() ? (editing()!.occupied || 1) : 1" [max]="100000" label="Places" />
-      </div>
-
+    <gg-sheet [(open)]="open" [title]="editing()?.name ?? 'Nouveau bâtiment'">
+      <gg-text-field label="Nom" icon="house" [(value)]="name" [maxlength]="80" />
+      <h3 class="label mt-4">Pour quoi</h3>
+      <gg-chips [options]="kinds" [value]="kind()" (valueChange)="kind.set($event ?? 'BROODER')" label="Usage" />
+      <div class="card-flush mt-4"><div class="row"><span class="row-main row-title">Places</span><gg-stepper [(value)]="capacity" [min]="editing()?.occupied || 1" [max]="100000" label="Places" /></div></div>
       @if (editing(); as h) {
-        <!-- Bouton maintenance -->
-        <button class="btn mt-4 w-full" [class]="h.inMaintenance ? 'btn-outline' : 'btn-soft'"
-          [disabled]="update.isPending()" (click)="toggleMaintenance(h)">
-          {{ h.inMaintenance ? 'Retirer de la maintenance' : 'Mettre en maintenance' }}
-        </button>
-
-        <!-- Enregistrer les modifications -->
-        <button class="btn btn-primary mt-3 w-full"
-          [disabled]="!name.trim() || update.isPending()"
-          (click)="submitEdit(h)">
-          {{ update.isPending() ? 'Enregistrement\u2026' : 'Enregistrer' }}
-        </button>
-
-        <!-- Suppression -->
+        <button class="btn btn-outline mt-3 w-full" [disabled]="update.isPending()" (click)="toggleMaintenance(h)">{{ h.inMaintenance ? 'Remettre en service' : 'Mettre en maintenance' }}</button>
+        <button class="btn btn-primary mt-3 w-full" [disabled]="!name().trim() || update.isPending()" (click)="submitEdit(h)">{{ update.isPending() ? 'Enregistrement…' : 'Enregistrer' }}</button>
         @if (h.occupied === 0) {
           @if (confirmingDelete()) {
-            <p class="mt-4 text-center text-[14px] text-bad">Supprimer définitivement ce bâtiment ?</p>
+            <p class="error-text mt-4 text-center">Supprimer définitivement ce bâtiment ?</p>
             <div class="mt-2 flex gap-2">
               <button class="btn btn-outline flex-1" (click)="confirmingDelete.set(false)">Annuler</button>
-              <button class="btn btn-danger flex-1" [disabled]="del.isPending()" (click)="submitDelete(h)">
-                {{ del.isPending() ? 'Suppression\u2026' : 'Confirmer' }}
-              </button>
+              <button class="btn btn-danger flex-1" [disabled]="del.isPending()" (click)="submitDelete(h)">{{ del.isPending() ? 'Suppression…' : 'Confirmer' }}</button>
             </div>
-          } @else {
-            <button class="btn btn-danger mt-4 w-full" (click)="confirmingDelete.set(true)">
-              Supprimer ce bâtiment
-            </button>
-          }
-        } @else {
-          <p class="hint mt-4 text-center">Impossible de supprimer : {{ h.occupied }} animal(aux) présent(s).</p>
-        }
+          } @else { <button class="btn btn-danger mt-3 w-full" (click)="confirmingDelete.set(true)">Supprimer ce bâtiment</button> }
+        } @else { <p class="hint mt-3 text-center">Il y a {{ h.occupied }} {{ h.occupied > 1 ? 'sujets' : 'sujet' }} dedans : on ne peut pas le supprimer.</p> }
       } @else {
-        <button class="btn btn-primary mt-4 w-full" [disabled]="!name.trim()" (click)="submit()">Ajouter</button>
+        <button class="btn btn-primary mt-4 w-full" [disabled]="!name().trim() || save.isPending()" (click)="submit()">Ajouter</button>
       }
     </gg-sheet>
   `,
@@ -98,16 +61,16 @@ export class HousingsPage {
   protected readonly editing = signal<Housing | null>(null);
   protected readonly confirmingDelete = signal(false);
   protected readonly capacity = signal(50);
-  protected name = '';
-  protected kindStr = 'BROODER';
-  protected readonly kinds = [
+  protected readonly name = signal('');
+  protected readonly kind = signal<Housing['kind']>('BROODER');
+  protected readonly kinds: Option<Housing['kind']>[] = [
     { value: 'BROODER', label: 'Poussinière' },
     { value: 'GROWER', label: 'Croissance' },
     { value: 'BREEDERS', label: 'Reproducteurs' },
     { value: 'ISOLATION', label: 'Isolement' },
   ];
 
-  private readonly save = command(
+  protected readonly save = command(
     (api, body: unknown) => api.post('/housings', body),
     { success: () => 'Bâtiment ajouté' },
   );
@@ -124,8 +87,8 @@ export class HousingsPage {
 
   startAdd() {
     this.editing.set(null);
-    this.name = '';
-    this.kindStr = 'BROODER';
+    this.name.set('');
+    this.kind.set('BROODER');
     this.capacity.set(50);
     this.confirmingDelete.set(false);
     this.open.set(true);
@@ -133,8 +96,8 @@ export class HousingsPage {
 
   startEdit(h: Housing) {
     this.editing.set(h);
-    this.name = h.name;
-    this.kindStr = h.kind;
+    this.name.set(h.name);
+    this.kind.set(h.kind);
     this.capacity.set(h.capacity);
     this.confirmingDelete.set(false);
     this.open.set(true);
@@ -142,14 +105,14 @@ export class HousingsPage {
 
   submit() {
     this.save.mutate(
-      { name: this.name.trim(), kind: this.kindStr, capacity: this.capacity() },
-      { onSuccess: () => { this.open.set(false); this.name = ''; } },
+      { name: this.name().trim(), kind: this.kind(), capacity: this.capacity() },
+      { onSuccess: () => { this.open.set(false); this.name.set(''); } },
     );
   }
 
   submitEdit(h: Housing) {
     this.update.mutate(
-      { id: h.id, name: this.name.trim(), kind: this.kindStr as 'BROODER' | 'GROWER' | 'BREEDERS' | 'ISOLATION', capacity: this.capacity() },
+      { id: h.id, name: this.name().trim(), kind: this.kind(), capacity: this.capacity() },
       { onSuccess: () => { this.open.set(false); } },
     );
   }

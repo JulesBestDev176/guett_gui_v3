@@ -84,6 +84,7 @@
   },
   "eggExit": { "HOUSEHOLD": "Consommés", "LOSS": "Perdus / cassés", "EXPIRED": "Trop vieux, jetés", "ADJUSTMENT": "Correction", "INCUBATION": "Mis en couveuse", "SALE_HATCHING": "Vendus à couver", "SALE_TABLE": "Vendus à manger", "SOFT_SHELL": "Coquille molle", "CRACKED": "Fêlés", "SMALL": "Trop petits (non matures)", "DIRTY": "Sales / souillés", "DEFORMED": "Difformes", "GIFT": "Donnés", "OTHER": "Autre" },
   "stockKind": { "FEED": "Aliment", "VITAMIN": "Vitamines", "MEDICINE": "Médicament", "VACCINE": "Vaccin", "LITTER": "Litière", "OTHER": "Autre" },
+  "unitOne": { "KG": "kg", "G": "g", "L": "L", "ML": "mL", "UNIT": "unité", "DOSE": "dose", "BAG": "sac" },
   "unit": { "KG": "kg", "G": "g", "L": "L", "ML": "mL", "UNIT": "unités", "DOSE": "doses", "BAG": "sacs" },
   "advice": { "VETERINARIAN": "Vétérinaire", "PACKAGE_LEAFLET": "Notice du produit", "VALIDATED_PROTOCOL": "Protocole validé", "INTERNAL_EXPERIENCE": "Habitude de l’élevage", "OTHER": "Autre" },
   "reliability": { "HISTORY": "d’après votre historique", "WEAK_HISTORY": "historique encore court", "DEFAULT_ASSUMPTION": "estimation par défaut" }

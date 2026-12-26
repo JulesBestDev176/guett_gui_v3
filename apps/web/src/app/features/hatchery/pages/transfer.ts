@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { Housing, IncubationBatch, RearingLot } from '@guettgui/contracts';
+import type { LocalDate } from '@guettgui/domain';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
+import { DateField, Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
 import { breedsQuery } from '../data-access/hatchery';
 
 /** Maquette « Sortie » : nombre de poussins, nouveau lot ou lot existant, poussinière, vaccin. */
 @Component({
   selector: 'gg-transfer',
-  imports: [Icon, PageHeader, Segmented, StateView, Stepper],
+  imports: [DateField, Icon, PageHeader, Segmented, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Sortir les poussins" />
@@ -23,13 +24,12 @@ import { breedsQuery } from '../data-access/hatchery';
             <div class="flex flex-col gap-2">
               @for (b of ready(); track b.id) {
                 <button type="button" role="radio" class="choice" [attr.aria-checked]="batchId() === b.id" (click)="batchId.set(b.id)">
-                  <b>n° {{ b.number }} · {{ breed(b.breedId) }}</b><span class="hint">{{ b.readyToTransfer }} poussins prêts · {{ b.incubatorName }}</span>
+                  <b>N° {{ b.number }}, {{ breed(b.breedId) }}</b><span class="hint">{{ b.readyToTransfer }} poussins prêts, {{ b.incubatorName }}</span>
                 </button>
               }
             </div>
           }
-          <div class="card mt-3 py-6">
-            <p class="mb-4 text-center text-[15px] text-text">Poussins sortis</p>
+          <div class="mt-6">
             <gg-stepper size="lg" [(value)]="qty" [max]="current()?.readyToTransfer ?? 0" label="Poussins sortis" />
           </div>
 
@@ -37,7 +37,7 @@ import { breedsQuery } from '../data-access/hatchery';
           <gg-segmented [options]="[{ value: 'NEW', label: 'Nouveau ' + nextCode() }, { value: 'EXISTING', label: 'Existant', disabled: !sameAge().length }]" [(value)]="target" label="Lot" />
 
           @if (target() === 'NEW') {
-            <h2 class="section-title">Poussinière</h2>
+            <h2 class="section-title">Où vont-ils ?</h2>
             <div class="grid grid-cols-2 gap-3">
               @for (h of brooders(); track h.id) {
                 <button type="button" role="radio" class="choice" [attr.aria-checked]="housingId() === h.id" [disabled]="h.free < qty()" (click)="housingId.set(h.id)">
@@ -53,9 +53,10 @@ import { breedsQuery } from '../data-access/hatchery';
             </div>
           }
 
+          <gg-date-field class="mt-3" label="Date de la sortie" [(value)]="date" [min]="hatchedOn()" [max]="fmt.today()" />
           <label class="card mt-3 flex min-h-14 items-center gap-3">
             <input type="checkbox" class="size-6 accent-action" [checked]="vaccinate()" (change)="vaccinate.set($any($event.target).checked)" />
-            <gg-icon name="syringe" /><span class="flex-1 font-medium">Vaccin fait à la sortie</span>
+            <span class="tile"><gg-icon name="syringe" [size]="21" /></span><span class="flex-1 font-medium">Vaccin fait à la sortie</span>
           </label>
           @if (vaccinate()) {
             <label class="label mt-3" for="vac">Vaccin</label>
@@ -64,11 +65,11 @@ import { breedsQuery } from '../data-access/hatchery';
         }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !valid() || (vaccinate() && !vaccineName().trim()) || save.isPending()" (click)="submit()">Sortir {{ qty() }} poussins</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !valid() || (vaccinate() && !vaccineName().trim()) || save.isPending()" (click)="submit()">Sortir {{ qty() }} poussin{{ qty() > 1 ? 's' : '' }}</button></div>
   `,
 })
 export class TransferPage {
-  private readonly fmt = inject(Format);
+  protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   readonly batch = input<string>('');
   protected readonly batches = query<IncubationBatch[]>(() => ['batches', 'open'], () => '/batches', () => ({ open: true }));
@@ -88,6 +89,8 @@ export class TransferPage {
   protected readonly ready = computed(() => (this.batches.data() ?? []).filter((b) => b.readyToTransfer > 0));
   protected readonly current = computed(() => this.ready().find((b) => b.id === this.batchId()) ?? null);
   protected readonly brooders = computed(() => (this.housings.data() ?? []).filter((h) => h.kind === 'BROODER' || h.kind === 'GROWER'));
+  protected readonly date = signal<LocalDate>(this.fmt.today());
+  protected readonly hatchedOn = computed(() => this.current()?.hatches.map((h) => h.date).sort()[0] ?? null);
   protected readonly sameAge = computed(() => {
     const b = this.current();
     if (!b) return [];
@@ -124,7 +127,7 @@ export class TransferPage {
   submit() {
     const target = this.target() === 'NEW' ? { kind: 'NEW', housingId: this.housingId() } : { kind: 'EXISTING', lotId: this.lotId() };
     this.save.mutate(
-      { date: this.fmt.today(), sources: [{ batchId: this.batchId(), quantity: this.qty() }], target, vaccinate: this.vaccinate(), vaccineName: this.vaccinate() ? this.vaccineName().trim() : undefined },
+      { date: this.date(), sources: [{ batchId: this.batchId(), quantity: this.qty() }], target, vaccinate: this.vaccinate(), vaccineName: this.vaccinate() ? this.vaccineName().trim() : undefined },
       { onSuccess: (l) => void this.router.navigate(['/lots', l.id], { replaceUrl: true }) },
     );
   }

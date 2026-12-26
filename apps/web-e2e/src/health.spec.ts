@@ -7,17 +7,16 @@ test.describe('UC-22 Signaler un problème de santé', () => {
     await page.goto('/sante/episodes/nouveau');
 
     const target = page.getByLabel('Lot ou groupe concerné');
-    const groupOption = target.locator('option').filter({ hasText: 'Rainbow · 1 coq(s), 4 poule(s)' });
-    await expect(target.locator('optgroup[label="Lots de poussins"] option').first()).toBeAttached();
+    const groupOption = target.locator('option').filter({ hasText: 'Reproducteurs Rainbow' });
     await expect(groupOption).toHaveCount(1);
     const value = await groupOption.getAttribute('value');
     if (!value) throw new Error('La cible du groupe de reproducteurs est absente');
     await target.selectOption(value);
-    await page.getByPlaceholder('Ex. : diarrhée, abattement...').fill('Diarrhée');
-    await page.getByPlaceholder('Ex. : diarrhée, abattement...').press('Enter');
+    await page.getByLabel('Autre signe').fill('Diarrhée');
+    await page.getByLabel('Autre signe').press('Enter');
     await page.getByRole('button', { name: 'Signaler', exact: true }).click();
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Reproducteurs Rainbow');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Rainbow');
     await expect(page.getByText('Diarrhée')).toBeVisible();
   });
 

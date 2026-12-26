@@ -2,20 +2,21 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router } from '@angular/router';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import type { RearingLot } from '@guettgui/contracts';
+import type { LocalDate } from '@guettgui/domain';
 import { ApiError } from '../../../core/api/api';
 import { query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Toasts } from '../../../core/ui/toast';
-import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
+import { Chips, DateField, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
 
 /** Décès en deux gestes : le lot, le nombre. La cause est facultative. Fonctionne hors ligne. */
 @Component({
   selector: 'gg-death',
-  imports: [Chips, PageHeader, StateView, Stepper],
+  imports: [Chips, DateField, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Décès" />
+    <gg-page-header title="Noter un décès" />
     <div class="page !pb-40">
       @if (lots.data(); as list) {
         <span class="label">Lot</span>
@@ -26,10 +27,10 @@ import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../sha
             </button>
           }
         </div>
-        <div class="card mt-3 py-6">
-          <p class="mb-4 text-center text-[15px] text-text">Morts</p>
+        <div class="mt-6">
           <gg-stepper size="lg" [(value)]="qty" [min]="1" [max]="selected()?.current ?? 1" label="Nombre de morts" />
         </div>
+        <gg-date-field class="mt-5" label="Date" [(value)]="date" [min]="selected()?.hatchedOn ?? null" [max]="fmt.today()" />
         <span class="label mt-4">Cause (si connue)</span>
         <gg-chips [options]="causes" [(value)]="cause" label="Cause" />
         @if (bigLoss()) { <p class="alert alert-soon mt-3">C’est beaucoup d’un coup. Pensez à signaler un problème de santé et à appeler un vétérinaire.</p> }
@@ -39,7 +40,7 @@ import { Chips, PageHeader, StateView, Stepper, type Option } from '../../../sha
   `,
 })
 export class DeathPage {
-  private readonly fmt = inject(Format);
+  protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
   private readonly toasts = inject(Toasts);
@@ -49,6 +50,7 @@ export class DeathPage {
   protected readonly lotId = signal<string | null>(null);
   protected readonly qty = signal(1);
   protected readonly cause = signal<string | null>(null);
+  protected readonly date = signal<LocalDate>(this.fmt.today());
   protected readonly saving = signal(false);
   protected readonly causes: Option<string>[] = ['Écrasé', 'Faiblesse', 'Maladie', 'Prédateur', 'Chaleur', 'Inconnue'].map((c) => ({ value: c, label: c }));
   protected readonly selected = computed(() => this.lots.data()?.find((l) => l.id === this.lotId()) ?? null);
@@ -66,7 +68,7 @@ export class DeathPage {
     if (!l) return;
     this.saving.set(true);
     try {
-      const r = await this.outbox.send(`/rearing-lots/${l.id}/deaths`, { date: this.fmt.today(), quantity: this.qty(), cause: this.cause() ?? undefined }, `${this.qty()} décès ${l.code}`);
+      const r = await this.outbox.send(`/rearing-lots/${l.id}/deaths`, { date: this.date(), quantity: this.qty(), cause: this.cause() ?? undefined }, `${this.qty()} décès ${l.code}`);
       void this.qc.invalidateQueries();
       this.toasts.show(r.queued ? 'Gardé sur le téléphone, envoi au retour du réseau' : `${this.qty()} décès notés dans ${l.code}`, r.queued ? 'info' : 'ok');
       void this.router.navigate(['/lots', l.id], { replaceUrl: true });

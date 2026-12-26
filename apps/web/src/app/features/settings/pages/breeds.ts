@@ -1,43 +1,44 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import type { Breed } from '@guettgui/contracts';
 import { STARTER_BREED_PARAMS } from '@guettgui/domain';
-import { FormsModule } from '@angular/forms';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { Icon, PageHeader, Sheet, StateView, Stepper } from '../../../shared/ui';
+import { Art, PageHeader, Sheet, StateView, Stepper, TextField } from '../../../shared/ui';
 
 /** Races créées par l'éleveur, chacune avec son propre calendrier (ADR 0010). */
 @Component({
   selector: 'gg-breeds',
-  imports: [FormsModule, Icon, LabelPipe, PageHeader, Sheet, StateView, Stepper],
+  imports: [Art, LabelPipe, PageHeader, Sheet, StateView, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Races" />
-    <div class="page">
+    <div class="page" [class.!pb-40]="session.canWrite()">
       @if (q.data(); as list) {
         @if (!list.length) { <gg-state title="Aucune race" message="Ajoutez les races que vous élevez." icon="hen" /> }
         <div class="flex flex-col gap-3">
           @for (b of list; track b.id) {
-            <button type="button" class="card text-left" [disabled]="!session.canWrite()" (click)="edit(b)">
-              <div class="flex items-center justify-between"><b class="text-[18px]">{{ b.name }}</b><span class="badge">{{ b.shortCode }}</span></div>
-              <p class="mt-2 text-[14px] text-text">Mirage J{{ b.params.candlingDay }} · éclosion J{{ b.params.hatchStartDay }} · clôture J{{ b.params.closeDay }} · retourner jusqu’à J{{ b.params.turningStopDay }}</p>
+            <button type="button" class="card !p-3.5 text-left" [disabled]="!session.canWrite()" (click)="edit(b)">
+              <span class="flex items-center gap-3"><span class="tile"><gg-art name="hen" [size]="30" /></span><b class="flex-1 text-[17px]">{{ b.name }}</b><span class="badge">{{ b.shortCode }}</span></span>
+              <span class="mt-3 grid grid-cols-4 gap-1 text-center">
+                @for (d of days(b); track d.label) { <span class="rounded-tile bg-tile-2 px-1 py-2"><b class="tnum block text-[17px] text-brand-text">J{{ d.day }}</b><span class="block text-[12.5px] text-text">{{ d.label }}</span></span> }
+              </span>
             </button>
           }
         </div>
       } @else { <gg-state kind="loading" /> }
-      @if (session.canWrite()) { <button class="btn btn-outline mt-4 w-full" (click)="edit(null)"><gg-icon name="plus" [size]="20" />Nouvelle race</button> }
     </div>
-    <gg-sheet [(open)]="open" [title]="editing() ? editing()!.name : 'Nouvelle race'">
-      <input class="field w-full" placeholder="Nom" [(ngModel)]="name" aria-label="Nom" />
-      @if (!editing()) { <p class="hint mt-2">{{ 'breeding' | label: 'autoCode' }}</p> }
-      <div class="card-flush mt-3">
-        <div class="row"><span class="row-main row-title">Mirage (jour)</span><gg-stepper [(value)]="p.candlingDay" [min]="1" [max]="60" label="Jour du mirage" /></div>
-        <div class="row"><span class="row-main row-title">Début d’éclosion</span><gg-stepper [(value)]="p.hatchStartDay" [min]="2" [max]="60" label="Jour d’éclosion" /></div>
-        <div class="row"><span class="row-main row-title">Arrêt des retournements</span><gg-stepper [(value)]="p.turningStopDay" [min]="1" [max]="60" label="Arrêt des retournements" /></div>
-        <div class="row"><span class="row-main row-title">Clôture (jour)</span><gg-stepper [(value)]="p.closeDay" [min]="2" [max]="70" label="Jour de clôture" /></div>
+    @if (session.canWrite()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="edit(null)">Nouvelle race</button></div> }
+    <gg-sheet [(open)]="open" [title]="editing()?.name ?? 'Nouvelle race'">
+      <gg-text-field label="Nom" icon="hen" [(value)]="name" [maxlength]="80" [hint]="editing() ? null : ('breeding' | label: 'autoCode')" />
+      <h3 class="label mt-4">Jours de couvaison</h3>
+      <div class="card-flush">
+        <div class="row"><span class="row-main row-title">Mirage</span><gg-stepper [(value)]="p.candlingDay" [min]="1" [max]="60" label="Jour du mirage" /></div>
+        <div class="row"><span class="row-main row-title">Fin des retournements</span><gg-stepper [(value)]="p.turningStopDay" [min]="1" [max]="60" label="Arrêt des retournements" /></div>
+        <div class="row"><span class="row-main row-title">Éclosion</span><gg-stepper [(value)]="p.hatchStartDay" [min]="2" [max]="60" label="Jour d’éclosion" /></div>
+        <div class="row"><span class="row-main row-title">Clôture</span><gg-stepper [(value)]="p.closeDay" [min]="2" [max]="70" label="Jour de clôture" /></div>
       </div>
-      <button class="btn btn-primary mt-4" [disabled]="!name.trim()" (click)="submit()">Enregistrer</button>
+      <button class="btn btn-primary mt-4" [disabled]="!name().trim() || save.isPending()" (click)="submit()">Enregistrer</button>
     </gg-sheet>
   `,
 })
@@ -46,13 +47,17 @@ export class BreedsPage {
   protected readonly q = query<Breed[]>(() => ['breeds'], () => '/breeds');
   protected readonly open = signal(false);
   protected readonly editing = signal<Breed | null>(null);
-  protected name = '';
+  protected readonly name = signal('');
   protected readonly p = { candlingDay: signal(7), hatchStartDay: signal(21), turningStopDay: signal(18), closeDay: signal(24) };
-  private readonly save = command((api, x: { id: string | null; body: object; version?: number }) => (x.id ? api.patch(`/breeds/${x.id}`, x.body, x.version) : api.post('/breeds', x.body)), { success: () => 'Race enregistrée' });
+  protected readonly save = command((api, x: { id: string | null; body: object; version?: number }) => (x.id ? api.patch(`/breeds/${x.id}`, x.body, x.version) : api.post('/breeds', x.body)), { success: () => 'Race enregistrée' });
+
+  protected days(b: Breed) {
+    return [{ label: 'Mirage', day: b.params.candlingDay }, { label: 'Tourner', day: b.params.turningStopDay }, { label: 'Éclosion', day: b.params.hatchStartDay }, { label: 'Clôture', day: b.params.closeDay }];
+  }
 
   edit(b: Breed | null) {
     this.editing.set(b);
-    this.name = b?.name ?? '';
+    this.name.set(b?.name ?? '');
     const params = b?.params ?? { ...STARTER_BREED_PARAMS, maturityDays: 180 };
     this.p.candlingDay.set(params.candlingDay);
     this.p.hatchStartDay.set(params.hatchStartDay);
@@ -64,6 +69,6 @@ export class BreedsPage {
   submit() {
     const b = this.editing();
     const params = { ...(b?.params ?? { ...STARTER_BREED_PARAMS, maturityDays: 180 }), candlingDay: this.p.candlingDay(), hatchStartDay: this.p.hatchStartDay(), turningStopDay: this.p.turningStopDay(), closeDay: this.p.closeDay() };
-    this.save.mutate({ id: b?.id ?? null, body: { name: this.name.trim(), params }, version: b?.meta.version }, { onSuccess: () => this.open.set(false) });
+    this.save.mutate({ id: b?.id ?? null, body: { name: this.name().trim(), params }, version: b?.meta.version }, { onSuccess: () => this.open.set(false) });
   }
 }

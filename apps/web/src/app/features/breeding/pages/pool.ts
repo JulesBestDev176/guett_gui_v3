@@ -1,140 +1,124 @@
 import { estimateHatchDate, type PurchaseAgeUnit } from '../data-access/purchase-age';
-import { diffDays } from '@guettgui/domain';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import type { Breed, BreederPool, BreederPoolEventDto } from '@guettgui/contracts';
+import { addDays, diffDays } from '@guettgui/domain';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { Breed, BreederPool, BreederPoolEventDto, LayingDay } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { AuditMeta, Icon, PageHeader, Sheet, StateView, Stepper } from '../../../shared/ui';
+import { Art, AuditMeta, Chips, DateField, Icon, PageHeader, SelectField, Sheet, StateView, Stepper, TextField, type Option } from '../../../shared/ui';
 
 type ExitSex = 'MALE' | 'FEMALE' | 'MIXED';
 type ExitType = 'DEATH' | 'SALE' | 'CULLED';
 
 @Component({
   selector: 'gg-pool',
-  imports: [FormsModule, Icon, PageHeader, Sheet, StateView, Stepper, AuditMeta],
+  imports: [Art, AuditMeta, Chips, DateField, Icon, PageHeader, RouterLink, SelectField, Sheet, StateView, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="breedName()" backTo="/reproducteurs" />
     <div class="page">
       @if (q.data(); as p) {
-        <div class="card">
-          <div class="flex items-baseline justify-between">
-            <p><span class="tnum text-[32px] font-semibold">{{ p.total }}</span> <span class="text-text">sujets</span></p>
-            <span class="badge">{{ p.status === 'ACTIVE' ? 'Actif' : 'Ferme' }}</span>
+        <section class="hero">
+          @if (p.noMale) { <span class="hero-tag hero-tag-soon">Sans coq</span> }
+          @else if (p.ratioStatus && p.ratioStatus !== 'OK') { <span class="hero-tag hero-tag-soon">{{ ratioLabel(p) }}</span> }
+          <gg-art name="hens" [size]="84" class="hero-art" />
+          <p class="hero-value">{{ p.total }} <small>sujet{{ p.total > 1 ? 's' : '' }}</small></p>
+          <p class="hero-sub">{{ p.males }} coq{{ p.males > 1 ? 's' : '' }} et {{ p.females }} poule{{ p.females > 1 ? 's' : '' }}</p>
+        </section>
+        @if (session.canWrite()) {
+          <div class="actions">
+            <a routerLink="/oeufs/ponte" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="egg" [size]="21" /></span>Ponte</a>
+            <button type="button" class="action" (click)="openAdd()"><span class="tile"><gg-icon name="plus" [size]="21" /></span>Ajouter</button>
+            <button type="button" class="action" (click)="openExit()"><span class="tile"><gg-icon name="minus" [size]="21" /></span>Sortie</button>
+            <a routerLink="/sante/episodes/nouveau" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="heart" [size]="21" /></span>Problème</a>
           </div>
-          <dl class="dl mt-3">
-            <dt>Coqs</dt><dd>{{ p.males }}</dd>
-            <dt>Poules</dt><dd>{{ p.females }}</dd>
-            @if (ratioLabel(p); as lbl) { <dt>Ratio</dt><dd [class.text-good]="p.ratioStatus === 'OK'" [class.text-soon]="p.ratioStatus !== 'OK'">{{ lbl }}</dd> }
-          </dl>
-          @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les œufs ne seront pas fécondables.</p> }
-          @if (session.canWrite()) {
-            <div class="mt-4 grid grid-cols-2 gap-3">
-              <button type="button" class="choice !items-center !text-center text-[14px]" (click)="openAdd()"><gg-icon name="plus" />Ajouter</button>
-              <button type="button" class="choice !items-center !text-center text-[14px]" (click)="openExit()"><gg-icon name="minus" />Sortie</button>
-            </div>
-          }
+        }
+        @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les œufs ne donneront pas de poussins.</p> }
+
+        <h2 class="section-title">Ponte de la semaine</h2>
+        <div class="card !px-0 !pb-0">
+          <ul class="week">
+            @for (d of week(); track d.date) {
+              <li [class.on]="d.today"><b>{{ d.count ?? '?' }}</b><i [style.height.px]="d.height"></i><span aria-hidden="true">{{ d.letter }}</span><span class="sr-only">{{ fmt.day(d.date, { relative: false }) }}</span></li>
+            }
+          </ul>
         </div>
+
+        @if (p.males) {
+          <h2 class="section-title">Équilibre</h2>
+          <dl class="facts !mt-0">
+            <div><dt>Poules par coq</dt><dd>{{ fmt.number(p.females / p.males, 1) }}</dd></div>
+            @if (ratioLabel(p); as r) { <div><dt>Avis</dt><dd>{{ r }}</dd></div> }
+          </dl>
+        }
 
         <h2 class="section-title">Historique</h2>
         <div class="card-flush">
           @for (e of p.events; track e.id) {
-            <button type="button" class="row !min-h-14 w-full text-left text-[15px]" [disabled]="!session.canWrite()" (click)="openEdit(e)">
+            <button type="button" class="row w-full text-left" [disabled]="!session.canWrite()" (click)="openEdit(e)">
+              <span class="tile"><gg-icon [name]="['DEATH', 'SALE', 'CULLED'].includes(e.type) ? 'minus' : 'hen'" [size]="21" /></span>
               <span class="row-main">
-                <span class="block font-medium">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ' · ' + (e.sex === 'MALE' ? 'Coqs' : 'Poules') : '' }}{{ e.subGroup ? ' · ' + e.subGroup : '' }}{{ e.reason ? ' · ' + e.reason : '' }}</span>
-                <span class="row-sub block">{{ fmt.day(e.date) }} · par {{ e.by.name }}</span>
+                <span class="row-title block">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ', ' + (e.sex === 'MALE' ? 'coqs' : 'poules') : '' }}{{ e.subGroup ? ', ' + e.subGroup : '' }}{{ e.reason ? ', ' + e.reason : '' }}</span>
+                <span class="row-sub block">{{ fmt.day(e.date) }}, par {{ e.by.name }}</span>
                 @if (e.hatchedOn; as birth) {
-                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} · {{ ageLabel(birth) }}</span>
+                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} : {{ ageLabel(birth) }}</span>
                 } @else if (e.type === 'PURCHASE' || e.type === 'BORN') {
                   <span class="row-sub block">Âge non renseigné</span>
                 }
               </span>
               <b class="tnum" [class.text-bad]="['DEATH', 'SALE', 'CULLED'].includes(e.type)" [class.text-good]="['PURCHASE', 'BORN'].includes(e.type)">
-                {{ ['DEATH', 'SALE', 'CULLED'].includes(e.type) ? '-' : '+' }}{{ e.quantity }}
+                {{ ['DEATH', 'SALE', 'CULLED'].includes(e.type) ? '−' : '+' }}{{ e.quantity }}
               </b>
               <gg-icon name="edit" [size]="16" color="var(--color-dash)" class="ml-1 shrink-0" />
             </button>
           }
-          @empty { <p class="p-4 text-detail">Aucun evenement</p> }
+          @empty { <p class="p-4 text-detail">Aucun événement</p> }
         </div>
         <gg-audit-meta [meta]="p.meta" />
       } @else { <gg-state kind="loading" /> }
     </div>
 
     <gg-sheet [(open)]="addOpen" title="Ajouter des reproducteurs">
-      <label class="label" for="add-origin">Origine</label>
-      <select id="add-origin" class="field min-w-0" [(ngModel)]="addType">
-        <option value="PURCHASE">Achat</option>
-        <option value="BORN">Nés ici</option>
-      </select>
-      <label class="label mt-3" for="add-date">{{ addType === 'PURCHASE' ? 'Date d’achat' : 'Date d’éclosion' }}</label>
-      <input id="add-date" class="field block min-w-0 max-w-full" type="date" [max]="fmt.today()" [(ngModel)]="addDate" />
+      <gg-chips [options]="origins" [value]="addType" (valueChange)="addType = $event ?? addType" label="Origine" />
+      <gg-date-field class="mt-3" [label]="addType === 'PURCHASE' ? 'Date d’achat' : 'Date d’éclosion'" [(value)]="addDate" [max]="fmt.today()" />
       @if (addType === 'PURCHASE') {
-        <div class="mt-3 flex flex-wrap items-baseline gap-x-2">
-          <label class="label !mb-0" for="purchase-age">Âge à l’achat</label>
-          <span class="hint">Facultatif</span>
+        <div class="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] gap-2">
+          <gg-text-field label="Âge à l’achat" inputmode="numeric" [value]="purchaseAge === null ? '' : '' + purchaseAge" (valueChange)="purchaseAge = $event.trim() === '' ? null : +$event" [error]="estimatedHatchDate() === null ? 'Un nombre entier' : null" [hint]="purchaseAge === null ? 'Facultatif' : null" />
+          <gg-select-field label="Unité" [options]="ageUnits" [value]="purchaseAgeUnit" (valueChange)="purchaseAgeUnit = $any($event)" />
         </div>
-        <div class="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)] items-stretch gap-2">
-          <input id="purchase-age" class="field min-w-0" type="number" inputmode="numeric" min="0" step="1" [(ngModel)]="purchaseAge" />
-          <select id="purchase-unit" class="field min-w-0" aria-label="Unité de l’âge" [(ngModel)]="purchaseAgeUnit">
-            <option value="days">Jours</option>
-            <option value="months">Mois</option>
-          </select>
-        </div>
-        @if (estimatedHatchDate() === null) { <p class="hint mt-1">Indiquez un âge entier valide.</p> }
       }
       <div class="card-flush mt-3">
         <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
         <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
       </div>
       <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && estimatedHatchDate() === null) || addCmd.isPending()" (click)="add()">
-        {{ addCmd.isPending() ? 'Enregistrement...' : 'Ajouter' }}
+        {{ addCmd.isPending() ? 'Enregistrement…' : 'Ajouter' }}
       </button>
     </gg-sheet>
 
     <gg-sheet [(open)]="exitOpen" title="Enregistrer une sortie">
-      <label class="label" for="exit-date">
-        Date
-        <input id="exit-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="exitDate" />
-      </label>
+      <gg-chips [options]="exitTypes" [value]="exitType" (valueChange)="exitType = $event ?? exitType" label="Type de sortie" />
       <div class="card-flush mt-3">
         <div class="row"><span class="row-main row-title">Nombre</span><gg-stepper [(value)]="exitQty" [min]="1" label="Nombre" /></div>
       </div>
-      <select class="field mt-3" [(ngModel)]="exitSex" aria-label="Sexe">
-        <option value="MALE">Coqs</option>
-        <option value="FEMALE">Poules</option>
-        <option value="MIXED">Mixte</option>
-      </select>
-      <select class="field mt-2" [(ngModel)]="exitType" aria-label="Type de sortie">
-        <option value="DEATH">Décès</option>
-        <option value="SALE">Vente</option>
-        <option value="CULLED">Reforme (vieillesse, faible ponte...)</option>
-      </select>
-      <input class="field mt-2" [(ngModel)]="exitReason" placeholder="Motif (ex. : vieillesse, maladie, accident)" />
+      <gg-select-field class="mt-3" label="Sexe" [options]="sexes" [value]="exitSex" (valueChange)="exitSex = $any($event)" />
+      <gg-date-field class="mt-3" label="Date" [(value)]="exitDate" [max]="fmt.today()" />
+      <gg-text-field class="mt-3" label="Motif" hint="Par exemple : vieillesse, maladie, accident" [maxlength]="500" [(value)]="exitReason" />
       <button class="btn btn-primary mt-4" [disabled]="!exitDate || exitCmd.isPending()" (click)="exit()">
-        {{ exitCmd.isPending() ? 'Enregistrement...' : 'Enregistrer' }}
+        {{ exitCmd.isPending() ? 'Enregistrement…' : 'Enregistrer' }}
       </button>
     </gg-sheet>
 
     <gg-sheet [(open)]="editOpen" [title]="'Corriger : ' + eventLabel(editEvent()?.type ?? '')">
       @if (editEvent(); as e) {
-        <p class="hint mb-3">Saisie originale : {{ e.quantity }} · {{ e.sex === 'MALE' ? 'Coqs' : e.sex === 'FEMALE' ? 'Poules' : 'Mixte' }} · {{ fmt.day(e.date) }}{{ e.reason ? ' · ' + e.reason : '' }}</p>
-        <label class="label" for="edit-date">Date</label>
-        <input id="edit-date" class="field mt-1" type="date" [max]="fmt.today()" [(ngModel)]="editDate" />
-        <label class="label mt-3" for="edit-qty">Nombre</label>
-        <input id="edit-qty" class="field mt-1" type="number" inputmode="numeric" min="1" max="999999" step="1" [(ngModel)]="editQty" />
-        <select class="field mt-2" [(ngModel)]="editSex" aria-label="Sexe">
-          <option value="MALE">Coqs</option>
-          <option value="FEMALE">Poules</option>
-          @if (['DEATH', 'SALE', 'CULLED'].includes(e.type)) {
-            <option value="MIXED">Mixte</option>
-          }
-        </select>
-        <input class="field mt-3" [(ngModel)]="editReason" maxlength="500" aria-label="Motif de la correction" placeholder="Motif de la correction (facultatif)" />
+        <p class="hint mb-3">Au départ : {{ e.quantity }} {{ e.sex === 'MALE' ? 'coqs' : e.sex === 'FEMALE' ? 'poules' : 'sujets' }}, {{ fmt.day(e.date) }}{{ e.reason ? ', ' + e.reason : '' }}</p>
+        <gg-date-field label="Date" [(value)]="editDate" [max]="fmt.today()" />
+        <gg-text-field class="mt-3" label="Nombre" inputmode="numeric" [value]="'' + editQty" (valueChange)="editQty = +$event" />
+        <gg-select-field class="mt-3" label="Sexe" [options]="['DEATH', 'SALE', 'CULLED'].includes(e.type) ? sexes : sexes.slice(0, 2)" [value]="editSex" (valueChange)="editSex = $any($event)" />
+        <gg-text-field class="mt-3" label="Motif de la correction" hint="Facultatif" [maxlength]="500" [(value)]="editReason" />
         <button class="btn btn-primary mt-4" [disabled]="!canSaveEdit() || editCmd.isPending()" (click)="saveEdit()">
-          {{ editCmd.isPending() ? 'Enregistrement...' : 'Corriger' }}
+          {{ editCmd.isPending() ? 'Enregistrement…' : 'Corriger' }}
         </button>
       }
     </gg-sheet>
@@ -146,6 +130,24 @@ export class PoolPage {
   readonly id = input.required<string>();
   protected readonly q = query<BreederPool>(() => ['breeder-pool', this.id()], () => `/breeder-pools/${this.id()}`);
   private readonly breedsQ = query<Breed[]>(() => ['breeds'], () => '/breeds');
+  protected readonly origins: Option<'PURCHASE' | 'BORN'>[] = [{ value: 'PURCHASE', label: 'Achat' }, { value: 'BORN', label: 'Nés ici' }];
+  protected readonly ageUnits = [{ value: 'days', label: 'Jours' }, { value: 'months', label: 'Mois' }];
+  protected readonly exitTypes: Option<ExitType>[] = [{ value: 'DEATH', label: 'Décès' }, { value: 'SALE', label: 'Vente' }, { value: 'CULLED', label: 'Réforme' }];
+  protected readonly sexes = [{ value: 'MALE', label: 'Coqs' }, { value: 'FEMALE', label: 'Poules' }, { value: 'MIXED', label: 'Les deux' }];
+  private readonly laying = query<LayingDay[]>(() => ['eggs', 'laying', 7], () => '/eggs/laying', () => ({ days: 7 }));
+  /** Sept derniers jours pour la race du groupe ; un jour sans saisie n'est pas un zéro. */
+  protected readonly week = computed(() => {
+    const breedId = this.q.data()?.breedId;
+    const today = this.fmt.today();
+    const rows = (this.laying.data() ?? []).filter((d) => d.breedId === breedId);
+    const max = Math.max(1, ...rows.map((d) => d.collected));
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(today, i - 6);
+      const count = rows.find((d) => d.date === date)?.collected ?? null;
+      const letter = new Intl.DateTimeFormat(this.fmt.locale(), { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+      return { date, count, letter, today: date === today, height: count === null ? 2 : Math.max(4, Math.round((count / max) * 62)) };
+    });
+  });
   protected readonly addOpen = signal(false);
   protected readonly exitOpen = signal(false);
   protected readonly malesToAdd = signal(0);
@@ -168,7 +170,7 @@ export class PoolPage {
 
   protected readonly addCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/add`, body),
-    { success: () => 'Ajoute' },
+    { success: () => 'Ajouté' },
   );
   protected readonly exitCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/exits`, body),
@@ -176,7 +178,7 @@ export class PoolPage {
   );
   protected readonly editCmd = command(
     (api, body: object) => api.patch(`/breeder-pools/${this.id()}/events/${this.editEvent()?.id}`, body),
-    { success: () => 'Evenement corrige' },
+    { success: () => 'Événement corrigé' },
   );
 
   ratioLabel(p: BreederPool): string {
@@ -188,8 +190,8 @@ export class PoolPage {
 
   breedName(): string {
     const p = this.q.data();
-    if (!p) return 'Pool';
-    return this.breedsQ.data()?.find((b) => b.id === p.breedId)?.name ?? 'Pool';
+    if (!p) return 'Reproducteurs';
+    return this.breedsQ.data()?.find((b) => b.id === p.breedId)?.name ?? 'Reproducteurs';
   }
 
   eventLabel(type: string): string {

@@ -1,85 +1,110 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Order } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { AuditMeta, Icon, PageHeader, Segmented, Sheet, StateView, Stepper, type Option } from '../../../shared/ui';
-import { methodsQuery, whatsappLink } from '../data-access/sales';
+import { Art, AuditMeta, Chips, DateField, Icon, MoneyField, PageHeader, Sheet, StateView, Stepper, TextField, type Option } from '../../../shared/ui';
+import { methodsQuery, orderSummary, productArt, whatsappLink } from '../data-access/sales';
 
 @Component({
   selector: 'gg-order',
-  imports: [FormsModule, RouterLink, AuditMeta, Icon, PageHeader, Segmented, Sheet, StateView, Stepper, LabelPipe],
+  imports: [Art, AuditMeta, Chips, DateField, Icon, LabelPipe, MoneyField, PageHeader, RouterLink, Sheet, StateView, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header [title]="q.data()?.code ?? 'Commande'" />
+    <gg-page-header [title]="q.data() ? 'Commande ' + shortCode(q.data()!.code) : 'Commande'" />
     <div class="page !pb-40">
       @if (q.data(); as o) {
-        <div class="card">
-          <div class="flex items-start justify-between gap-3">
-            <a [routerLink]="['/clients', o.customerId]" class="min-w-0"><h2 class="truncate text-[20px] font-semibold">{{ o.customerName }}</h2><p class="text-text">{{ o.customerPhone ?? '' }}</p></a>
-            <span class="badge" [class.badge-bad]="o.isLate" [class.badge-good]="o.status === 'DELIVERED'">{{ o.isLate ? 'En retard' : ('order' | label: o.status) }}</span>
-          </div>
-          <p class="mt-2 text-[15px] text-text">Pour {{ fmt.day(o.wantedOn) }} · prise par {{ o.takenBy.name }}</p>
+        <section class="hero">
+          @if (o.isLate) { <span class="hero-tag hero-tag-late">En retard</span> }
+          @else if (o.status === 'DELIVERED' && o.restMinor > 0) { <span class="hero-tag hero-tag-soon">Reste à payer</span> }
+          @else if (open()) { <span class="hero-tag">{{ fmt.day(o.wantedOn) }}</span> }
+          @else { <span class="hero-tag">{{ 'order' | label: o.status }}</span> }
+          <gg-art [name]="heroArt()" [size]="96" class="hero-art" />
+          <p class="hero-value">{{ fmt.number(quantity()) }} <small>{{ unitName() }}</small></p>
+          <p class="hero-sub">{{ o.lines.length === 1 ? o.lines[0]!.label : o.lines.length + ' articles' }}<br />{{ o.status === 'DELIVERED' ? 'Livrée' : 'Pour' }} le {{ fmt.day(lastDelivery() ?? o.wantedOn, { relative: false }) }}</p>
+        </section>
+
+        @if (o.status !== 'CANCELLED') {
+          <ol class="relative m-0 mt-4 grid list-none grid-cols-3 p-0" aria-label="Étapes">
+            <span class="absolute left-[16.6%] right-[16.6%] top-[20px] border-t-2 border-dotted border-[#93d9ac]" aria-hidden="true"></span>
+            @for (s of steps(); track s.label) {
+              <li class="relative flex flex-col items-center text-center">
+                <span class="egg-shape flex h-[42px] w-[35px] items-center justify-center" [class]="s.state === 'done' ? 'bg-deep text-white' : s.state === 'late' ? 'bg-now text-now-ink' : 'border-[1.5px] border-line-strong bg-white text-text'"><gg-icon [name]="s.state === 'done' ? 'check' : s.icon" [size]="17" [stroke]="s.state === 'done' ? 2.4 : 1.8" /></span>
+                <span class="mt-1.5 text-[13.5px] font-semibold">{{ s.label }}</span>
+                <span class="tnum text-[13px] text-text">{{ s.note }}</span>
+              </li>
+            }
+          </ol>
+        }
+
+        <div class="actions">
+          @if (session.canWrite() && payable()) { <button type="button" class="action" (click)="openPay()"><span class="tile"><gg-icon name="cash" [size]="21" /></span>Paiement</button> }
           @if (o.customerPhone) {
-            <div class="mt-3 flex gap-2">
-              <a class="btn btn-outline flex-1" [href]="'tel:' + o.customerPhone"><gg-icon name="phone" [size]="20" />Appeler</a>
-              <a class="btn btn-outline flex-1" [href]="wa()" target="_blank" rel="noopener"><gg-icon name="share" [size]="20" />WhatsApp</a>
-            </div>
+            <a class="action" [href]="wa()" target="_blank" rel="noopener"><span class="tile"><gg-icon name="speak" [size]="21" /></span>WhatsApp</a>
+            <a class="action" [href]="'tel:' + o.customerPhone.replaceAll(' ', '')"><span class="tile"><gg-icon name="phone" [size]="21" /></span>Appeler</a>
           }
         </div>
 
-        <h2 class="section-title">Articles</h2>
+        <h2 class="section-title">Argent</h2>
+        <div class="card">
+          <div class="flex items-baseline justify-between"><span>Payé</span><b class="tnum text-[20px]">{{ fmt.money(o.paidMinor) }}</b></div>
+          <div class="mt-2 h-2 overflow-hidden rounded-full bg-tile-2" aria-hidden="true"><div class="h-full rounded-full bg-brand" [style.width.%]="paidShare()"></div></div>
+          <div class="mt-3 flex items-baseline justify-between border-b border-line pb-2.5"><span>Total</span><b class="tnum text-[17px]">{{ fmt.money(o.totalMinor) }}</b></div>
+          <div class="mt-2.5 flex items-baseline justify-between"><span>Reste à payer</span><b class="tnum text-[20px] text-brand-text">{{ o.restMinor > 0 ? fmt.money(o.restMinor) : 'Rien' }}</b></div>
+        </div>
+
+        <h2 class="section-title">Client et articles</h2>
         <div class="card-flush">
+          <a [routerLink]="['/clients', o.customerId]" class="row">
+            <span class="tile"><gg-icon name="users" [size]="21" /></span>
+            <span class="row-main"><span class="row-title block">{{ o.customerName }}</span><span class="row-sub block">{{ o.customerPhone ?? 'Sans téléphone' }}</span></span>
+            <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
+          </a>
           @for (l of o.lines; track l.id) {
             <div class="row">
-              <span class="row-main"><span class="row-title block">{{ l.quantity }} × {{ l.label }}</span>
-                <span class="row-sub block">{{ fmt.money(l.unitPriceMinor) }} pièce{{ l.delivered ? ' · ' + l.delivered + ' livrés' : '' }}{{ l.reservedOn?.kind === 'WAITLIST' ? ' · liste d’attente' : l.reservedOn?.kind === 'BATCH' ? ' · sur une éclosion à venir' : '' }}</span></span>
-              <b class="tnum">{{ fmt.money(l.quantity * l.unitPriceMinor) }}</b>
+              <span class="tile"><gg-art [name]="productArt(l.product)" [size]="30" /></span>
+              <span class="row-main"><span class="row-title block">{{ l.quantity }} {{ l.label }}</span>
+                <span class="row-sub block">{{ fmt.money(l.unitPriceMinor) }} pièce{{ l.delivered ? ', ' + l.delivered + ' livrés' : '' }}{{ l.reservedOn?.kind === 'WAITLIST' ? ', en liste d’attente' : l.reservedOn?.kind === 'BATCH' ? ', éclosion à venir' : '' }}</span></span>
+              <b class="tnum shrink-0">{{ fmt.amount(l.quantity * l.unitPriceMinor) }}</b>
             </div>
           }
         </div>
-        <div class="card mt-3"><dl class="dl"><dt>Total</dt><dd>{{ fmt.money(o.totalMinor) }}</dd><dt>Payé</dt><dd class="text-good">{{ fmt.money(o.paidMinor) }}</dd><dt>Reste</dt><dd [class.text-soon]="o.restMinor > 0">{{ fmt.money(o.restMinor) }}</dd></dl></div>
 
-        @if (o.payments.length) {
-          <h2 class="section-title">Paiements</h2>
-          <div class="card-flush">
-            @for (p of o.payments; track p.id) {
-              <div class="row !min-h-14 text-[15px]" [class.opacity-50]="p.cancelledAt">
-                <span class="row-main"><span class="block font-medium">{{ fmt.money(p.amountMinor) }} · {{ p.methodLabel }}</span><span class="row-sub block">{{ fmt.day(p.date) }} · reçu par {{ p.receivedBy.name }}{{ p.reference ? ' · réf. ' + p.reference : '' }}{{ p.cancelledAt ? ' · annulé' : '' }}</span></span>
-              </div>
-            }
-          </div>
-        }
-        @if (o.deliveries.length) {
-          <h2 class="section-title">Livraisons</h2>
-          <div class="card-flush">
-            @for (d of o.deliveries; track d.id) {
-              <div class="row !min-h-14 text-[15px]"><gg-icon name="truck" /><span class="row-main">{{ deliveredCount(d.lines) }} livrés<span class="row-sub block">{{ fmt.day(d.date) }} · par {{ d.deliveredBy.name }}</span></span></div>
-            }
-          </div>
-        }
-        @if (session.canWrite() && open()) { <button class="btn btn-danger mt-6 w-full" (click)="sheet.set('cancel')">Annuler la commande</button> }
+        <h2 class="section-title">Historique</h2>
+        <div class="card-flush">
+          @for (d of o.deliveries; track d.id) {
+            <div class="row"><span class="tile"><gg-icon name="truck" [size]="21" /></span><span class="row-main"><span class="row-title block">{{ deliveredCount(d.lines) }} livrés</span><span class="row-sub block">{{ fmt.day(d.date, { relative: false }) }}, par {{ d.deliveredBy.name }}</span></span></div>
+          }
+          @for (p of o.payments; track p.id) {
+            <div class="row" [class.opacity-50]="p.cancelledAt">
+              <span class="tile"><gg-icon name="cash" [size]="21" /></span>
+              <span class="row-main"><span class="row-title block">{{ p.amountMinor < 0 ? 'Remboursé' : 'Paiement' }}, {{ p.methodLabel }}</span><span class="row-sub block">{{ fmt.day(p.date, { relative: false }) }}, par {{ p.receivedBy.name }}{{ p.reference ? ', réf. ' + p.reference : '' }}{{ p.cancelledAt ? ', annulé' : '' }}</span></span>
+              <b class="tnum shrink-0">{{ fmt.amount(p.amountMinor) }}</b>
+            </div>
+          }
+          <div class="row"><span class="tile"><gg-icon name="calendar" [size]="21" /></span><span class="row-main"><span class="row-title block">Commande prise</span><span class="row-sub block">{{ fmt.day(fmt.dateOf(o.meta.createdAt), { relative: false }) }}, par {{ o.takenBy.name }}</span></span></div>
+        </div>
+        @if (session.canWrite() && open()) { <button class="btn btn-danger mt-5 w-full" (click)="openCancel()">Annuler la commande</button> }
         <gg-audit-meta [meta]="o.meta" verb="Prise" />
       } @else { <gg-state kind="loading" /> }
     </div>
-    @if (session.canWrite() && open()) {
-      <div class="bottom-bar"><div class="flex gap-2">
-        <button class="btn btn-outline flex-1 !min-h-14" (click)="sheet.set('pay')"><gg-icon name="cash" [size]="20" />Paiement</button>
-        <button class="btn btn-primary flex-1 !w-auto" (click)="sheet.set('deliver')"><gg-icon name="truck" [size]="20" />Livrer</button>
-      </div></div>
+    @if (session.canWrite() && q.data()) {
+      @if (open()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="openDeliver()">Livrer {{ remaining() }} {{ unitName() }}</button></div> }
+      @else if (payable()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="openPay()">Encaisser {{ fmt.money(rest()) }}</button></div> }
     }
 
-    <gg-sheet [open]="sheet() !== null" (openChange)="!$event && sheet.set(null)" [title]="sheet() === 'pay' ? 'Paiement reçu' : sheet() === 'deliver' ? 'Livraison' : 'Annuler la commande'">
+    <gg-sheet [open]="sheet() !== null" (openChange)="!$event && sheet.set(null)" [title]="sheet() === 'pay' ? 'Noter un paiement' : sheet() === 'deliver' ? 'Livrer' : 'Annuler la commande'">
+      <p class="hint -mt-2 mb-3">{{ q.data()?.customerName }}</p>
       @switch (sheet()) {
         @case ('pay') {
-          <label class="label" for="amt">Montant</label>
-          <input id="amt" class="field tnum text-[22px]" inputmode="numeric" [(ngModel)]="amount" />
-          <div class="mt-3"><gg-segmented [options]="methodOptions()" [(value)]="methodId" label="Moyen de paiement" /></div>
-          @if (needsRef()) { <input class="field mt-3" placeholder="Référence de la transaction" [(ngModel)]="reference" /> }
-          <button class="btn btn-primary mt-4" [disabled]="!(+amount > 0) || !methodId()" (click)="pay()">Enregistrer {{ fmt.money(+amount || 0) }}</button>
+          <gg-money-field label="Montant reçu" fieldId="amt" [(value)]="amount" />
+          <h3 class="label mt-4">Payé avec</h3>
+          <gg-chips [options]="methodOptions()" [(value)]="methodId" label="Payé avec" />
+          @if (needsRef()) { <gg-text-field class="mt-3" label="Référence de la transaction" icon="tag" [(value)]="reference" /> }
+          <gg-date-field class="mt-3" label="Reçu le" [(value)]="date" [max]="fmt.today()" />
+          <button class="btn btn-primary mt-4" [disabled]="!amountMinor() || !methodId() || act.isPending()" (click)="pay()">Encaisser {{ fmt.money(amountMinor() ?? 0) }}</button>
         }
         @case ('deliver') {
           <div class="card-flush">
@@ -87,14 +112,23 @@ import { methodsQuery, whatsappLink } from '../data-access/sales';
               <div class="row"><span class="row-main"><span class="row-title block">{{ l.label }}</span><span class="row-sub block">{{ l.quantity - l.delivered }} à livrer</span></span><gg-stepper [value]="deliver()[l.id] ?? 0" (valueChange)="setDeliver(l.id, $event)" [max]="l.quantity - l.delivered" [label]="l.label" /></div>
             }
           </div>
-          <button class="btn btn-primary mt-4" [disabled]="!deliverTotal()" (click)="doDeliver()">Livrer {{ deliverTotal() }}</button>
+          <p class="hint mt-2 px-1">Le reste pourra être livré plus tard.</p>
+          <gg-date-field class="mt-3" label="Livré le" [(value)]="date" [max]="fmt.today()" />
+          <button class="btn btn-primary mt-4" [disabled]="!deliverTotal() || act.isPending()" (click)="doDeliver()">Livrer {{ deliverTotal() }}</button>
         }
         @case ('cancel') {
-          <input class="field" placeholder="Motif (obligatoire)" [(ngModel)]="cancelReason" />
+          <h3 class="label">Pourquoi</h3>
+          <gg-chips [options]="reasons" [(value)]="reasonKind" label="Pourquoi" />
+          @if (reasonKind() === 'OTHER') { <gg-text-field class="mt-3" label="Motif" icon="edit" [(value)]="cancelReason" [maxlength]="200" /> }
           @if ((q.data()?.paidMinor ?? 0) > 0) {
-            <label class="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5 accent-action" [(ngModel)]="refund" />Rembourser {{ fmt.money(q.data()!.paidMinor) }}</label>
+            <h3 class="label mt-4">L’avance déjà payée, {{ fmt.money(q.data()!.paidMinor) }}</h3>
+            <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="L’avance déjà payée">
+              <button type="button" role="radio" class="choice" [attr.aria-checked]="refund()" (click)="refund.set(true)"><b>Rembourser</b><span class="hint">Le client reprend son argent</span></button>
+              <button type="button" role="radio" class="choice" [attr.aria-checked]="!refund()" (click)="refund.set(false)"><b>Garder</b><span class="hint">Pour son prochain achat</span></button>
+            </div>
           }
-          <button class="btn btn-danger mt-4 w-full" [disabled]="cancelReason.trim().length < 3" (click)="cancel()">Annuler la commande</button>
+          <p class="hint mt-3">Ce qui était réservé redevient libre à la vente.</p>
+          <button class="btn btn-danger mt-4 w-full" [disabled]="reason().length < 3 || act.isPending()" (click)="cancel()">Annuler la commande</button>
         }
       }
     </gg-sheet>
@@ -104,31 +138,66 @@ export class OrderPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   readonly id = input.required<string>();
+  /** `?action=payer` ouvre directement le paiement (depuis la fiche du client). */
+  readonly action = input<string>();
+  protected readonly productArt = productArt;
   protected readonly q = query<Order>(() => ['order', this.id()], () => `/orders/${this.id()}`);
   private readonly methods = methodsQuery();
   protected readonly sheet = signal<'pay' | 'deliver' | 'cancel' | null>(null);
   protected readonly methodId = signal<string | null>(null);
   protected readonly deliver = signal<Record<string, number>>({});
-  protected amount = '';
-  protected reference = '';
-  protected cancelReason = '';
-  protected refund = true;
+  protected readonly amount = signal('');
+  protected readonly amountMinor = computed(() => this.fmt.parseMoney(this.amount()));
+  protected readonly reference = signal('');
+  protected readonly date = signal<string>(this.fmt.today());
+  protected readonly reasons: Option<string>[] = [{ value: 'Le client renonce', label: 'Le client renonce' }, { value: 'Plus de stock', label: 'Plus de stock' }, { value: 'Erreur de saisie', label: 'Erreur de saisie' }, { value: 'OTHER', label: 'Autre' }];
+  protected readonly reasonKind = signal<string | null>('Le client renonce');
+  protected readonly cancelReason = signal('');
+  protected readonly reason = computed(() => (this.reasonKind() === 'OTHER' ? this.cancelReason().trim() : (this.reasonKind() ?? '')));
+  protected readonly refund = signal(true);
+
+  private readonly lines = computed(() => this.q.data()?.lines ?? []);
+  protected readonly quantity = computed(() => this.lines().reduce((a, l) => a + l.quantity, 0));
+  protected readonly remaining = computed(() => this.lines().reduce((a, l) => a + l.quantity - l.delivered, 0));
+  protected readonly unitName = computed(() => {
+    const eggs = this.lines().filter((l) => l.product !== 'BIRD').length;
+    return eggs === this.lines().length ? 'œufs' : eggs ? 'articles' : 'sujets';
+  });
+  protected readonly heroArt = computed(() => (this.lines().every((l) => l.product !== 'BIRD') ? 'eggs' as const : 'chicks' as const));
+  protected readonly rest = computed(() => this.q.data()?.restMinor ?? 0);
+  protected readonly payable = computed(() => this.rest() > 0 && this.q.data()?.status !== 'CANCELLED');
+  protected readonly paidShare = computed(() => { const o = this.q.data(); return o && o.totalMinor > 0 ? Math.min(100, Math.max(0, (o.paidMinor / o.totalMinor) * 100)) : 0; });
+  protected readonly lastDelivery = computed(() => (this.q.data()?.status === 'DELIVERED' ? this.q.data()!.deliveries.map((d) => d.date).sort().at(-1) : undefined));
+
+  protected readonly steps = computed(() => {
+    const o = this.q.data();
+    if (!o) return [];
+    const delivered = o.status === 'DELIVERED';
+    const ready = delivered || o.lines.every((l) => l.reservedOn?.kind === 'LOT' || l.reservedOn?.kind === 'EGGS' || l.delivered >= l.quantity);
+    const short = (d: string) => this.fmt.day(d, { relative: false });
+    return [
+      { label: 'Commandée', icon: 'calendar' as const, state: 'done' as const, note: short(this.fmt.dateOf(o.meta.createdAt)) },
+      { label: 'Prête', icon: 'box' as const, state: ready ? ('done' as const) : ('todo' as const), note: ready ? 'Réservée' : 'Pas encore' },
+      { label: 'Livrée', icon: 'flag' as const, state: delivered ? ('done' as const) : o.isLate ? ('late' as const) : ('todo' as const), note: o.isLate ? 'En retard' : short(this.lastDelivery() ?? o.wantedOn) },
+    ];
+  });
   protected readonly open = computed(() => !!this.q.data() && !['DELIVERED', 'CANCELLED'].includes(this.q.data()!.status));
-  protected readonly methodOptions = computed<Option<string | null>[]>(() => (this.methods.data() ?? []).filter((m) => m.active).slice(0, 3).map((m) => ({ value: m.id, label: m.label.replace('Orange Money', 'Orange M.') })));
+  protected readonly methodOptions = computed<Option<string | null>[]>(() => (this.methods.data() ?? []).filter((m) => m.active).map((m) => ({ value: m.id, label: m.label })));
   protected readonly needsRef = computed(() => this.methods.data()?.find((m) => m.id === this.methodId())?.requiresReference ?? false);
   protected readonly deliverTotal = computed(() => Object.values(this.deliver()).reduce((a, b) => a + b, 0));
   protected readonly wa = computed(() => {
     const o = this.q.data();
     if (!o) return '';
-    return whatsappLink(`Bonjour ${o.customerName}, votre commande ${o.code} (${o.lines.map((l) => l.quantity + ' ' + l.label).join(', ')}) est prévue ${this.fmt.day(o.wantedOn).toLowerCase()}. Reste à payer : ${this.fmt.money(o.restMinor)}.`, o.customerPhone);
+    return whatsappLink(`Bonjour ${o.customerName}, votre commande ${o.code} (${orderSummary(o)}) est prévue ${this.fmt.day(o.wantedOn).toLowerCase()}. Reste à payer : ${this.fmt.money(o.restMinor)}.`, o.customerPhone);
   });
-  private readonly act = command((api, x: { path: string; body: object }) => api.post(`/orders/${this.id()}/${x.path}`, x.body), { success: () => 'Enregistré' });
+  protected readonly act = command((api, x: { path: string; body: object }) => api.post(`/orders/${this.id()}/${x.path}`, x.body), { success: () => 'Enregistré' });
 
   constructor() {
+    let asked = false;
     effect(() => {
-      const o = this.q.data();
-      if (o && this.sheet() === 'pay' && !this.amount) this.amount = String(o.restMinor);
-      if (o && this.sheet() === 'deliver' && !this.deliverTotal()) this.deliver.set(Object.fromEntries(o.lines.map((l) => [l.id, l.quantity - l.delivered])));
+      if (asked || this.action() !== 'payer' || !this.payable() || !this.session.canWrite()) return;
+      asked = true;
+      untracked(() => this.openPay());
     });
     effect(() => { const m = this.methods.data(); if (m?.length && !this.methodId()) this.methodId.set(m[0]!.id); });
   }
@@ -139,15 +208,38 @@ export class OrderPage {
   setDeliver(id: string, v: number) {
     this.deliver.update((d) => ({ ...d, [id]: v }));
   }
-  private done = () => { this.sheet.set(null); this.amount = ''; this.reference = ''; this.deliver.set({}); };
+  /** « CMD-2026-0041 » → « 0041 ». */
+  shortCode(code: string) {
+    return code.split('-').at(-1) ?? code;
+  }
+
+  openPay() {
+    this.amount.set(this.fmt.amount(this.rest()));
+    this.reference.set('');
+    this.date.set(this.fmt.today());
+    this.sheet.set('pay');
+  }
+  openDeliver() {
+    this.deliver.set(Object.fromEntries(this.lines().map((l) => [l.id, l.quantity - l.delivered])));
+    this.date.set(this.fmt.today());
+    this.sheet.set('deliver');
+  }
+  openCancel() {
+    this.reasonKind.set('Le client renonce');
+    this.cancelReason.set('');
+    this.refund.set(true);
+    this.sheet.set('cancel');
+  }
+
+  private done = () => this.sheet.set(null);
   pay() {
-    this.act.mutate({ path: 'payments', body: { date: this.fmt.today(), amountMinor: Math.round(+this.amount), methodId: this.methodId(), reference: this.reference.trim() || undefined } }, { onSuccess: this.done });
+    this.act.mutate({ path: 'payments', body: { date: this.date(), amountMinor: this.amountMinor(), methodId: this.methodId(), reference: this.reference().trim() || undefined } }, { onSuccess: this.done });
   }
   doDeliver() {
     const lines = Object.entries(this.deliver()).filter(([, q]) => q > 0).map(([lineId, quantity]) => ({ lineId, quantity }));
-    this.act.mutate({ path: 'deliveries', body: { date: this.fmt.today(), lines } }, { onSuccess: this.done });
+    this.act.mutate({ path: 'deliveries', body: { date: this.date(), lines } }, { onSuccess: this.done });
   }
   cancel() {
-    this.act.mutate({ path: 'cancel', body: { reason: this.cancelReason.trim(), refund: this.refund } }, { onSuccess: this.done });
+    this.act.mutate({ path: 'cancel', body: { reason: this.reason(), refund: this.refund() } }, { onSuccess: this.done });
   }
 }

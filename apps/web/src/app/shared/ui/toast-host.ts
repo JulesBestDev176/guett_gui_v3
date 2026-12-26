@@ -10,12 +10,12 @@ import { Icon } from './icon';
   template: `
     <div class="contents" role="status" aria-live="polite">
       @for (t of toasts.list(); track t.id) {
-        <div class="pointer-events-auto flex w-full max-w-[528px] animate-sheet-up items-center gap-3 rounded-card px-4 py-3 text-[15px] text-white shadow-fab"
-          [class.bg-ink]="t.tone !== 'error'" [class.bg-bad]="t.tone === 'error'">
+        <div class="pointer-events-auto flex w-full max-w-[528px] animate-sheet-up items-center gap-3 rounded-[20px] px-4 py-3 text-[14.5px] font-semibold text-white shadow-fab"
+          [class.bg-deep]="t.tone !== 'error'" [class.bg-bad]="t.tone === 'error'">
           <gg-icon [name]="t.tone === 'error' ? 'warning' : t.tone === 'ok' ? 'check' : 'info'" [size]="20" />
           <span class="flex-1">{{ t.message }}</span>
           @if (t.action; as a) {
-            <button type="button" class="min-h-11 rounded-lg px-2 font-semibold text-now" (click)="a.run(); toasts.dismiss(t.id)">{{ a.label }}</button>
+            <button type="button" class="min-h-11 rounded-lg px-2 font-bold text-mint underline underline-offset-4" (click)="a.run(); toasts.dismiss(t.id)">{{ a.label }}</button>
           }
         </div>
       }

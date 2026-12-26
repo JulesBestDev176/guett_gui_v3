@@ -4,12 +4,12 @@ import type { ActivityItem, Alert } from '@guettgui/contracts';
 import { command, pagedQuery, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Session } from '../../../core/auth/session';
-import { Icon, PageHeader, StateView } from '../../../shared/ui';
+import { Avatar, Icon, PageHeader, StateView } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-alerts',
-  imports: [Pager, RouterLink, Icon, PageHeader, StateView],
+  imports: [Avatar, Icon, PageHeader, Pager, RouterLink, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Alertes" />
@@ -24,15 +24,15 @@ import { Pager } from '../../../shared/ui/pager';
       @else {
         <div class="flex flex-col gap-3">
           @for (a of q.data(); track a.id) {
-            <div class="card">
-              <a [routerLink]="a.route" class="flex items-start gap-3">
-                <gg-icon name="warning" [color]="a.severity === 'CRITICAL' ? 'var(--color-bad)' : a.severity === 'WARNING' ? 'var(--color-soon)' : 'var(--color-text)'" />
-                <span class="flex-1 font-medium">{{ a.title }}</span>
-                <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
+            <div class="card !p-3">
+              <a [routerLink]="a.route" class="flex items-center gap-3">
+                <span class="tile shrink-0" [class]="a.severity === 'CRITICAL' ? '!bg-now !text-now-ink' : a.severity === 'WARNING' ? '!bg-bad-tint !text-bad' : ''"><gg-icon name="warning" [size]="21" /></span>
+                <span class="flex-1 text-[15.5px] font-semibold leading-snug">{{ a.title }}</span>
+                <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
               </a>
               @if (session.canWrite()) {
                 <div class="mt-3 flex gap-2">
-                  <button class="btn btn-outline flex-1" (click)="done.mutate(a.id)">Traité</button>
+                  <button class="btn btn-soft flex-1" (click)="done.mutate(a.id)">Traité</button>
                   <button class="btn btn-outline flex-1" (click)="snooze.mutate(a.id)">Demain</button>
                 </div>
               }
@@ -40,7 +40,7 @@ import { Pager } from '../../../shared/ui/pager';
           }
         </div>
       }
-      <h2 class="section-title">Historique des alertes</h2>
+      <h2 class="section-title">Historique</h2>
       @if (history.isPending()) {
         <gg-state kind="loading" />
       } @else if (history.isError()) {
@@ -51,6 +51,7 @@ import { Pager } from '../../../shared/ui/pager';
         <div class="card-flush">
           @for (item of history.data() ?? []; track item.id) {
             <div class="row">
+              <gg-avatar [name]="item.actor.name" [size]="38" />
               <span class="row-main"><span class="row-title block">{{ item.actor.name }} {{ item.action }}</span><span class="row-sub">{{ fmt.when(item.at) }}</span></span>
             </div>
           } @empty { <p class="p-4 text-detail">Aucune alerte traitée ou reportée.</p> }

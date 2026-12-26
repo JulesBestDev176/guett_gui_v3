@@ -1,77 +1,62 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { StockItem } from '@guettgui/contracts';
 import { command, pagedQuery } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
-import { LabelPipe } from '../../../core/i18n/i18n';
-import { Icon, PageHeader, Sheet, StateView } from '../../../shared/ui';
+import { Format } from '../../../core/format/format';
+import { LabelPipe, injectOptions } from '../../../core/i18n/i18n';
+import { Art, Icon, PageHeader, SelectField, Sheet, StateView, TextField } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-stocks',
-  imports: [Pager, FormsModule, RouterLink, Icon, PageHeader, Sheet, StateView, LabelPipe],
+  imports: [Art, Icon, LabelPipe, PageHeader, Pager, RouterLink, SelectField, Sheet, StateView, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Stocks" />
     <div class="page">
       @if (q.isPending()) { <gg-state kind="loading" /> }
-      @else if (!q.data()?.length) { <gg-state title="Aucun article suivi" message="Ajoutez l'aliment, les vaccins et les produits a suivre." icon="box" /> }
+      @else if (!q.data()?.length) { <gg-state title="Aucun article suivi" message="Ajoutez l’aliment, les vaccins et les produits à suivre." icon="box" /> }
       @else {
         <div class="card-flush">
           @for (s of q.data(); track s.id) {
-            <a [routerLink]="['/stocks', s.id]" class="row !min-h-16">
-              <span class="row-icon">
-                <gg-icon name="box" [badge]="(s.openQty ?? s.openCount) > 0 ? 'warn' : null" />
-              </span>
+            <a [routerLink]="['/stocks', s.id]" class="row">
+              <span class="tile">@if (s.kind === 'FEED') { <gg-art name="feed" [size]="30" /> } @else { <gg-icon [name]="s.kind === 'VACCINE' || s.kind === 'MEDICINE' ? 'syringe' : 'box'" [size]="21" /> }</span>
               <span class="row-main">
                 <span class="row-title block">{{ s.name }}</span>
-                @if (s.openQty !== null) {
-                  @if (s.openQty > 0) { <span class="row-sub block text-soon">{{ s.openQty }} {{ 'unit' | label: s.unit }} en cours</span> }
-                  @else { <span class="row-sub block">Aucune quantité en cours</span> }
-                } @else {
-                  @if (s.openCount > 0) { <span class="row-sub block text-soon">{{ s.openCount }} {{ 'unit' | label: s.unit }} en cours</span> }
-                  @else { <span class="row-sub block">Aucune unité en cours</span> }
-                }
+                <span class="row-sub block">{{ (s.openQty ?? s.openCount) > 0 ? fmt.number(s.openQty ?? s.openCount, 3) + ' ' + (((s.openQty ?? s.openCount) < 2 ? 'unitOne' : 'unit') | label: s.unit) + ' en cours' : 'Rien en cours' }}</span>
               </span>
-              <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
+              @if (s.pendingCount > 0) { <span class="badge">{{ s.pendingCount }} en réserve</span> }
+              <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
             </a>
           }
         </div>
       }
       <gg-pager [page]="q.page" [hasNext]="q.hasNext()" [busy]="q.isPending()" />
-      @if (session.canWrite()) {
-        <button class="btn btn-outline mt-4 w-full" (click)="adding.set(true)"><gg-icon name="plus" [size]="20" />Suivre un article</button>
-      }
     </div>
+    @if (session.canWrite()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="adding.set(true)">Suivre un article</button></div> }
     <gg-sheet [(open)]="adding" title="Nouvel article">
-      <input class="field" placeholder="Nom (ex. : Aliment ponte)" [(ngModel)]="name" aria-label="Nom" />
-      <div class="mt-3 grid grid-cols-2 gap-3">
-        <select class="field" [(ngModel)]="kind" aria-label="Type">
-          @for (k of kinds; track k) { <option [value]="k">{{ 'stockKind' | label: k }}</option> }
-        </select>
-        <select class="field" [(ngModel)]="unit" aria-label="Unité">
-          @for (u of units; track u) { <option [value]="u">{{ 'unit' | label: u }}</option> }
-        </select>
-      </div>
-      <button class="btn btn-primary mt-4" [disabled]="!name.trim() || save.isPending()" (click)="create()">
-        {{ save.isPending() ? 'Ajout...' : 'Ajouter' }}
-      </button>
+      <gg-text-field label="Nom" icon="edit" hint="Par exemple : Aliment ponte" [(value)]="name" [maxlength]="120" />
+      <gg-select-field class="mt-3" label="Type" icon="tag" [options]="kinds" [(value)]="kind" />
+      <gg-select-field class="mt-3" label="Compté en" icon="scale" [options]="units" [(value)]="unit" />
+      <button class="btn btn-primary mt-5" [disabled]="!name().trim() || save.isPending()" (click)="create()">{{ save.isPending() ? 'Ajout…' : 'Ajouter' }}</button>
     </gg-sheet>
   `,
 })
 export class StocksPage {
+  protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
+  private readonly options = injectOptions();
   protected readonly q = pagedQuery<StockItem>(() => ['stock-items'], () => '/stock-items');
   protected readonly adding = signal(false);
-  protected name = '';
-  protected kind = 'FEED';
-  protected unit = 'BAG';
-  protected readonly kinds = ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER'];
-  protected readonly units = ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE'];
-  private readonly save = command((api, body: unknown) => api.post('/stock-items', body), { success: () => 'Article ajouté' });
+  protected readonly name = signal('');
+  protected readonly kind = signal<string>('FEED');
+  protected readonly unit = signal<string>('BAG');
+  protected readonly kinds = this.options('stockKind', ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER']);
+  protected readonly units = this.options('unit', ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE']);
+  protected readonly save = command((api, body: unknown) => api.post('/stock-items', body), { success: () => 'Article ajouté' });
 
   create() {
-    this.save.mutate({ name: this.name.trim(), kind: this.kind, unit: this.unit }, { onSuccess: () => { this.adding.set(false); this.name = ''; } });
+    this.save.mutate({ name: this.name().trim(), kind: this.kind(), unit: this.unit() }, { onSuccess: () => { this.adding.set(false); this.name.set(''); } });
   }
 }

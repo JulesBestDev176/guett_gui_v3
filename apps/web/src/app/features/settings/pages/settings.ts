@@ -18,9 +18,9 @@ import { Icon, PageHeader, type IconName } from '../../../shared/ui';
         @for (l of links; track l.path) {
           @if (!l.admin || session.isAdmin()) {
             <a [routerLink]="l.path" class="row">
-              <span class="row-icon"><gg-icon [name]="l.icon" /></span>
+              <span class="tile"><gg-icon [name]="l.icon" [size]="21" /></span>
               <span class="row-main"><span class="row-title block">{{ l.label }}</span><span class="row-sub block">{{ l.sub }}</span></span>
-              <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
+              <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
             </a>
           }
         }

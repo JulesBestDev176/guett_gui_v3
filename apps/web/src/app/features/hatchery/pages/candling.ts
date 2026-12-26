@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { IncubationBatch } from '@guettgui/contracts';
-import { placesFreedByCandling } from '@guettgui/domain';
+import { placesFreedByCandling, type LocalDate } from '@guettgui/domain';
 import { Outbox } from '../../../core/offline/outbox';
 import { command } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, StateView, Stepper, type IconName } from '../../../shared/ui';
+import { DateField, Icon, PageHeader, StateView, Stepper, type IconName } from '../../../shared/ui';
 import { batchQuery } from '../data-access/hatchery';
 
 /** Maquette « Mirage » : quatre compteurs, total qui doit tomber juste, fécondité et places libérées. */
 @Component({
   selector: 'gg-candling',
-  imports: [Icon, PageHeader, StateView, Stepper],
+  imports: [DateField, Icon, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="'Mirage · n° ' + (q.data()?.number ?? '')" />
@@ -23,26 +23,27 @@ import { batchQuery } from '../data-access/hatchery';
         <div class="card-flush">
           @for (r of rows; track r.key) {
             <div class="row">
-              <span class="row-icon"><gg-icon [name]="r.icon" /></span>
+              <span class="tile"><gg-icon [name]="r.icon" [size]="22" /></span>
               <span class="row-main"><span class="row-title block">{{ r.label }}</span><span class="row-sub block">{{ r.hint }}</span></span>
               <gg-stepper [value]="counts()[r.key]" (valueChange)="set(r.key, $event)" [max]="b.present" [label]="r.label" />
             </div>
           }
         </div>
-        <div class="card mt-3 flex items-center justify-between" [class.!border-bad]="total() !== b.present" [class.!bg-bad-tint]="total() !== b.present">
-          <span class="text-[15px]" [class.text-bad]="total() !== b.present">{{ total() === b.present ? 'Le compte est bon' : 'Le total doit faire ' + b.present }}</span>
-          <span class="tnum text-[22px] font-semibold" [class.text-bad]="total() !== b.present" [class.text-good]="total() === b.present">{{ total() }} / {{ b.present }}</span>
+        <div class="mt-3 flex items-center justify-between rounded-[18px] px-4 py-3" [class]="total() === b.present ? 'bg-brand-tint-2' : 'bg-bad-tint'">
+          <span class="font-semibold" [class.text-bad]="total() !== b.present" [class.text-deep]="total() === b.present">{{ total() === b.present ? 'Le compte est bon' : 'Le total doit faire ' + b.present }}</span>
+          <span class="tnum font-bold" [class.text-bad]="total() !== b.present" [class.text-deep]="total() === b.present">{{ total() }} / {{ b.present }}</span>
         </div>
         @if (total() === b.present && total() > 0) {
-          <div class="mt-3 grid grid-cols-2 gap-3">
-            <div class="kpi"><span class="kpi-label">Fécondité</span><span class="kpi-value">{{ fmt.percent(counts().fertile / total()) }}</span><span class="text-[13px] text-detail">{{ counts().fertile }}/{{ total() }}</span></div>
-            <div class="kpi"><span class="kpi-label">Places libérées</span><span class="kpi-value text-good">+{{ freed() }}</span><span class="text-[13px] text-detail">clairs et morts retirés</span></div>
-          </div>
+          <dl class="facts">
+            <div><dt>Fécondité</dt><dd>{{ fmt.percent(counts().fertile / total()) }}</dd></div>
+            <div><dt>Places libérées</dt><dd>+{{ freed() }}</dd></div>
+          </dl>
         }
+        @if (canCandle()) { <gg-date-field class="mt-3" label="Date du mirage" [(value)]="date" [min]="b.calendar.candlingOn" [max]="fmt.today()" /> }
         @if (counts().doubtful > 0) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Les douteux restent en couveuse ; vous pourrez les retirer plus tard.</p> }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canCandle() || total() !== (q.data()?.present ?? -1) || save.isPending() || save.isSuccess()" (click)="submit()">Enregistrer</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canCandle() || total() !== (q.data()?.present ?? -1) || save.isPending() || save.isSuccess()" (click)="submit()">Enregistrer le mirage</button></div>
   `,
 })
 export class CandlingPage {
@@ -55,6 +56,7 @@ export class CandlingPage {
     const batch = this.q.data();
     return !!batch && this.fmt.today() >= batch.calendar.candlingOn;
   });
+  protected readonly date = signal<LocalDate>(this.fmt.today());
   protected readonly rows: Array<{ key: 'fertile' | 'clear' | 'dead' | 'doubtful'; label: string; hint: string; icon: IconName }> = [
     { key: 'fertile', label: 'Fécondés', hint: 'Veines visibles', icon: 'eggFertile' },
     { key: 'clear', label: 'Clairs', hint: 'Rien dedans, retirés', icon: 'egg' },
@@ -81,6 +83,6 @@ export class CandlingPage {
 
   submit() {
     if (!this.canCandle()) return;
-    this.save.mutate({ date: this.fmt.today(), examined: this.total(), ...this.counts() }, { onSuccess: () => void this.router.navigate(['/chargements', this.id()], { replaceUrl: true }) });
+    this.save.mutate({ date: this.date(), examined: this.total(), ...this.counts() }, { onSuccess: () => void this.router.navigate(['/chargements', this.id()], { replaceUrl: true }) });
   }
 }

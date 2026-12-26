@@ -29,15 +29,15 @@ test.describe('UC-03 Saisir la ponte', () => {
     await loginAs(page, 'Awa · gérante');
     await page.goto('/oeufs/ponte');
 
-    await page.getByRole('radio', { name: 'Autre date' }).click();
-    const dateField = page.getByLabel('Choisir une date');
-    const maxDate = await dateField.getAttribute('max');
-    expect(maxDate).not.toBeNull();
-    const pastDate = new Date(`${maxDate}T00:00:00.000Z`);
-    pastDate.setUTCFullYear(pastDate.getUTCFullYear() - 1);
+    const dateField = page.getByRole('button', { name: /^Date de la ponte :/ });
+    const pastDate = new Date(`${await dateField.getAttribute('data-date')}T00:00:00.000Z`);
+    pastDate.setUTCDate(pastDate.getUTCDate() - 40);
     const selectedDate = pastDate.toISOString().slice(0, 10);
-    await dateField.fill(selectedDate);
-    await expect(dateField).toHaveValue(selectedDate);
+    await dateField.click();
+    const calendar = page.getByRole('dialog', { name: 'Date de la ponte' });
+    await calendar.getByPlaceholder('JJ/MM/AAAA').fill(selectedDate.split('-').reverse().join('/'));
+    await calendar.getByRole('button', { name: /^Choisir le/ }).click();
+    await expect(dateField).toHaveAttribute('data-date', selectedDate);
     await page.getByRole('button', { name: /^Enregistrer \d+/ }).click();
     await expect(page.getByText(/œufs enregistrés · (Goliath|Rainbow)/)).toBeVisible();
 

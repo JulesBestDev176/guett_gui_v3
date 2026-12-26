@@ -1,6 +1,7 @@
 import { computed, inject, linkedSignal } from '@angular/core';
 import { QueryClient, injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 import { Api, ApiError } from './api';
+import { Session } from '../auth/session';
 import { Toasts } from '../ui/toast';
 
 /** Lecture GET mise en cache ; `key` doit décrire toute la requête. */
@@ -45,6 +46,7 @@ export function command<I, O>(fn: (api: Api, input: I) => Promise<O>, opts: { su
   const api = inject(Api);
   const qc = inject(QueryClient);
   const toasts = inject(Toasts);
+  const session = inject(Session);
   return injectMutation(() => ({
     mutationFn: (input: I) => fn(api, input),
     onSuccess: (o: O, i: I) => {
@@ -53,6 +55,7 @@ export function command<I, O>(fn: (api: Api, input: I) => Promise<O>, opts: { su
       if (msg) toasts.show(msg);
     },
     onError: (e: unknown) => {
+      if (e instanceof ApiError && e.code === 'SUBSCRIPTION_INACTIVE') void session.reload().catch(() => null);
       if (!opts.silentErrors) toasts.error(e instanceof ApiError ? e.message : 'Erreur inattendue');
     },
   }));

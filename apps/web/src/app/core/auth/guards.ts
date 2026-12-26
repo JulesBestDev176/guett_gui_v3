@@ -27,7 +27,8 @@ export const writeGuard: CanActivateFn = async () => {
   const session = inject(Session);
   const router = inject(Router);
   await session.restore();
-  return session.canWrite() ? true : router.createUrlTree(['/interdit']);
+  if (session.canWrite()) return true;
+  return router.createUrlTree([session.locked() ? '/parametres/abonnement' : '/interdit']);
 };
 
 export const adminGuard: CanActivateFn = async () => {

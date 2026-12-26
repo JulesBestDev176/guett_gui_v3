@@ -27,6 +27,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?}
       WEB_ORIGIN: https://${DOMAIN:?}
       PUBLIC_APP_URL: https://${DOMAIN}
+      PLATFORM_ADMINS: ${PLATFORM_ADMINS:-}
       TRUST_PROXY: '1'
       EXPOSE_OPENAPI: 'false'
       VOICE_URL: ${VOICE_URL:-}

@@ -36,6 +36,10 @@ Actions : `read`, `create`, `update`, `cancel` (annulation/correction motivée),
 | Supprimer les données d'exemple (`DemoData`)                  | ✔        | —                  | —      |
 | Alertes (`Alert`)                                             | manage   | manage             | read   |
 
+## Plateforme
+
+L'administrateur de la plateforme (`Platform`) n'est pas un rôle d'élevage : c'est un compte cité dans `PLATFORM_ADMINS` sur le serveur (ADR 0014). Lui seul lit et modifie les abonnements et les tarifs. Il ne voit ni les ventes, ni l'argent, ni les clients des autres élevages. La page Abonnement d'un élevage est lisible par tous ses membres.
+
 ## Règles complémentaires
 
 - Aucun rôle ne supprime physiquement une donnée métier (R-T-3) : `cancel` = annulation motivée.

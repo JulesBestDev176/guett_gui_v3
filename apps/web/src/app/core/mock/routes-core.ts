@@ -1,6 +1,6 @@
 import {
   acceptInvitationInput, changeRoleInput, forgotPasswordInput, inviteInput, loginInput, registerInput, resetPasswordInput, updateFarmInput,
-  type ActivityItem, type Alert, type HistoryEntry, type Me, type TodaySummary, type TodayTask,
+  type ActivityItem, type FarmSubscriptionPage, type Alert, type HistoryEntry, type Me, type TodaySummary, type TodayTask,
 } from '@guettgui/contracts';
 import { addDays, batchCalendar, closeLotOnSettingChange, diffDays, eggAge, isLocalDate, localDateOf, STARTER_EGG_SETTINGS } from '@guettgui/domain';
 import { newId } from './db';
@@ -21,7 +21,7 @@ export function normalizePhone(raw: string, country: string): string | null {
 
 export function me(ctx: Ctx): Me {
   const u = ctx.db.users.find((x) => x.id === ctx.userId)!;
-  return { user: { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, language: u.language }, farm: ctx.v.farm(), role: ctx.role, today: ctx.today };
+  return { user: { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, language: u.language }, farm: ctx.v.farm(), role: ctx.role, today: ctx.today, subscription: ctx.v.subscription() };
 }
 
 export function registerCore(s: MockServer): void {
@@ -152,6 +152,13 @@ export function registerCore(s: MockServer): void {
     ctx.log('FarmSettings', f.id, 'a modifié les paramètres de l’élevage', '/parametres/elevage', 'UPDATE', null, changes);
     return ctx.v.farm();
   }, 'admin');
+
+  r.get('/subscription', (ctx): FarmSubscriptionPage => ({
+    subscription: ctx.v.subscription(),
+    tariff: ctx.db.subscription ? { currency: ctx.v.farm().currency, baseMinor: 3000, perSeatMinor: 1000 } : null,
+    durations: [{ months: 1, discountPercent: 0 }, { months: 12, discountPercent: 10 }],
+    paymentInfo: '', contactPhone: null, payments: [],
+  }));
 
   r.get('/members', (ctx) => ctx.db.memberships.map((m) => ctx.v.member(m)));
   r.patch('/members/:id', (ctx) => {

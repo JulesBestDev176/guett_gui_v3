@@ -1,4 +1,4 @@
-import type { Role } from '@guettgui/contracts';
+import type { Role, SubscriptionKindCode } from '@guettgui/contracts';
 
 /** Base de données simulée du mode démo (même forme que le schéma Prisma). */
 export interface Audit {
@@ -110,6 +110,8 @@ export interface Db {
   alertStates: DbAlertState[];
   audit: DbAudit[];
   idempotency: DbIdem[];
+  /** Absent : élevage de démonstration, offert. Présent : pour essayer un abonnement et sa fin. */
+  subscription?: { kind: SubscriptionKindCode; endsOn: string | null; suspended: boolean; seats: number | null };
   seq: Record<string, number>;
 }
 

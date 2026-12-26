@@ -203,6 +203,18 @@
 
 ---
 
+## A — Abonnements et ouverture à tous
+
+- [x] **A.1** Nom « Ngunu gui » et nouveau logo ; les noms techniques gardent `guettgui`. Q28
+- [x] **A.2** Abonnement par élevage : essai, places, renouvellement, délai, consultation seulement. F-22-2, R-AB-1 à R-AB-6, ADR 0014
+- [x] **A.3** Tableau de bord Angular de la plateforme, lancé en local. F-22-3 à F-22-5, R-AB-7, R-AB-8
+- [x] **A.4** Page « Abonnement », rappels et file hors ligne. F-22-1, F-22-2, UC-28
+- [ ] **A.5** Textes légaux : conditions, confidentialité, déclaration à la CDP.
+- [ ] **A.6** Vidéos de présentation avec le nouveau nom.
+- [ ] **T-A.V** Vérification du lot : tarifs fixés, un renouvellement réel fait depuis le tableau de bord, sauvegarde restaurée.
+
+---
+
 ## S6 — Plus tard
 
 - [ ] **T6.1** Détection d'anomalies (ponte, fécondité, mortalité). F-21-1

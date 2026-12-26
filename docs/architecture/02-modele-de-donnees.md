@@ -171,6 +171,12 @@ Contraintes : `unique(farm_id, recurring_expense_id, period)` (R-D-2) ; `stock_i
 | `push_subscriptions` | id, user_id, farm_id, endpoint, p256dh, auth, user_agent, created_at                                    |
 | `files`              | id, farm_id, storage_key, mime, size, width?, height?, uploaded_by                                       |
 
+### Abonnements (ADR 0014)
+
+- `subscriptions` : une ligne par élevage (`kind`, `ends_on`, `seats`, suspension, `version`).
+- `subscription_events` : historique des opérations, montant figé, état d'avant pour l'annulation. Jamais effacé.
+- `platform_settings` (une ligne) et `platform_tariffs` (une par devise).
+
 ## 4. Vues de lecture (SQL)
 
 Vues ou requêtes dédiées (module `planning`) pour éviter de charger des agrégats en mémoire :

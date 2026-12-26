@@ -1,15 +1,18 @@
 import type {
   ActorRef, Breed, BreederPool, Customer, EggCollection, EggLot, Expense, Farm, HealthEpisode,
-  Housing, IncubationBatch, Incubator, Member, Meta, Order, PriceItemDto, RearingLot, StockItem, Vaccination,
+  Housing, IncubationBatch, Incubator, Member, Meta, Order, PriceItemDto, RearingLot, StockItem, SubscriptionView, Vaccination,
 } from '@guettgui/contracts';
 import {
   addDays, aggregateRates, batchCalendar, bracketFor, diffDays, eggAge, eggFreshness, expectedChicks,
-  incubationDay, rate, ratioCheck, turningSlots, needsTurning, type LocalDate,
+  incubationDay, rate, ratioCheck, subscriptionStatus, turningSlots, needsTurning, type LocalDate,
 } from '@guettgui/domain';
 import type { Audit, Db, DbBatch, DbCollection, DbRearingLot, DbBreederPool } from './db';
 import { currencyInfo, STARTER_FARM_EXTRA } from './reference';
 
 export { currencyInfo };
+
+/** Côté API : réglages de la plateforme. */
+const DEMO_SUBSCRIPTION = { graceDays: 7, reminderDays: 7 };
 
 export class Views {
   constructor(private readonly db: Db, private readonly today: () => LocalDate) {}
@@ -28,6 +31,12 @@ export class Views {
     const f = this.db.farm;
     const hasMoney = this.db.payments.length + this.db.expenses.length > 0;
     return { id: f.id, name: f.name, countryCode: f.countryCode, currency: currencyInfo(f.currencyCode), locale: f.locale, timezone: f.timezone, defaultLanguage: f.defaultLanguage, currencyLocked: hasMoney, settings: this.settings(), meta: this.meta(f) };
+  }
+
+  subscription(): SubscriptionView {
+    const s = this.db.subscription ?? { kind: 'FREE', endsOn: null, suspended: false, seats: null };
+    const status = subscriptionStatus(s, this.today(), DEMO_SUBSCRIPTION);
+    return { ...status, kind: s.kind, endsOn: s.endsOn, seats: s.seats, seatsUsed: this.db.memberships.filter((m) => m.status === 'ACTIVE').length };
   }
 
   member(m: Db['memberships'][number]): Member {

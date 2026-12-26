@@ -75,6 +75,7 @@ export const appRoutes: Route[] = [
       { path: 'parametres', title: 'Paramètres', loadComponent: () => import('./features/settings/pages/settings').then((m) => m.SettingsPage) },
       { path: 'parametres/elevage', title: 'Élevage', canActivate: [adminGuard], loadComponent: () => import('./features/settings/pages/farm').then((m) => m.FarmSettingsPage) },
       { path: 'parametres/membres', title: 'Associés', canActivate: [adminGuard], loadComponent: () => import('./features/settings/pages/members').then((m) => m.MembersPage) },
+      { path: 'parametres/abonnement', title: 'Abonnement', loadComponent: () => import('./features/settings/pages/subscription').then((m) => m.SubscriptionPage) },
       { path: 'parametres/races', title: 'Races', loadComponent: () => import('./features/settings/pages/breeds').then((m) => m.BreedsPage) },
       { path: 'parametres/couveuses', title: 'Couveuses', loadComponent: () => import('./features/settings/pages/incubators').then((m) => m.IncubatorSettingsPage) },
       { path: 'parametres/batiments', title: 'Bâtiments', loadComponent: () => import('./features/settings/pages/housings').then((m) => m.HousingsPage) },

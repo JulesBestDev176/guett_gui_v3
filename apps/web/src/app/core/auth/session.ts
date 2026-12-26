@@ -34,7 +34,9 @@ export class Session {
   readonly ability = computed(() => abilityFor(this.role()));
   readonly farm = computed(() => this.me()?.farm ?? null);
   readonly firstName = computed(() => this.me()?.user.fullName.split(' ')[0] ?? '');
-  readonly canWrite = computed(() => this.role() === 'ADMIN' || this.role() === 'MANAGER');
+  /** Abonnement terminé ou suspendu : tout se consulte, rien ne se saisit (R-AB-2). */
+  readonly locked = computed(() => this.me()?.subscription?.writable === false);
+  readonly canWrite = computed(() => !this.locked() && (this.role() === 'ADMIN' || this.role() === 'MANAGER'));
   readonly isAdmin = computed(() => this.role() === 'ADMIN');
 
   can(action: Action, subject: Subject): boolean {

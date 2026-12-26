@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import type { Invitation, Member, Role } from '@guettgui/contracts';
 import { ApiError } from '../../../core/api/api';
 import { command, query } from '../../../core/api/queries';
@@ -10,7 +12,7 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
 
 @Component({
   selector: 'gg-members',
-  imports: [Avatar, Chips, Icon, LabelPipe, PageHeader, Sheet, StateView, TextField],
+  imports: [Avatar, Chips, Icon, LabelPipe, PageHeader, RouterLink, Sheet, StateView, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="'members' | label: 'title'" />
@@ -27,6 +29,9 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
           }
         </div>
       } @else { <gg-state kind="loading" /> }
+      @if (session.me()?.subscription; as s) {
+        @if (s.seats !== null) { <p class="hint mt-3 px-1">{{ seatsText(s.seatsUsed, s.seats) }} <a routerLink="/parametres/abonnement" class="font-semibold text-brand-text underline">{{ 'members' | label: 'moreSeats' }}</a></p> }
+      }
       @if (invitations.data()?.length) {
         <h2 class="section-title">{{ 'members' | label: 'invitations' }}</h2>
         <div class="card-flush">
@@ -76,6 +81,7 @@ export class MembersPage {
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   private readonly toasts = inject(Toasts);
+  private readonly t = inject(TranslocoService);
   protected readonly q = query<Member[]>(() => ['members'], () => '/members');
   protected readonly invitations = query<Invitation[]>(() => ['invitations'], () => '/invitations');
   protected readonly inviting = signal(false);
@@ -88,7 +94,7 @@ export class MembersPage {
   protected readonly email = signal('');
   protected readonly roles: Option<Role | null>[] = [{ value: 'MANAGER', label: 'Gérant' }, { value: 'VIEWER', label: 'Lecture' }, { value: 'ADMIN', label: 'Admin' }];
   protected readonly invite = command((api, input: { role: Role; email?: string }) => api.post<Invitation>('/invitations', input), { success: () => 'Invitation créée' });
-  private readonly update = command((api, x: { m: Member; role?: Role | null; toggle?: boolean }) => (x.toggle ? api.post(`/members/${x.m.id}/disable`) : api.patch(`/members/${x.m.id}`, { role: x.role }, x.m.meta.version)), { success: () => 'Modifié' });
+  private readonly update = command((api, x: { m: Member; role?: Role | null; toggle?: boolean }) => (x.toggle ? api.post(`/members/${x.m.id}/disable`) : api.patch(`/members/${x.m.id}`, { role: x.role }, x.m.meta.version)), { success: () => { void this.session.reload().catch(() => null); return 'Modifié'; } });
 
   openInvite() {
     this.link.set(null);
@@ -108,6 +114,9 @@ export class MembersPage {
         this.expiresAt.set(i.expiresAt);
       },
     });
+  }
+  protected seatsText(used: number, seats: number): string {
+    return this.t.translate('subscription.seats', { used, seats });
   }
   encode(s: string) {
     return encodeURIComponent(s);

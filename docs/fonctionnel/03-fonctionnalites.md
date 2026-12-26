@@ -179,3 +179,13 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | F-21-4 | Prévisions statistiques (ventes saisonnières, éclosions) avec confiance                  | S6  |
 | F-21-6 | Assistant vocal et écrit, en français et en wolof : actions de l'application avec confirmation, réponses sur l'élevage | S6 |
 | F-21-5 | Sauvegarde/export complet de l'élevage, restauration                                     | S5  |
+
+## M22 — Abonnements et plateforme
+
+| ID     | Fonctionnalité | Lot |
+| ------ | -------------- | --- |
+| F-22-1 | Page « Abonnement » de l'élevage : fin, places, prix selon les collaborateurs, comment payer, demande par WhatsApp | A |
+| F-22-2 | Rappel avant la fin, délai, puis consultation seulement | A |
+| F-22-3 | Tableau de bord de la plateforme : élevages, renouvellements, places, offert, suspension, annulation, historique | A |
+| F-22-4 | Tarifs par devise, durées et remises, essai, délais, informations de paiement | A |
+| F-22-5 | Relance par WhatsApp et lien de nouveau mot de passe | A |

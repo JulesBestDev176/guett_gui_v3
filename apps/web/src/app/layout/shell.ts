@@ -4,6 +4,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from 
 import { filter, map } from 'rxjs';
 import { Session } from '../core/auth/session';
 import { PwaInstall } from '../core/pwa/install';
+import { SubscriptionBanner } from './subscription-banner';
 import { Avatar, Icon, type IconName } from '../shared/ui';
 
 /** Un onglet couvre plusieurs rubriques : « Élevage » reste allumé sur les œufs, couveuses, lots, santé et stocks. */
@@ -19,7 +20,7 @@ const TABS: Tab[] = [
 /** Cadre de l'application : barre d'onglets avec l'assistant au centre (mobile) ou colonne (grand écran), et installation PWA. */
 @Component({
   selector: 'gg-shell',
-  imports: [RouterOutlet, RouterLink, Icon, Avatar],
+  imports: [RouterOutlet, RouterLink, Icon, Avatar, SubscriptionBanner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .assistant-egg { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 62px; height: 76px; margin-bottom: 1px; padding-top: 7px; background: var(--color-deep); color: #fff; box-shadow: 0 0 0 6px #fff, var(--shadow-fab); }
@@ -56,6 +57,7 @@ const TABS: Tab[] = [
       </nav>
 
       <main id="main" class="min-h-dvh flex-1" [class.pb-[128px]]="chrome() && !banner()" [class.pb-[220px]]="chrome() && banner()" [class.no-chrome]="!chrome()" tabindex="-1">
+        @if (chrome()) { <gg-subscription-banner /> }
         <router-outlet />
       </main>
     </div>

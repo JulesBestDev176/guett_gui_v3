@@ -44,6 +44,7 @@ export class SettingsPage {
   protected readonly links: Array<{ path: string; label: string; sub: string; icon: IconName; admin?: boolean }> = [
     { path: '/parametres/elevage', label: 'Élevage', sub: 'Nom, pays, devise, durée des lots d’œufs', icon: 'house', admin: true },
     { path: '/parametres/membres', label: 'Associés', sub: 'Inviter, rôles, accès', icon: 'users', admin: true },
+    { path: '/parametres/abonnement', label: 'Abonnement', sub: 'Date de fin, places, paiement', icon: 'calendar' },
     { path: '/parametres/races', label: 'Races', sub: 'Calendrier de couvaison par race', icon: 'hen' },
     { path: '/parametres/couveuses', label: 'Couveuses', sub: 'Capacité, type, retournements', icon: 'incubator' },
     { path: '/parametres/batiments', label: 'Bâtiments', sub: 'Poussinières et capacité', icon: 'house' },

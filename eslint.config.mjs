@@ -46,14 +46,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.ts'],
+    files: ['apps/web/**/*.ts', 'apps/admin/**/*.ts'],
     extends: [
       ...angular.configs.tsRecommended,
     ],
     processor: angular.createProcessor(),
   },
   {
-    files: ['apps/web/**/*.html'],
+    files: ['apps/web/**/*.html', 'apps/admin/**/*.html'],
     extends: [
       ...angular.configs.templateRecommended,
       ...angular.configs.templateAccessibility,

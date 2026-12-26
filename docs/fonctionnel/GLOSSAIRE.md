@@ -16,7 +16,7 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Essai / délai                 | `trial` / `grace`       | réglages               | —                   | Jours gratuits à l'inscription / jours de saisie laissés après la fin       |
 | Plateforme                    | `Platform`              | `platform_settings`    | —                   | Ce que gère l'administrateur de Ngunu gui, au-dessus des élevages           |
 | Tarif                         | `PlatformTariff`        | `platform_tariffs`     | —                   | Prix de base et prix par collaborateur, par mois et par devise              |
-| Site d’annonces               | `Market`                | module                 | —                   | « Daaral bi » (`MARKET_NAME`), « le lieu où l’on vend les bêtes » en wolof : site public où un vendeur publie sans compte (ADR 0016) |
+| Site d’annonces               | `Market`                | module                 | —                   | « Daaral Bi » (`MARKET_NAME`), « le lieu où l’on vend les bêtes » en wolof : site public où un vendeur publie sans compte (ADR 0016) |
 | Annonce                       | `ClassifiedAd`          | `classified_ads`       | —                   | Animal ou produit proposé par un numéro WhatsApp, en ligne pour une durée payée. Chemin d’API `listings` |
 | Photo d’annonce               | `AdPhoto`               | `ad_photos`            | —                   | Image réduite par le navigateur |
 | Vendeur, annonceur            | `Advertiser`            | —                      | —                   | Personne reconnue par son numéro WhatsApp, sans compte |

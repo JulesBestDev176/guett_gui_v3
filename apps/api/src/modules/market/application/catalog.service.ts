@@ -8,7 +8,7 @@ import { PrismaService } from '../../../core/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
 import { IdentityFacade } from '../../identity/facade';
 import { AdSettingsService } from './ad-settings.service';
-import { AdView, CARD_INCLUDE, online, visible } from './ad.view';
+import { AdView, CARD_INCLUDE, online, sellerName, visible } from './ad.view';
 
 export const PAGE_SIZE = 24;
 const MAX_PAGE = 1000;
@@ -90,7 +90,7 @@ export class CatalogService {
     await this.count(ad, 'views');
     const others = (where: Prisma.ClassifiedAdWhereInput) => this.prisma.classifiedAd.findMany({ where: { AND: [open, { decision: 'OPEN', id: { not: id } }, where] }, include: CARD_INCLUDE, orderBy: NEWEST, take: 4 });
     const [sameSeller, similar] = await Promise.all([others({ phone: ad.phone }), others({ phone: { not: ad.phone }, categoryCode: ad.categoryCode })]);
-    return { ...this.view.card(ad), about: ad.about, publishedAt: (ad.publishedAt ?? ad.createdAt).toISOString(), sameSeller: sameSeller.map((a) => this.view.card(a)), similar: similar.map((a) => this.view.card(a)) };
+    return { ...this.view.card(ad), seller: sellerName(ad), about: ad.about, publishedAt: (ad.publishedAt ?? ad.createdAt).toISOString(), sameSeller: sameSeller.map((a) => this.view.card(a)), similar: similar.map((a) => this.view.card(a)) };
   }
 
   /** Le numéro se donne un par un, à la demande, et chaque demande est comptée (R-PA-6). */

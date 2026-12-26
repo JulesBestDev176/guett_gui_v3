@@ -23,6 +23,8 @@ type CardRow = Prisma.ClassifiedAdGetPayload<{ include: typeof CARD_INCLUDE }>;
 export type AdRow = Prisma.ClassifiedAdGetPayload<{ include: typeof AD_INCLUDE }>;
 type AdminRow = Prisma.ClassifiedAdGetPayload<{ include: typeof ADMIN_INCLUDE }>;
 
+export const sellerName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
+
 export const online = (today: LocalDate) => ({ decision: 'OPEN', endsOn: { gte: fromLocal(today) } }) satisfies Prisma.ClassifiedAdWhereInput;
 /** Ce que le public voit : les annonces en ligne, et quelques jours celles qui viennent d'être vendues (R-PA-4, R-PA-7). */
 export const visible = ({ now, today, settings }: AdMoment) => ({
@@ -50,7 +52,7 @@ export class AdView {
     // Sans compte, l'auteur est « l'annonceur » ; un nom signale une action de l'administration (ADR 0011).
     const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? MARKET_NAMES[Context.get().language] } : { id: 'advertiser', name: actorWords().seller });
     return {
-      ...this.card(a), number: a.number, about: a.about, state, endsOn, daysLeft: state === 'ONLINE' && endsOn ? diffDays(endsOn, today) : null, views: a.views, contacts: a.contacts,
+      ...this.card(a), number: a.number, firstName: a.firstName, lastName: a.lastName, about: a.about, state, endsOn, daysLeft: state === 'ONLINE' && endsOn ? diffDays(endsOn, today) : null, views: a.views, contacts: a.contacts,
       pending: last?.status === 'PENDING' ? { months: last.months, amountMinor: last.amountMinor } : null,
       reason: state === 'BLOCKED' ? a.decisionReason : last?.status === 'REFUSED' ? last.reason : null,
       meta: { createdAt: a.createdAt.toISOString(), createdBy: actor(a.createdBy), updatedAt: a.updatedAt.toISOString(), updatedBy: actor(a.updatedBy), version: a.version },

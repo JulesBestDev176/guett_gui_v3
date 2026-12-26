@@ -19,7 +19,7 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Site d’annonces               | `Market`                | module                 | —                   | « Daaral Bi » (`MARKET_NAME`), « le lieu où l’on vend les bêtes » en wolof : site public où un vendeur publie sans compte (ADR 0016) |
 | Annonce                       | `ClassifiedAd`          | `classified_ads`       | —                   | Animal, produit ou matériel proposé par un numéro WhatsApp, en ligne pour une durée payée. Chemin d’API `listings` |
 | Photo d’annonce               | `AdPhoto`               | `ad_photos`            | —                   | Image réduite par le navigateur |
-| Vendeur, annonceur            | `Advertiser`            | —                      | —                   | Personne reconnue par son numéro WhatsApp, sans compte |
+| Vendeur, annonceur            | `Advertiser`            | —                      | —                   | Personne reconnue par son numéro WhatsApp, sans compte ; prénom `firstName`, nom `lastName` |
 | Paiement d’annonce            | `AdPayment`             | `ad_payments`          | —                   | Durée demandée et somme attendue, confirmées ou refusées par la plateforme |
 | Durée proposée                | `AdOffer`               | réglages               | —                   | Nombre de mois, remise et prix total |
 | Signalement                   | `AdReport`              | `ad_reports`           | —                   | Problème indiqué par un visiteur sur une annonce |

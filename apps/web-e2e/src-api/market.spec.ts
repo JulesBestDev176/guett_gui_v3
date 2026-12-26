@@ -12,6 +12,8 @@ test('UC-29 : une personne publie sans compte, gratuitement au lancement', async
   await page.getByLabel('Titre').fill('Pintades de 4 mois');
   await page.getByLabel(/^Prix en/).fill('7 000');
   await page.getByLabel('Ville ou quartier').fill('Rufisque');
+  await page.getByLabel('Prénom', { exact: true }).fill('Awa');
+  await page.getByLabel('Nom', { exact: true }).fill('Ndiaye');
   await expect(page.getByText('En ligne pendant 1 mois')).toBeVisible();
   await page.getByLabel('Numéro WhatsApp').fill(phone());
   // Le brouillon survit à une fermeture de la page.
@@ -36,6 +38,8 @@ test('UC-29 : si la publication échoue, le téléphone montre la raison et gard
   await page.getByLabel('Titre').fill('Pintades de 4 mois');
   await page.getByLabel(/^Prix en/).fill('7 000');
   await page.getByLabel('Ville ou quartier').fill('Rufisque');
+  await page.getByLabel('Prénom', { exact: true }).fill('Awa');
+  await page.getByLabel('Nom', { exact: true }).fill('Ndiaye');
   await page.getByLabel('Numéro WhatsApp').fill(phone());
   await page.getByRole('checkbox').check();
   const publish = page.getByRole('main').getByRole('button', { name: 'Publier', exact: true });

@@ -13,7 +13,7 @@ let n = 0;
 /** Numéro neuf ; `down` : Relayio y simule une panne. */
 const phone = (down = false) => (down ? `77${String(100 + n++)}0000` : `77${String(1_000_000 + Math.floor(Math.random() * 7_900_000) + n++).slice(0, 6)}${1 + (n % 9)}`);
 const e164 = (tel: string) => `+221${tel}`;
-const adInput = (over: object = {}) => ({ title: 'Bélier Ladoum', about: 'Deux ans, vacciné', categoryCode: 'SHEEP', priceMinor: 450_000, region: 'Thiès', city: 'Mbour', photos: [], months: 1, expectedAmountMinor: 1000, acceptTerms: true, ...over });
+const adInput = (over: object = {}) => ({ firstName: 'Awa', lastName: 'Ndiaye', title: 'Bélier Ladoum', about: 'Deux ans, vacciné', categoryCode: 'SHEEP', priceMinor: 450_000, region: 'Thiès', city: 'Mbour', photos: [], months: 1, expectedAmountMinor: 1000, acceptTerms: true, ...over });
 
 async function inbox(to: string): Promise<string[]> {
   const sent = (await (await fetch(`${inject('relayioUrl')}/sent`)).json()) as Array<{ to: string; text: string }>;
@@ -233,6 +233,23 @@ describe('Site d’annonces', () => {
     for (const body of [page.body, list.body]) expect(JSON.stringify(body)).not.toContain(a.phone);
     expect(await guest.ok<AdContact>('POST', `/market/listings/${ad.id}/contact`)).toEqual({ phone: a.phone });
     expect((await a.list()).ads[0]).toMatchObject({ views: 1, contacts: 1 });
+  });
+
+  it('R-PA-15 l’annonceur donne son prénom et son nom, montrés sur l’annonce et à la plateforme', async () => {
+    const a = await new Advertiser().enter();
+    for (const over of [{ firstName: undefined }, { lastName: undefined }, { firstName: ' ' }, { lastName: '' }]) expect((await a.send('POST', '', adInput(over))).status, JSON.stringify(over)).toBe(422);
+    const { ad } = await a.publish({ firstName: ' Fatou ', lastName: 'Sarrkane' });
+    expect(ad).toMatchObject({ firstName: 'Fatou', lastName: 'Sarrkane' });
+    expect((await confirm(ad.id)).status).toBe(200);
+    expect((await guest.ok('GET', `/market/listings/${ad.id}`)).seller).toBe('Fatou Sarrkane');
+    expect((await boss.ok('GET', '/market/admin/sellers?q=sarrkane')).items).toEqual([expect.objectContaining({ name: 'Fatou Sarrkane' })]);
+    // Une annonce d'avant n'a pas de nom : elle reste lisible, et le nom se complète en la modifiant.
+    await database.prisma.classifiedAd.update({ where: { id: ad.id }, data: { firstName: '', lastName: '' } });
+    expect((await guest.ok('GET', `/market/listings/${ad.id}`)).seller).toBe('');
+    const mine = (await a.send('GET', '')).body.ads[0];
+    const edited = await a.send('PATCH', `/${ad.id}`, { firstName: 'Fatou', lastName: 'Diop' }, { 'if-match': `"${mine.meta.version}"` });
+    expect(edited.status).toBe(200);
+    expect((await guest.ok('GET', `/market/listings/${ad.id}`)).seller).toBe('Fatou Diop');
   });
 
   it('R-PA-7 vendue, elle reste affichée quelques jours sans numéro ; retirée, elle disparaît', async () => {

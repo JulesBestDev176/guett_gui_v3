@@ -229,6 +229,7 @@
 - [x] **B.13** Photos des annonces dans MinIO, reprise des anciennes photos. F-23-2, R-PA-14
 - [x] **B.15** Publication refusée ou coupée : la raison s'affiche à l'écran du téléphone, la saisie reste. UC-29
 - [x] **B.16** Bouton WhatsApp sur chaque annonce de la liste. UC-30, R-PA-6
+- [x] **B.17** Prénom et nom de l'annonceur, demandés à la publication et montrés sur l'annonce. F-23-2, R-PA-15, UC-29
 - [ ] **B.14** Clés MinIO posées sur le serveur et première photo vue dans le seau.
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.

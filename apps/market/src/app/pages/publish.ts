@@ -23,7 +23,7 @@ interface Shot {
   /** Identifiant reçu, valable pour ce seul numéro. */
   sent?: { id: string; phone: string };
 }
-type Words = Record<'title' | 'about' | 'price' | 'region' | 'city' | 'phone' | 'months', string>;
+type Words = Record<'firstName' | 'lastName' | 'title' | 'about' | 'price' | 'region' | 'city' | 'phone' | 'months', string>;
 interface Draft {
   words: Partial<Words>;
   category: string;
@@ -54,6 +54,7 @@ const EMPTY = (): Draft => ({ words: {}, category: '', key: crypto.randomUUID() 
         <gm-field name="price" type="money" [label]="t('editor.price', { currency: market.config.currency.displaySymbol })" [required]="true" [value]="d.price ?? ''" />
         <div class="two"><gm-field name="region" [label]="t('common.region')" [options]="regions" [value]="d.region ?? regions[0]!.value" /><gm-field name="city" [label]="t('editor.city')" [required]="true" [value]="d.city ?? ''" /></div>
         <gm-field name="about" [label]="t('editor.about')" [hint]="t('editor.aboutHint')" [long]="true" [max]="1000" [value]="d.about ?? ''" />
+        <div class="stack" style="--gap:8px"><div class="two"><gm-field name="firstName" autocomplete="given-name" [label]="t('field.firstName')" [min]="2" [max]="60" [required]="true" [value]="d.firstName ?? ''" /><gm-field name="lastName" autocomplete="family-name" [label]="t('field.lastName')" [min]="2" [max]="60" [required]="true" [value]="d.lastName ?? ''" /></div><small class="muted">{{ t('editor.nameShown') }}</small></div>
         @if (id()) { <gm-problem [text]="problem()" /><button class="btn" [disabled]="busy() || reading()">{{ t('common.save') }}</button>@if (saved(); as s) { <gm-audit-meta [meta]="s.meta" /> } }</div>
         @if (!id()) { <aside class="card stack sticky" style="--gap:22px"><gm-offers [legend]="t('editor.offer')" [value]="d.months ? +d.months : null" /><gm-field name="phone" type="tel" [label]="t('field.whatsapp')" [help]="t('editor.phoneHelp')" [required]="true" [value]="d.phone ?? ''" />
           <label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" name="terms" required style="width:22px;height:22px;flex:none" /><span>{{ t('editor.accept') }} <a routerLink="/conditions" target="_blank">{{ t('editor.terms') }}</a> {{ t('editor.and') }} <a routerLink="/vie-privee" target="_blank">{{ t('editor.privacy') }}</a>.</span></label>
@@ -88,7 +89,7 @@ export class EditorPage extends Page {
     this.saved.set(ad);
     this.category.set(ad.categoryCode);
     this.shots.set(ad.photos.map((p) => ({ key: p, url: photoUrl(p), sent: { id: p, phone: this.advertiser.access()?.phone ?? '' } })));
-    return { title: ad.title, about: ad.about, price: this.market.toMajor(ad.priceMinor), region: ad.region, city: ad.city };
+    return { firstName: ad.firstName, lastName: ad.lastName, title: ad.title, about: ad.about, price: this.market.toMajor(ad.priceMinor), region: ad.region, city: ad.city };
   }, false);
 
   constructor() {
@@ -197,7 +198,7 @@ export class EditorPage extends Page {
   }
 
   private content(f: Partial<Words>) {
-    return { title: f.title ?? '', about: f.about ?? '', categoryCode: this.category(), priceMinor: this.market.toMinor(f.price ?? ''), region: f.region ?? '', city: f.city ?? '' };
+    return { firstName: f.firstName ?? '', lastName: f.lastName ?? '', title: f.title ?? '', about: f.about ?? '', categoryCode: this.category(), priceMinor: this.market.toMinor(f.price ?? ''), region: f.region ?? '', city: f.city ?? '' };
   }
   private async publish() {
     const { words, key } = this.draft;
@@ -211,8 +212,8 @@ export class EditorPage extends Page {
       if (e instanceof ApiError && e.status === 409) await this.market.load();
       throw e;
     }
-    // Le numéro et le lieu servent encore pour l'annonce suivante.
-    this.draft = { ...EMPTY(), words: { phone: words.phone, region: words.region, city: words.city } };
+    // Le nom, le numéro et le lieu servent encore pour l'annonce suivante.
+    this.draft = { ...EMPTY(), words: { firstName: words.firstName, lastName: words.lastName, phone: words.phone, region: words.region, city: words.city } };
     this.store();
     this.shots.set([]);
     this.category.set('');

@@ -88,6 +88,8 @@ export interface AdPage {
 
 /** Le numéro n'y est pas : il se demande à part (R-PA-6). */
 export interface AdPublic extends AdCard {
+  /** Prénom et nom du vendeur ; vide sur une ancienne annonce (R-PA-15). */
+  seller: string;
   about: string;
   publishedAt: string;
   sameSeller: AdCard[];
@@ -127,7 +129,10 @@ export type AdCodeSent = PhoneCodeSent | { sent: false; access: AdAccess };
 export const photoInput = z.object({ mime: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().min(16).max(900_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict();
 export type PhotoInput = z.infer<typeof photoInput>;
 
+const personName = z.string().trim().min(2).max(60);
 const adFields = {
+  firstName: personName,
+  lastName: personName,
   title: z.string().trim().min(3).max(80),
   about: z.string().trim().max(1000),
   categoryCode: z.string().min(1).max(40),
@@ -150,6 +155,8 @@ export type AdDecisionInput = z.infer<typeof adDecisionInput>;
 export interface MyAd extends AdCard, WithMeta {
   /** Référence à écrire avec le paiement. */
   number: number;
+  firstName: string;
+  lastName: string;
   about: string;
   state: AdStateCode;
   endsOn: string | null;
@@ -240,6 +247,8 @@ export const AD_METRICS = ['cashed', 'ads', 'sellers', 'views', 'contacts'] as c
 export type AdMetric = (typeof AD_METRICS)[number];
 
 export interface AdminSeller {
+  /** Nom écrit sur sa dernière annonce, vide sur les anciennes. */
+  name: string;
   phone: string;
   city: string;
   region: string;

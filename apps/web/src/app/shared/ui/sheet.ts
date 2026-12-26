@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, effect, input, model, viewChild } from '@angular/core';
 import { Icon } from './icon';
+import { tr } from '../../core/i18n/i18n';
 
 /** Feuille du bas (bottom sheet) basée sur <dialog> : focus piégé, Échap pour fermer. */
 @Component({
@@ -17,7 +18,7 @@ import { Icon } from './icon';
         <div class="mx-auto mb-2 h-[5px] w-11 rounded-full bg-line-strong md:hidden"></div>
         <div class="mb-4 flex items-center justify-between gap-3">
           <h2 class="text-[21px] font-bold">{{ title() }}</h2>
-          <button type="button" class="flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" aria-label="Fermer" (click)="open.set(false)"><gg-icon name="close" [size]="21" [stroke]="2.1" /></button>
+          <button type="button" class="flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" [attr.aria-label]="tr('pages.sheet.close')" (click)="open.set(false)"><gg-icon name="close" [size]="21" [stroke]="2.1" /></button>
         </div>
         <ng-content />
       </div>
@@ -25,6 +26,7 @@ import { Icon } from './icon';
   `,
 })
 export class Sheet {
+  protected readonly tr = tr;
   readonly open = model(false);
   readonly title = input('');
   private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');

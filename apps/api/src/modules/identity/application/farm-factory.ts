@@ -11,14 +11,14 @@ import { STARTER_AGE_BRACKETS, STARTER_CHANNELS, STARTER_FARM_SETTINGS } from '.
 export class FarmFactory {
   constructor(private readonly clock: Clock, private readonly audit: AuditService) {}
 
-  async create(db: Db, input: { userId: string; name: string; country: CountryProfile; marketOnly?: boolean }): Promise<Farm> {
+  async create(db: Db, input: { userId: string; name: string; country: CountryProfile }): Promise<Farm> {
     const { userId, country } = input;
     const lang = country.defaultLanguage;
     const audit = { createdBy: userId, updatedBy: userId };
     const farm = await db.farm.create({
       data: {
         name: input.name, countryCode: country.countryCode, currencyCode: country.defaultCurrency, locale: country.defaultLocale,
-        timezone: country.defaultTimezone, defaultLanguage: lang, marketOnly: input.marketOnly ?? false, ...audit,
+        timezone: country.defaultTimezone, defaultLanguage: lang, ...audit,
         settings: { ...STARTER_EGG_SETTINGS, ...STARTER_FARM_SETTINGS, traySize: country.traySize },
       },
     });

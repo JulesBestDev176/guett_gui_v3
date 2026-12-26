@@ -30,21 +30,22 @@ const COUNTRIES = [
   { countryCode: 'FR', name: 'France', defaultCurrency: 'EUR', defaultLocale: 'fr-FR', defaultTimezone: 'Europe/Paris', phoneExample: '06 12 34 56 78', paymentMethods: [pm('CASH', 'Espèces', false), pm('CARD', 'Carte', false), pm('BANK_TRANSFER', 'Virement', true)] },
 ];
 
-/** Régions proposées dans la boutique en ligne ; un pays sans liste laisse la saisie libre. */
+/** Régions proposées sur le site d'annonces ; un pays sans liste laisse la saisie libre. */
 const REGIONS: Record<string, string[]> = {
   SN: ['Dakar', 'Thiès', 'Saint-Louis', 'Diourbel', 'Louga', 'Fatick', 'Kaolack', 'Kaffrine', 'Tambacounda', 'Kédougou', 'Kolda', 'Sédhiou', 'Ziguinchor', 'Matam'],
 };
 
-/** Rayons de la boutique en ligne (ADR 0015). */
+/** Catégories de départ du site d'annonces ; ensuite l'administration les change, un déploiement n'y touche plus. */
 const CATEGORIES = [
-  { code: 'POULTRY', label: 'Volaille', color: 'lemon', art: 'rooster' },
-  { code: 'CHICKS', label: 'Poussins', color: 'sun', art: 'chick' },
-  { code: 'EGGS', label: 'Œufs', color: 'sand', art: 'basket' },
-  { code: 'SHEEP', label: 'Moutons', color: 'sky', art: 'ram' },
-  { code: 'GOATS', label: 'Chèvres', color: 'coral', art: 'goat' },
-  { code: 'CATTLE', label: 'Vaches', color: 'mint', art: 'cow' },
-  { code: 'RABBITS', label: 'Lapins', color: 'rose', art: 'rabbit' },
-  { code: 'FEED', label: 'Aliments', color: 'sun', art: 'feed' },
+  { code: 'POULTRY', label: 'Volaille', labelAr: 'دواجن', color: 'lemon', art: 'rooster' },
+  { code: 'CHICKS', label: 'Poussins', labelAr: 'كتاكيت', color: 'sun', art: 'chick' },
+  { code: 'EGGS', label: 'Œufs', labelAr: 'بيض', color: 'sand', art: 'basket' },
+  { code: 'SHEEP', label: 'Moutons', labelAr: 'أغنام', color: 'sky', art: 'ram' },
+  { code: 'GOATS', label: 'Chèvres', labelAr: 'ماعز', color: 'coral', art: 'goat' },
+  { code: 'CATTLE', label: 'Vaches', labelAr: 'أبقار', color: 'mint', art: 'cow' },
+  { code: 'RABBITS', label: 'Lapins', labelAr: 'أرانب', color: 'rose', art: 'rabbit' },
+  { code: 'FEED', label: 'Aliments', labelAr: 'أعلاف', color: 'sun', art: 'feed' },
+  { code: 'EQUIPMENT', label: 'Matériel avicole', labelAr: 'معدات الدواجن', color: 'sky', art: 'feeder' },
 ];
 
 async function main(): Promise<void> {
@@ -53,8 +54,8 @@ async function main(): Promise<void> {
     const data = { ...c, defaultLanguage: 'fr', traySize: 30, regions: REGIONS[c.countryCode] ?? [] };
     await prisma.countryProfile.upsert({ where: { countryCode: c.countryCode }, create: data, update: data });
   }
-  for (const [sort, c] of CATEGORIES.entries()) await prisma.marketCategory.upsert({ where: { code: c.code }, create: { ...c, sort }, update: { ...c, sort } });
-  console.log(`Référence : ${CURRENCIES.length} devises, ${COUNTRIES.length} pays, ${CATEGORIES.length} rayons.`);
+  for (const [sort, c] of CATEGORIES.entries()) await prisma.marketCategory.upsert({ where: { code: c.code }, create: { ...c, sort }, update: {} });
+  console.log(`Référence : ${CURRENCIES.length} devises, ${COUNTRIES.length} pays, ${CATEGORIES.length} catégories.`);
 }
 
 main().finally(() => prisma.$disconnect());

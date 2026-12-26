@@ -1,11 +1,12 @@
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/cairo/wght.css';
 @import 'tailwindcss';
 
 /* Jetons du design « ferme illustrée » (maquette Claude Design, déc. 2026) : vert sombre pour agir, vert pâle pour
    le fond, corail pour ce qui presse. Changer la marque = changer ces jetons seulement. */
 @theme {
-  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Cairo Variable', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Cairo Variable', system-ui, sans-serif;
 
   --color-action: #0b5c3a;
   --color-brand: #0b5c3a;
@@ -187,7 +188,7 @@
   .hero::before {
     content: '';
     position: absolute;
-    right: -46px;
+    inset-inline-end: -46px;
     top: -34px;
     width: 210px;
     height: 210px;
@@ -199,7 +200,7 @@
   }
   .hero > .hero-art {
     position: absolute;
-    right: 16px;
+    inset-inline-end: 16px;
     bottom: 22px;
   }
   .hero-sub {
@@ -359,8 +360,7 @@
   }
   .bottom-bar {
     position: fixed;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     /* Mobile : au-dessus de la barre d'onglets (h-[72px] moins l'arrondi + safe area).
        Grand écran : la tab bar est absente, on reste à bottom:0. */
     bottom: calc(56px + env(safe-area-inset-bottom));
@@ -372,6 +372,11 @@
 
     @media (min-width: 1024px) {
       bottom: 0;
+      /* À côté de la colonne de navigation (w-64), centré sous la page. */
+      inset-inline-start: 256px;
+      display: grid;
+      grid-template-columns: minmax(0, 512px);
+      justify-content: center;
       padding: 26px 24px calc(16px + env(safe-area-inset-bottom));
     }
   }
@@ -427,7 +432,7 @@
     width: 100%;
     background-color: transparent;
     border: 0;
-    text-align: left;
+    text-align: start;
     transition: background-color 120ms ease;
   }
   .row + .row {
@@ -620,7 +625,7 @@
     border: 1.5px solid var(--color-line-strong);
     border-radius: var(--radius-tile);
     background: #fff;
-    text-align: left;
+    text-align: start;
     color: var(--color-ink);
     text-decoration: none;
     box-shadow: var(--shadow-card);
@@ -720,7 +725,7 @@
   .dl dd {
     margin: 0;
     font-weight: 600;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
   }
   /* Tuile d'élevage : le dessin, le chiffre, puis ce que c'est. */
@@ -823,7 +828,7 @@
     border-radius: 18px;
     background: #fff;
     color: var(--color-ink);
-    text-align: left;
+    text-align: start;
     transition: border-color 160ms, box-shadow 160ms;
   }
   .fieldbox:hover {
@@ -873,7 +878,7 @@
   }
   .fieldzone label {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 19px;
     font-size: 15.5px;
     line-height: 21px;
@@ -1043,5 +1048,24 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+}
+
+@layer base {
+  /* Arabe : écran de droite à gauche. L'écriture est liée, un espacement négatif casserait les mots. */
+  [dir='rtl'] * {
+    letter-spacing: 0 !important;
+  }
+  /* Un nombre seul garde son signe devant : « -1 », « +2 ». */
+  [dir='rtl'] b.tnum {
+    unicode-bidi: plaintext;
+  }
+  [dir='rtl'] .flip {
+    transform: scaleX(-1);
+  }
+  /* Téléphone, e-mail et montants se lisent de gauche à droite, mais restent du côté de leur étiquette. */
+  [dir='rtl'] :is(input[inputmode='numeric'], input[inputmode='decimal'], input[type='tel'], input[type='email']) {
+    direction: ltr;
+    text-align: end;
   }
 }

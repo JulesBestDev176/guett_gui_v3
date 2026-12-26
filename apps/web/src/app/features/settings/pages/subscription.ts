@@ -7,6 +7,7 @@ import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
 import { Icon, PageHeader, StateView, Stepper } from '../../../shared/ui';
+import { serverText } from '../../../core/i18n/server-text';
 
 /** Abonnement de l'élevage : où il en est, combien coûte la suite, comment payer (F-22-1). */
 @Component({
@@ -84,7 +85,7 @@ export class SubscriptionPage {
   protected readonly payments = computed(() => (this.q.data()?.payments ?? []).filter((e) => e.amountMinor !== null && !e.cancelledAt).map((e) => ({
     id: e.id,
     amount: this.fmt.money(e.amountMinor),
-    detail: [e.paidOn ? this.fmt.day(e.paidOn, { relative: false }) : null, e.methodLabel, e.endsOn ? this.t.translate<string>('subscription.paidUntil', { date: this.date(e.endsOn) }) : null].filter(Boolean).join(', '),
+    detail: [e.paidOn ? this.fmt.day(e.paidOn, { relative: false }) : null, e.methodLabel ? serverText(e.methodLabel) : null, e.endsOn ? this.t.translate<string>('subscription.paidUntil', { date: this.date(e.endsOn) }) : null].filter(Boolean).join(', '),
   })));
 
   constructor() {
@@ -108,6 +109,6 @@ export class SubscriptionPage {
   }
 
   private date(d: string): string {
-    return new Intl.DateTimeFormat(this.fmt.locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+    return new Intl.DateTimeFormat(this.fmt.dateLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
   }
 }

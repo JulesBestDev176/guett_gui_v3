@@ -2,14 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { Meta, RateValue } from '@guettgui/contracts';
 import { Format } from '../../core/format/format';
 import { Icon } from './icon';
+import { tr } from '../../core/i18n/i18n';
+import { serverText } from '../../core/i18n/server-text';
 
 /** Marque « Prévu » : toute prévision est visible comme telle (C-D-6). */
 @Component({
   selector: 'gg-forecast',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="badge badge-forecast" title="Estimation, pas encore réel">Prévu</span>`,
+  template: `<span class="badge badge-forecast" [title]="tr('pages.bits.forecastHint')">{{ tr('pages.bits.forecast') }}</span>`,
 })
-export class ForecastChip {}
+export class ForecastChip {
+  protected readonly tr = tr;
+}
 
 /** Pourcentage, ou « Pas assez de données » — jamais 0 % faute de données. */
 @Component({
@@ -17,14 +21,16 @@ export class ForecastChip {}
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rate().value === null) {
-      <span class="text-[15px] font-normal text-detail">Pas assez de données</span>
+      <span class="text-[15px] font-normal text-detail">{{ tr('pages.bits.notEnough') }}</span>
     } @else {
       <span class="tnum">{{ fmt.percent(rate().value) }}</span>
-      @if (detail()) { <span class="ml-1 text-[14px] font-normal text-detail">{{ rate().numerator }} sur {{ rate().denominator }}</span> }
+      @if (detail()) { <span class="ms-1 text-[14px] font-normal text-detail">{{ tr('common.outOf', { numerator: rate().numerator, denominator: rate().denominator }) }}</span> }
     }
   `,
 })
 export class RateView {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   protected readonly fmt = inject(Format);
   readonly rate = input.required<RateValue>();
   readonly detail = input(false);
@@ -36,16 +42,18 @@ export class RateView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="mt-4 px-1 text-[13px] leading-5 text-detail">
-      {{ edited() ? 'Modifié' : verb() }} par
-      <b class="font-medium text-text">{{ edited() ? meta().updatedBy.name : meta().createdBy.name }}</b>
+      {{ tr('pages.bits.by', { verb: edited() ? tr('common.modified') : verb() }) }}
+      <b class="font-medium text-text">{{ serverText(edited() ? meta().updatedBy.name : meta().createdBy.name) }}</b>
       {{ fmt.when(edited() ? meta().updatedAt : meta().createdAt) }}
     </p>
   `,
 })
 export class AuditMeta {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   protected readonly fmt = inject(Format);
   readonly meta = input.required<Meta>();
-  readonly verb = input('Créé');
+  readonly verb = input(tr('pages.bits.created'));
   protected readonly edited = computed(() => this.meta().version > 1 && this.meta().updatedAt !== this.meta().createdAt);
 }
 
@@ -87,15 +95,15 @@ export class Avatar {
   template: `
     @switch (kind()) {
       @case ('loading') {
-        <div class="flex flex-col gap-3" aria-busy="true" aria-label="Chargement">
+        <div class="flex flex-col gap-3" aria-busy="true" [attr.aria-label]="tr('common.batch')">
           @for (i of [1, 2, 3]; track i) { <div class="skeleton h-16"></div> }
         </div>
       }
       @case ('error') {
         <div class="card flex flex-col items-center gap-3 py-8 text-center">
           <gg-icon [name]="offline() ? 'wifiOff' : 'warning'" [size]="32" color="var(--color-bad)" />
-          <p class="font-medium">{{ offline() ? 'Pas de connexion' : 'Impossible de charger' }}</p>
-          <p class="hint">{{ offline() ? 'Les dernières données reviendront dès que le réseau revient.' : message() }}</p>
+          <p class="font-medium">{{ offline() ? tr('common.noConnection') : tr('pages.bits.loadError') }}</p>
+          <p class="hint">{{ offline() ? tr('pages.bits.offlineHint') : message() }}</p>
           <ng-content select="[retry]" />
         </div>
       }
@@ -111,8 +119,10 @@ export class Avatar {
   `,
 })
 export class StateView {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   readonly kind = input<'loading' | 'empty' | 'error'>('empty');
-  readonly title = input('Rien pour l’instant');
+  readonly title = input(tr('pages.bits.nothing'));
   readonly message = input('');
   readonly icon = input<import('./icons').IconName>('box');
   readonly offline = input(false);

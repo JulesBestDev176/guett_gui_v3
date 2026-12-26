@@ -3,8 +3,8 @@
 # SITE_ADDRESS :
 #   - « :80 » (défaut) derrière Coolify : Traefik termine le TLS et transmet en HTTP ;
 #   - « app.exemple.sn » pour un serveur seul : Caddy obtient lui-même le certificat (TLS automatique).
-# MARKET_HOST : domaine de la boutique en ligne (« boutique.exemple.sn », sans https://). Facultatif : sans lui,
-# la boutique est sous /marche du domaine de l'application.
+# MARKET_HOST : domaine du site d'annonces (« boutique.exemple.sn », sans https://). Facultatif : sans lui,
+# le site est sous /marche du domaine de l'application.
 # API_UPSTREAM : adresse interne de l'API (défaut api:3000).
 {
 	admin off
@@ -42,7 +42,7 @@
 		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 
-	# Boutique en ligne : seconde application statique (ADR 0015).
+	# Site d'annonces : seconde application statique (ADR 0015, 0016).
 	# Avec un domaine à elle, elle s'ouvre à la racine de ce domaine et /marche y renvoie.
 	@market expression `"{$MARKET_HOST}" != "" && {host} == "{$MARKET_HOST}" && !path('/api/*', '/healthz', '/marche', '/marche/*')`
 	@marketMoved {

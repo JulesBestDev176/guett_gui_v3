@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, output, signal, viewChild } from '@angular/core';
 import { Icon } from './icon';
 import type { IconName } from './icons';
+import { tr } from '../../core/i18n/i18n';
 
 let nextId = 0;
 
@@ -13,7 +14,7 @@ let nextId = 0;
   template: `
     <div class="fieldbox" [class.bad]="!!error()">
       @if (icon(); as i) { <span class="tile"><gg-icon [name]="i" [size]="21" /></span> }
-      <span class="fieldzone" [class.ml-2]="!icon()">
+      <span class="fieldzone" [class.ms-2]="!icon()">
         <input #box [id]="fieldId()" [name]="fieldId()" placeholder=" " [type]="type() === 'password' && shown() ? 'text' : type()" [value]="value()" (input)="value.set(box.value)" (blur)="left.emit()"
           [attr.autocomplete]="autocomplete()" [attr.inputmode]="inputmode()" [attr.maxlength]="maxlength()" [required]="required()" [disabled]="disabled()"
           [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? fieldId() + '-error' : hint() ? fieldId() + '-hint' : null" />
@@ -21,7 +22,7 @@ let nextId = 0;
       </span>
       @if (type() === 'password') {
         <button type="button" class="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-text hover:text-brand-text" [attr.aria-label]="toggleLabel()" (click)="shown.set(!shown())"><gg-icon [name]="shown() ? 'eyeOff' : 'eye'" [size]="21" /></button>
-      } @else if (unit()) { <span class="shrink-0 pr-2.5 text-[14px] font-semibold text-text" aria-hidden="true">{{ unit() }}</span> }
+      } @else if (unit()) { <span class="shrink-0 pe-2.5 text-[14px] font-semibold text-text" aria-hidden="true">{{ unit() }}</span> }
     </div>
     @if (error()) { <p class="error-text" [id]="fieldId() + '-error'" role="alert">{{ error() }}</p> }
     @else if (hint()) { <p class="hint mt-1.5 px-1 !text-[13.5px]" [id]="fieldId() + '-hint'">{{ hint() }}</p> }
@@ -42,11 +43,11 @@ export class TextField {
   readonly disabled = input(false);
   readonly fieldId = input(`field-${++nextId}`);
   /** Nom du champ dans « Afficher … » quand il y a deux mots de passe. */
-  readonly toggleName = input('le mot de passe');
+  readonly toggleName = input(tr('pages.textField.thePassword'));
   readonly left = output<void>();
 
   protected readonly shown = signal(false);
-  protected readonly toggleLabel = computed(() => `${this.shown() ? 'Masquer' : 'Afficher'} ${this.toggleName()}`);
+  protected readonly toggleLabel = computed(() => `${this.shown() ? tr('pages.textField.hide') : tr('pages.textField.show')} ${this.toggleName()}`);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   focus() {

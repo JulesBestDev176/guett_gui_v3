@@ -72,4 +72,37 @@ for (const f of files.filter((x) => /apps\/(web|market)\/src\/app\/.*\.ts$/.test
 }
 report('Textes des écrans via Transloco', tplProblems, true);
 
+// 6. Le site d'annonces (R-PA-13) et l'application (R-T-13) disent la même chose en arabe : aucune clé oubliée, mêmes valeurs insérées.
+const flat = (node, path = '') => Object.entries(node).flatMap(([k, v]) => (typeof v === 'string' ? [[path + k, v]] : flat(v, `${path}${k}.`)));
+const texts = (file) => new Map(flat(JSON.parse(readFileSync(join(ROOT, file), 'utf8'))));
+const slots = (text) => [...new Set(text.match(/\{\{?\w+\}\}?/g))].sort().join();
+const FORM = /_(one|two|few|many)$/;
+const compare = (french, arabic, extra = () => false) => [
+  ...[...french].filter(([k, v]) => (FORM.test(k) ? false : !arabic.has(k) || slots(arabic.get(k)) !== slots(v))).map(([k]) => k),
+  // En plus du français : les formes du pluriel.
+  ...[...arabic.keys()].filter((k) => !french.has(k) && !extra(k) && !french.has(k.replace(FORM, ''))),
+];
+const MARKET = 'apps/market/src/app/i18n';
+report('Site d’annonces traduit en arabe', compare(texts(`${MARKET}/fr.json`), texts(`${MARKET}/ar.json`), (k) => k.startsWith('region.')));
+const APP = 'apps/web/src/app';
+report('Application traduite en arabe', ['core/i18n', 'features/assistant/i18n'].flatMap((d) => compare(texts(`${APP}/${d}/fr.json`), texts(`${APP}/${d}/ar.json`))));
+
+// 7. Tout texte que le serveur écrit pour l'éleveur (erreurs, journal, alertes, tâches) a sa traduction (R-T-13).
+const serverTexts = JSON.parse(readFileSync(join(ROOT, `${APP}/core/i18n/server.ar.json`), 'utf8'));
+const shape = (text) => text.replace(/\{\w*\}/g, '{}');
+const translated = new Set(Object.keys(serverTexts).map(shape));
+const QUOTED = String.raw`(?:'((?:[^'\\]|\\.)*)'|\x60((?:[^\x60\\]|\\.)*)\x60)`;
+const WRITTEN = [
+  new RegExp(String.raw`(?:conflict|unprocessable|forbidden|DomainError)\((?:\d+,\s*)?(?:'[A-Z_]+',\s*)?${QUOTED}`, 'g'),
+  new RegExp(String.raw`(?:summary|action|title|label|message|detail|error):\s*${QUOTED}`, 'g'),
+  /\.log\([^\n]*?(?:'(a (?:[^'\\]|\\.)*)'|\x60(a (?:[^\x60\\]|\\.)*)\x60)/g,
+];
+// Le site d'annonces a ses propres textes, l'administration de la plateforme reste en français.
+const forFarmers = files.filter((f) => /^(apps\/api\/src|libs\/contracts\/src)\//.test(rel(f)) && !/\/modules\/(market|admin|platform)\/|\.spec\.ts$/.test(rel(f)));
+report('Textes du serveur traduits en arabe', [...new Set(forFarmers.flatMap((f) => {
+  const src = readFileSync(f, 'utf8');
+  return WRITTEN.flatMap((re) => [...src.matchAll(re)].map((m) => (m[1] ?? m[2]).replace(/\$\{(?:[^{}]|\{[^}]*\})*\}/g, '{}').replace(/\\'/g, "'")))
+    .filter((t) => /[a-zà-ÿ]{3,}/.test(t.replace(/\{\}/g, '')) && (!/^[\w.-]+$/.test(t) || /^[A-Z][a-z]+$/.test(t)) && !translated.has(t)).map((t) => `${rel(f)}: ${t}`);
+}))]);
+
 process.exit(failed ? 1 : 0);

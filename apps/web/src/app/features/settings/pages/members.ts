@@ -6,7 +6,7 @@ import { ApiError } from '../../../core/api/api';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { LabelPipe } from '../../../core/i18n/i18n';
+import { LabelPipe, tr } from '../../../core/i18n/i18n';
 import { Toasts } from '../../../core/ui/toast';
 import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Option } from '../../../shared/ui';
 
@@ -22,8 +22,8 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
           @for (m of list; track m.id) {
             <button type="button" class="row" [class.opacity-50]="m.status === 'DISABLED'" (click)="selected.set(m)">
               <gg-avatar [name]="m.fullName" [size]="40" />
-              <span class="row-main"><span class="row-title block">{{ m.fullName }}{{ m.userId === session.me()?.user?.id ? ' (vous)' : '' }}</span>
-                <span class="row-sub block">{{ 'role' | label: m.role }}{{ m.status === 'DISABLED' ? ', désactivé' : m.lastSeenAt ? ', vu ' + fmt.when(m.lastSeenAt).toLowerCase() : ', jamais connecté' }}</span></span>
+              <span class="row-main"><span class="row-title block">{{ m.fullName }}{{ m.userId === session.me()?.user?.id ? (' ' + tr('pages.members.you')) : '' }}</span>
+                <span class="row-sub block">{{ 'role' | label: m.role }}{{ m.status === 'DISABLED' ? tr('pages.members.disabledPart') : m.lastSeenAt ? tr('pages.members.seenPart', { date: fmt.when(m.lastSeenAt).toLowerCase() }) : tr('pages.members.neverPart') }}</span></span>
               <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
             </button>
           }
@@ -36,8 +36,8 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
         <h2 class="section-title">{{ 'members' | label: 'invitations' }}</h2>
         <div class="card-flush">
           @for (i of invitations.data(); track i.id) {
-            <div class="row"><span class="tile"><gg-icon name="link" [size]="21" /></span><span class="row-main"><span class="row-title block">{{ 'role' | label: i.role }}</span><span class="row-sub block">{{ i.usedAt ? 'Utilisée par ' + i.usedBy?.name : 'Expire ' + fmt.when(i.expiresAt) }}, {{ 'members.emailStatus' | label: i.emailStatus }}</span></span>
-              @if (!i.usedAt && i.link) { <button class="btn btn-soft" (click)="copy(i.link)">Copier</button> }</div>
+            <div class="row"><span class="tile"><gg-icon name="link" [size]="21" /></span><span class="row-main"><span class="row-title block">{{ 'role' | label: i.role }}</span><span class="row-sub block">{{ i.usedAt ? tr('pages.members.usedBy', { name: i.usedBy?.name }) : tr('pages.members.expires', { date: fmt.when(i.expiresAt) }) }}, {{ 'members.emailStatus' | label: i.emailStatus }}</span></span>
+              @if (!i.usedAt && i.link) { <button class="btn btn-soft" (click)="copy(i.link)">{{ tr('pages.members.copy') }}</button> }</div>
           }
         </div>
       }
@@ -47,19 +47,19 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
     <gg-sheet [(open)]="inviting" [title]="'members' | label: 'inviteTitle'">
       @if (link()) {
         @if (emailRequested() && emailStatus() === 'NOT_REQUESTED') { <p class="alert alert-info">{{ 'members' | label: 'emailDemoFallback' }}</p> }
-        <p class="text-text">Envoyez ce lien à votre associé. Il expire {{ fmt.when(expiresAt()) }} et ne sert qu’une fois.</p>
+        <p class="text-text">{{ tr('pages.members.linkHint', { date: fmt.when(expiresAt()) }) }}</p>
         @if (emailStatus()) { <p class="hint mt-2">{{ 'members.emailStatus' | label: emailStatus() }}</p> }
         <p class="mt-3 break-all rounded-tile bg-tile p-3 text-[14px]">{{ link() }}</p>
         <div class="mt-4 flex gap-2">
-          <button class="btn btn-outline flex-1" (click)="copy(link()!)"><gg-icon name="copy" [size]="20" />Copier</button>
-          <a class="btn btn-primary flex-1 !w-auto" [href]="'https://wa.me/?text=' + encode('Rejoins notre élevage sur Ngunu gui : ' + link())" target="_blank" rel="noopener"><gg-icon name="share" [size]="20" />WhatsApp</a>
+          <button class="btn btn-outline flex-1" (click)="copy(link()!)"><gg-icon name="copy" [size]="20" />{{ tr('pages.members.copy') }}</button>
+          <a class="btn btn-primary flex-1 !w-auto" [href]="'https://wa.me/?text=' + encode(tr('pages.members.shareText', { link: link() }))" target="_blank" rel="noopener"><gg-icon name="share" [size]="20" />{{ tr('common.whatsapp') }}</a>
         </div>
       } @else if (emailStatus() === 'PENDING') {
         <p class="alert alert-good">{{ 'members' | label: 'emailQueued' }}</p>
       } @else {
-        <span class="label">Rôle</span>
-        <gg-chips [options]="roles" [(value)]="role" label="Rôle" />
-        <p class="hint mt-2">{{ role() === 'ADMIN' ? 'Tout, y compris les associés et les paramètres.' : role() === 'MANAGER' ? 'Saisit tout le travail, les ventes et l’argent.' : 'Voit tout, ne modifie rien.' }}</p>
+        <span class="label">{{ tr('pages.members.role') }}</span>
+        <gg-chips [options]="roles" [(value)]="role" [label]="tr('pages.members.role')" />
+        <p class="hint mt-2">{{ role() === 'ADMIN' ? tr('pages.members.adminHint') : role() === 'MANAGER' ? tr('pages.members.managerHint') : tr('pages.members.viewerHint') }}</p>
         <gg-text-field class="mt-4" [label]="'members' | label: 'emailLabel'" icon="send" type="email" inputmode="email" fieldId="invite-email" autocomplete="email" [(value)]="email" [hint]="'members' | label: 'emailHint'" />
         <button class="btn btn-primary mt-4" [disabled]="invite.isPending()" (click)="createLink()">{{ email().trim() ? ('members' | label: 'sendInvitation') : ('members' | label: 'createLink') }}</button>
       }
@@ -67,17 +67,18 @@ import { Avatar, Chips, Icon, PageHeader, Sheet, StateView, TextField, type Opti
 
     <gg-sheet [open]="!!selected()" (openChange)="!$event && selected.set(null)" [title]="selected()?.fullName ?? ''">
       @if (selected(); as m) {
-        <span class="label">Rôle</span>
-        <gg-chips [options]="roles" [value]="m.role" (valueChange)="changeRole(m, $event)" label="Rôle" />
+        <span class="label">{{ tr('pages.members.role') }}</span>
+        <gg-chips [options]="roles" [value]="m.role" (valueChange)="changeRole(m, $event)" [label]="tr('pages.members.role')" />
         @if (m.userId !== session.me()?.user?.id) {
-          <button class="btn mt-6 w-full" [class.btn-danger]="m.status === 'ACTIVE'" [class.btn-outline]="m.status !== 'ACTIVE'" (click)="toggle(m)">{{ m.status === 'ACTIVE' ? 'Retirer l’accès' : 'Rendre l’accès' }}</button>
-          <p class="hint mt-2">Ses saisies restent dans l’historique avec son nom.</p>
+          <button class="btn mt-6 w-full" [class.btn-danger]="m.status === 'ACTIVE'" [class.btn-outline]="m.status !== 'ACTIVE'" (click)="toggle(m)">{{ m.status === 'ACTIVE' ? tr('pages.members.disable') : tr('pages.members.enable') }}</button>
+          <p class="hint mt-2">{{ tr('pages.members.historyHint') }}</p>
         }
       }
     </gg-sheet>
   `,
 })
 export class MembersPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   private readonly toasts = inject(Toasts);
@@ -92,9 +93,9 @@ export class MembersPage {
   protected readonly emailRequested = signal(false);
   protected readonly expiresAt = signal('');
   protected readonly email = signal('');
-  protected readonly roles: Option<Role | null>[] = [{ value: 'MANAGER', label: 'Gérant' }, { value: 'VIEWER', label: 'Lecture' }, { value: 'ADMIN', label: 'Admin' }];
-  protected readonly invite = command((api, input: { role: Role; email?: string }) => api.post<Invitation>('/invitations', input), { success: () => 'Invitation créée' });
-  private readonly update = command((api, x: { m: Member; role?: Role | null; toggle?: boolean }) => (x.toggle ? api.post(`/members/${x.m.id}/disable`) : api.patch(`/members/${x.m.id}`, { role: x.role }, x.m.meta.version)), { success: () => { void this.session.reload().catch(() => null); return 'Modifié'; } });
+  protected readonly roles: Option<Role | null>[] = [{ value: 'MANAGER', label: tr('common.manager') }, { value: 'VIEWER', label: tr('pages.members.viewer') }, { value: 'ADMIN', label: tr('pages.members.admin') }];
+  protected readonly invite = command((api, input: { role: Role; email?: string }) => api.post<Invitation>('/invitations', input), { success: () => tr('pages.members.invited') });
+  private readonly update = command((api, x: { m: Member; role?: Role | null; toggle?: boolean }) => (x.toggle ? api.post(`/members/${x.m.id}/disable`) : api.patch(`/members/${x.m.id}`, { role: x.role }, x.m.meta.version)), { success: () => { void this.session.reload().catch(() => null); return tr('common.modified'); } });
 
   openInvite() {
     this.link.set(null);
@@ -130,9 +131,9 @@ export class MembersPage {
   async copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      this.toasts.show('Lien copié');
+      this.toasts.show(tr('pages.members.linkCopied'));
     } catch (e) {
-      this.toasts.error(e instanceof ApiError ? e.message : 'Copie impossible');
+      this.toasts.error(e instanceof ApiError ? e.message : tr('pages.members.copyFailed'));
     }
   }
 }

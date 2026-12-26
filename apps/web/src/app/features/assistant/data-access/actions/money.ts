@@ -1,6 +1,7 @@
 import { EXPENSE_STOCK_KINDS, type Alert, type CashSummary, type ExpenseCategory, type Member, type StockItem } from '@guettgui/contracts';
 import type { Action, Choice, Farm, Field, Values } from '../dialog';
 import { CONTINUOUS, SAID, coded, dayField, fixed, housingChoices, notFuture, stockItems } from './common';
+import { serverText } from '../../../../core/i18n/server-text';
 
 const n = (v: Values, key: string) => Number(v[key] ?? 0);
 
@@ -159,10 +160,10 @@ const newIncubator: Action = {
 const alertAction = (id: 'alertDone' | 'alertLater', path: 'done' | 'snooze', heard: RegExp): Action => ({
   id,
   heard: (s) => /\b(alertes?|rappels?)\b/.test(s) && heard.test(s),
-  fields: [{ key: 'alert', kind: 'choice', ask: 'ask.alert', none: 'none.alert', from: async (_v, farm) => (await farm.get<Alert[]>('/alerts')).filter((a) => a.status === 'OPEN').map((a) => ({ value: a.id, label: a.title })) }],
+  fields: [{ key: 'alert', kind: 'choice', ask: 'ask.alert', none: 'none.alert', from: async (_v, farm) => (await farm.get<Alert[]>('/alerts')).filter((a) => a.status === 'OPEN').map((a) => ({ value: a.id, label: serverText(a.title) })) }],
   async prepare(v, farm) {
     const a = (await farm.get<Alert[]>('/alerts')).find((x) => x.id === v['alert'])!;
-    return { title: a.title, lines: [farm.say(`${id}.title`)], path: `/alerts/${encodeURIComponent(a.id)}/${path}`, body: {}, done: farm.say(`${id}.done`) };
+    return { title: serverText(a.title), lines: [farm.say(`${id}.title`)], path: `/alerts/${encodeURIComponent(a.id)}/${path}`, body: {}, done: farm.say(`${id}.done`) };
   },
 });
 

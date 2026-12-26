@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CurrencyInfo, PlatformMember } from '@guettgui/contracts';
+import type { CurrencyInfo, PhoneCodeSent, PlatformMember } from '@guettgui/contracts';
 import { formatMoney, money } from '@guettgui/domain';
 import { createHash, randomBytes } from 'node:crypto';
 import { loadConfig } from '../../config';
@@ -7,8 +7,7 @@ import { Clock } from '../../core/clock';
 import { Context } from '../../core/context';
 import { notFound } from '../../core/errors';
 import { PrismaService, type Db } from '../../core/prisma.service';
-import type { CountryProfile, Farm } from '../../generated/prisma/client';
-import { FarmFactory } from './application/farm-factory';
+import type { CountryProfile } from '../../generated/prisma/client';
 import { PhoneCodeService } from './application/phone-code.service';
 import { toE164 } from './application/phone';
 
@@ -37,7 +36,7 @@ const PASSWORD_LINK_TTL_MS = 24 * 3_600_000;
 /** Ce que les autres modules (ventes, argent, tableau de bord) peuvent demander au module identité / élevage. */
 @Injectable()
 export class IdentityFacade {
-  constructor(private readonly prisma: PrismaService, private readonly clock: Clock, private readonly farms: FarmFactory, private readonly codes: PhoneCodeService) {}
+  constructor(private readonly prisma: PrismaService, private readonly clock: Clock, private readonly codes: PhoneCodeService) {}
 
   /** Pays, devise et langue de l'élevage courant (ADR 0012). */
   async farmProfile(db: Db | PrismaService = this.prisma): Promise<{ countryCode: string; currencyCode: string; locale: string }> {
@@ -75,13 +74,13 @@ export class IdentityFacade {
     return rows.map((m) => m.userId);
   }
 
-  // ---- Boutique en ligne (ADR 0015) ----
+  // ---- Site d'annonces (ADR 0016) ----
 
   country(countryCode: string): Promise<CountryProfile> {
     return this.prisma.countryProfile.findUniqueOrThrow({ where: { countryCode } });
   }
 
-  /** Les comptes ouverts avec un téléphone demandent-ils un code WhatsApp ? */
+  /** WhatsApp est branché : les codes partent. */
   get phoneCodes(): boolean {
     return this.codes.enabled;
   }
@@ -90,21 +89,17 @@ export class IdentityFacade {
     return toE164(raw, countryCode);
   }
 
-  user(userId: string, db: Db | PrismaService = this.prisma): Promise<{ id: string; fullName: string; phone: string | null; email: string | null }> {
-    return db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, fullName: true, phone: true, email: true } });
+  user(userId: string): Promise<{ id: string; fullName: string }> {
+    return this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, fullName: true } });
   }
 
-  async renameUser(db: Db, userId: string, fullName: string): Promise<void> {
-    await db.user.update({ where: { id: userId }, data: { fullName } });
+  sendAdCode(phone: string): Promise<PhoneCodeSent> {
+    return this.codes.send(phone, 'AD');
   }
 
-  /** Élevage ouvert pour la boutique seule : pas d'essai tant que l'application n'est pas utilisée (R-BT-2). */
-  createMarketFarm(db: Db, input: { userId: string; name: string; country: CountryProfile }): Promise<Farm> {
-    return this.farms.create(db, { ...input, marketOnly: true });
-  }
-
-  farm(id: string, db: Db | PrismaService = this.prisma): Promise<{ id: string; name: string; countryCode: string; marketOnly: boolean }> {
-    return db.farm.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, countryCode: true, marketOnly: true } });
+  /** Vérifie le code ; la fonction renvoyée le consomme dans la transaction de l'appelant. */
+  checkAdCode(phone: string, code: string): Promise<(db: Db) => Promise<void>> {
+    return this.codes.check(phone, 'AD', code);
   }
 
   // ---- Plateforme (ADR 0014) : identité des élevages, jamais leurs données métier. ----
@@ -112,7 +107,7 @@ export class IdentityFacade {
   /** Tous les élevages avec leur premier administrateur et le nombre de comptes actifs. */
   async platformFarms(farmId?: string): Promise<PlatformFarmIdentity[]> {
     const rows = await this.prisma.farm.findMany({
-      // Un élevage de boutique seule n'a pas d'abonnement (R-BT-2).
+      // Un élevage né de l'ancienne boutique n'a pas d'abonnement tant que l'application n'est pas ouverte.
       where: { ...(farmId ? { id: farmId } : {}), marketOnly: false },
       select: {
         id: true, name: true, countryCode: true, currencyCode: true, timezone: true, createdAt: true,

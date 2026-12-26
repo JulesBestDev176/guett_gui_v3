@@ -3,6 +3,7 @@ import { QueryClient, injectMutation, injectQuery } from '@tanstack/angular-quer
 import { Api, ApiError } from './api';
 import { Session } from '../auth/session';
 import { Toasts } from '../ui/toast';
+import { tr } from '../i18n/i18n';
 
 /** Lecture GET mise en cache ; `key` doit décrire toute la requête. */
 export function query<T>(key: () => readonly unknown[], path: () => string | null, params?: () => Record<string, string | number | boolean | null | undefined>) {
@@ -56,7 +57,7 @@ export function command<I, O>(fn: (api: Api, input: I) => Promise<O>, opts: { su
     },
     onError: (e: unknown) => {
       if (e instanceof ApiError && e.code === 'SUBSCRIPTION_INACTIVE') void session.reload().catch(() => null);
-      if (!opts.silentErrors) toasts.error(e instanceof ApiError ? e.message : 'Erreur inattendue');
+      if (!opts.silentErrors) toasts.error(e instanceof ApiError ? e.message : tr('common.unexpected'));
     },
   }));
 }

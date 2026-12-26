@@ -4,6 +4,7 @@ import type { Me } from '@guettgui/contracts';
 import type { Table } from 'dexie';
 import { Session } from '../auth/session';
 import { Api, ApiError } from '../api/api';
+import { tr } from '../i18n/i18n';
 
 export interface PendingWrite {
   key: string;
@@ -98,7 +99,7 @@ export class Outbox {
         } catch (e) {
           // Abonnement terminé : la saisie attend le renouvellement, elle n'est pas en erreur (R-AB-2).
           if (e instanceof ApiError && (e.offline || e.status === 401 || e.code === 'SUBSCRIPTION_INACTIVE')) break;
-          await db.writes.update(w.key, { error: e instanceof Error ? e.message : 'Refusé' });
+          await db.writes.update(w.key, { error: e instanceof Error ? e.message : tr('pages.outbox.refused') });
         }
       }
     } finally {
@@ -109,7 +110,7 @@ export class Outbox {
   }
 
   allowLogout(): boolean {
-    return !this.pending().length || confirm('Des saisies attendent encore leur envoi. Elles resteront liées à votre compte sur cet appareil. Se déconnecter ?');
+    return !this.pending().length || confirm(tr('pages.outbox.logoutWaiting'));
   }
 
   async discard(key: string): Promise<void> {

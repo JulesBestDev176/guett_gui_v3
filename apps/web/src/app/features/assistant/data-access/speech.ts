@@ -24,7 +24,7 @@ const NO_VOICE: VoiceStatus = { listens: [], speaks: [] };
 
 /**
  * Oreille et voix de l'assistant. Le service vocal de l'élevage (modèles Hugging Face) passe d'abord ;
- * à défaut, le français utilise la dictée et la voix du navigateur. Le wolof n'existe que dans le service.
+ * à défaut, le français et l'arabe utilisent la dictée et la voix du navigateur. Le wolof n'existe que dans le service.
  */
 @Injectable({ providedIn: 'root' })
 export class Speech {
@@ -35,8 +35,8 @@ export class Speech {
   })();
   private readonly server = signal<VoiceStatus>(NO_VOICE);
   readonly lang = signal<SpokenLang>('fr');
-  private readonly byServer = computed(() => this.server().listens.includes(this.lang()));
-  readonly canListen = computed(() => this.byServer() || (this.lang() === 'fr' && this.recognitionClass !== null));
+  private readonly byServer = computed(() => (this.server().listens as SpokenLang[]).includes(this.lang()));
+  readonly canListen = computed(() => this.byServer() || (this.lang() !== 'wo' && this.recognitionClass !== null));
   readonly speaking = signal(false);
   readonly muted = signal(localStorage.getItem(VOICE_KEY) === '1');
   private dictation: Recognition | null = null;
@@ -130,9 +130,9 @@ export class Speech {
   async say(text: string, locale: string): Promise<boolean> {
     this.hush();
     if (this.muted() || !text) return false;
-    if (this.server().speaks.includes(this.lang())) return this.sayByServer(text);
+    if ((this.server().speaks as SpokenLang[]).includes(this.lang())) return this.sayByServer(text);
     // Aucun téléphone n'a de voix wolof : une voix française le rendrait incompréhensible.
-    if (this.lang() !== 'fr' || !('speechSynthesis' in window)) return false;
+    if (this.lang() === 'wo' || !('speechSynthesis' in window)) return false;
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = locale;

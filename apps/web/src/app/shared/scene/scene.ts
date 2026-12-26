@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { tr } from '../../core/i18n/i18n';
+import { language } from '../../core/i18n/language';
 import { createWalker, type Walker } from './walker';
 
 /** Décors livrés dans `public/scenes` : largeur d'une scène et place du fermier dans chacune. */
@@ -25,6 +27,17 @@ function load(name: SceneName): Promise<string> {
   }
   return file;
 }
+
+/** En arabe, le fermier avance de droite à gauche comme la lecture ; les écriteaux restent lisibles et sont traduits. */
+function mirror(svg: SVGSVGElement) {
+  svg.style.transform = 'scaleX(-1)';
+  for (const sign of svg.querySelectorAll('text')) {
+    sign.setAttribute('transform', `translate(${2 * Number(sign.getAttribute('x'))} 0) scale(-1 1)`);
+    const word = sign.textContent.trim();
+    if (word in SIGNS) sign.textContent = tr(SIGNS[word]!);
+  }
+}
+const SIGNS: Record<string, string> = { 'Œufs': 'common.eggs', 'Poulets': 'scene.chickens', 'Poussins': 'scene.chicks' };
 
 /** Distance (px) à partir de laquelle un glissement du doigt change d'étape. */
 const SWIPE = 36;
@@ -76,6 +89,7 @@ export class Scene {
         if (!alive || name !== this.name()) return;
         const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
         host.replaceChildren(document.importNode(svg, true));
+        if (language === 'ar') mirror(host.firstElementChild as SVGSVGElement);
         // Dans un cadre plus large que le dessin (grand téléphone), on remplit en gardant le sol.
         host.firstElementChild!.setAttribute('preserveAspectRatio', 'xMaxYMax slice');
         const walker = createWalker(host.firstElementChild as SVGSVGElement, SCENES[name].width, SCENES[name].places);
@@ -106,6 +120,6 @@ export class Scene {
     if (this.start === null) return;
     const d = e.clientX - this.start;
     this.start = null;
-    if (Math.abs(d) > SWIPE) this.swiped.emit(d < 0 ? 1 : -1);
+    if (Math.abs(d) > SWIPE) this.swiped.emit(d < 0 === (language !== 'ar') ? 1 : -1);
   }
 }

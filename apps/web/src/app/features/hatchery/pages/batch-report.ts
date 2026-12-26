@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Format } from '../../../core/format/format';
-import { LabelPipe } from '../../../core/i18n/i18n';
+import { LabelPipe, tr } from '../../../core/i18n/i18n';
 import { Art, AuditMeta, Icon, PageHeader, RateView, StateView } from '../../../shared/ui';
 import { batchQuery, breedsQuery } from '../data-access/hatchery';
 
@@ -10,13 +10,13 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
   imports: [Art, AuditMeta, Icon, LabelPipe, PageHeader, RateView, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header [title]="'Bilan · n° ' + (q.data()?.number ?? '')" />
+    <gg-page-header [title]="tr('pages.batchReport.title', { n: (q.data()?.number ?? '') })" />
     <div class="page">
       @if (q.data(); as b) {
         <section class="hero">
           <gg-art name="chicks" [size]="72" class="hero-art" />
-          <p class="hero-value">{{ alive() }} <small>poussin{{ alive() > 1 ? 's' : '' }}</small></p>
-          <p class="hero-sub">{{ breed(b.breedId) }}, {{ b.loaded }} œufs chargés le {{ fmt.day(b.calendar.loadedOn, { relative: false }) }}</p>
+          <p class="hero-value">{{ alive() }} <small>{{ tr('common.chicksWord', { count: alive() }) }}</small></p>
+          <p class="hero-sub">{{ tr('pages.batchReport.loadedOn', { breedId: breed(b.breedId), loaded: b.loaded, date: fmt.day(b.calendar.loadedOn, { relative: false }) }) }}</p>
         </section>
         <div class="card mt-3 flex flex-col gap-4">
           @for (r of rates(); track r.label) {
@@ -24,23 +24,24 @@ import { batchQuery, breedsQuery } from '../data-access/hatchery';
               <div class="flex items-baseline justify-between"><span>{{ r.label }}</span><b class="text-[18px]"><gg-rate [rate]="r.rate" /></b></div>
               @if (r.rate.value !== null) {
                 <div class="gauge mt-1.5"><span [style.width.%]="r.rate.value * 100"></span></div>
-                <p class="mt-1 text-[13.5px] text-text">{{ r.rate.numerator }} sur {{ r.rate.denominator }}</p>
+                <p class="mt-1 text-[13.5px] text-text">{{ tr('common.outOf', { numerator: r.rate.numerator, denominator: r.rate.denominator }) }}</p>
               }
             </div>
           }
         </div>
-        <h2 class="section-title">Œufs non éclos</h2>
+        <h2 class="section-title">{{ tr('pages.batchReport.unhatched') }}</h2>
         @if (nonHatched().length) {
           <div class="card-flush">
             @for (r of nonHatched(); track r.reason) { <div class="row"><span class="tile"><gg-icon name="eggDead" [size]="21" /></span><span class="row-main row-title">{{ 'removal' | label: r.reason }}</span><b class="tnum">{{ r.quantity }}</b></div> }
           </div>
-        } @else { <p class="px-1 text-text">Aucun</p> }
-        <gg-audit-meta [meta]="b.meta" verb="Chargé" />
+        } @else { <p class="px-1 text-text">{{ tr('common.noneCount') }}</p> }
+        <gg-audit-meta [meta]="b.meta" [verb]="tr('common.loaded')" />
       } @else { <gg-state kind="loading" /> }
     </div>
   `,
 })
 export class BatchReportPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   readonly id = input.required<string>();
   protected readonly q = batchQuery(() => this.id());
@@ -48,7 +49,7 @@ export class BatchReportPage {
   protected readonly alive = computed(() => (this.q.data()?.hatches ?? []).reduce((a, h) => a + h.alive + h.weak, 0));
   protected readonly rates = computed(() => {
     const b = this.q.data();
-    return b ? [{ label: 'Œufs fécondés', rate: b.fertility }, { label: 'Éclosion', rate: b.status !== 'CLOSED' && !b.hatched ? { ...b.hatchRate, value: null } : b.hatchRate }] : [];
+    return b ? [{ label: tr('common.fertile'), rate: b.fertility }, { label: tr('common.hatching'), rate: b.status !== 'CLOSED' && !b.hatched ? { ...b.hatchRate, value: null } : b.hatchRate }] : [];
   });
   protected readonly nonHatched = computed(() => {
     const b = this.q.data();

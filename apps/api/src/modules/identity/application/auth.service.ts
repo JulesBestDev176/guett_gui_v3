@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, MarketRegisterInput, PhoneResetInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
+import type { AcceptInvitationInput, ForgotPasswordResponse, LoginInput, PhoneResetInput, RegisterInput, ResetPasswordInput, ResetPasswordResponse } from '@guettgui/contracts';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { loadConfig } from '../../../config';
@@ -55,20 +55,6 @@ export class AuthService {
     });
   }
 
-  /** Compte d'acheteur de la boutique en ligne : une personne sans élevage (R-BT-1). */
-  async registerBuyer(input: MarketRegisterInput): Promise<Session> {
-    const login = await this.loginFields(input.identifier, [loadConfig().MARKET_COUNTRY]);
-    // R-BT-11 : un numéro n'ouvre un compte que si la personne a reçu le code.
-    const consume = login.phone && this.codes.enabled ? await this.codes.check(login.phone, 'REGISTER', input.code) : null;
-    const passwordHash = await argon2.hash(input.password, ARGON);
-    return this.prisma.tx(async (db) => {
-      await this.assertFree(db, login);
-      await consume?.(db);
-      const user = await db.user.create({ data: { fullName: input.fullName, ...login, passwordHash } });
-      return this.openSession(db, user.id, null);
-    });
-  }
-
   /** Mot de passe oublié avec un téléphone : le code remplace le lien envoyé par e-mail ; les autres sessions sont fermées. */
   async resetByPhone(input: PhoneResetInput): Promise<Session> {
     const phone = toE164(input.phone, loadConfig().MARKET_COUNTRY) ?? '';
@@ -89,7 +75,7 @@ export class AuthService {
     if (!membership) throw INVALID();
     return this.prisma.tx(async (db) => {
       await this.signedIn(db, user.id, membership.id);
-      // R-BT-2 : la première connexion à l'application ouvre l'élevage complet, et son essai.
+      // Élevage né de l'ancienne boutique (ADR 0015) : la première connexion à l'application ouvre l'élevage complet, et son essai.
       const opened = await db.farm.updateMany({ where: { id: membership.farmId, marketOnly: true }, data: { marketOnly: false } });
       if (opened.count) {
         const farm = await db.farm.findUniqueOrThrow({ where: { id: membership.farmId }, select: { id: true, timezone: true } });
@@ -99,7 +85,7 @@ export class AuthService {
     });
   }
 
-  /** Connexion à la boutique en ligne, avec ou sans élevage. */
+  /** Connexion au site d'annonces, pour son administration : un compte sans élevage convient. */
   async marketLogin(input: LoginInput): Promise<Session> {
     const user = await this.authenticate(input);
     return this.prisma.tx(async (db) => {
@@ -156,7 +142,7 @@ export class AuthService {
       }
       if (row.expiresAt < now) throw new DomainError(401, 'UNAUTHENTICATED', 'Session expirée');
       const membership = await this.currentMembership(db, row.userId);
-      // La boutique accepte un acheteur sans élevage ; l'application attend une connexion pour ouvrir un élevage de boutique (R-BT-2).
+      // Le site d'annonces accepte un compte sans élevage ; l'application attend une connexion pour ouvrir un élevage né de l'ancienne boutique.
       if (!market && (!membership || membership.farm.marketOnly)) throw new DomainError(401, 'UNAUTHENTICATED', 'Accès retiré');
       const next = await this.openSession(db, row.userId, membership?.farmId ?? null, row.familyId);
       await db.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now, replacedBy: next.refreshId } });

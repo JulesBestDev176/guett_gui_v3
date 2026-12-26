@@ -6,6 +6,7 @@ import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Art, Chips, DateField, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
+import { tr } from '../../../core/i18n/i18n';
 
 type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'SOFT_SHELL' | 'CRACKED' | 'SMALL' | 'DIRTY' | 'DEFORMED' | 'GIFT' | 'OTHER';
 
@@ -15,51 +16,52 @@ type ExitType = 'HOUSEHOLD' | 'LOSS' | 'EXPIRED' | 'SOFT_SHELL' | 'CRACKED' | 'S
   imports: [Art, Chips, DateField, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Sortir des œufs" />
+    <gg-page-header [title]="tr('common.takeEggsOut')" />
     <div class="page !pb-40">
-      <span class="label">Pourquoi ?</span>
-      <gg-chips [options]="types" [(value)]="type" label="Motif de sortie" />
+      <span class="label">{{ tr('common.why') }}</span>
+      <gg-chips [options]="types" [(value)]="type" [label]="tr('pages.eggExit.reason')" />
 
       @if (stock.isPending()) {
         <gg-state kind="loading" />
       } @else if (inStock().length) {
-        <h2 class="section-title">Quels œufs ? <small>les plus anciens d’abord</small></h2>
+        <h2 class="section-title">{{ tr('pages.eggExit.which') }} <small>{{ tr('common.oldestFirst') }}</small></h2>
         <div class="card-flush">
           @for (c of inStock(); track c.id) {
             <div class="row">
               <span class="tile"><gg-art name="egg" [size]="26" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ fmt.day(c.date, { relative: false }) }}</span>
-                <span class="row-sub block">{{ c.poolCode }}, {{ c.ageDays }} j</span>
-                <span class="row-sub block tnum">{{ c.available }} en stock</span>
+                <span class="row-sub block">{{ tr('pages.eggExit.poolAge', { poolCode: c.poolCode, ageDays: c.ageDays }) }}</span>
+                <span class="row-sub block tnum">{{ tr('common.inStock', { available: c.available }) }}</span>
               </span>
-              <gg-stepper [value]="selections()[c.id] ?? 0" [max]="c.available" [label]="'Œufs du ' + fmt.day(c.date, { relative: false }) + ', ' + c.poolCode" (valueChange)="onQtyChange(c.id, $event)" />
+              <gg-stepper [value]="selections()[c.id] ?? 0" [max]="c.available" [label]="tr('pages.eggExit.eggsOf', { date: fmt.day(c.date, { relative: false }), poolCode: c.poolCode })" (valueChange)="onQtyChange(c.id, $event)" />
             </div>
           }
         </div>
-        <gg-date-field class="mt-3" label="Date" [(value)]="date" [min]="minDate()" [max]="fmt.today()" />
+        <gg-date-field class="mt-3" [label]="tr('common.date')" [(value)]="date" [min]="minDate()" [max]="fmt.today()" />
       } @else {
-        <gg-state title="Aucun œuf en stock" icon="egg" message="Les collectes disponibles apparaîtront ici." />
+        <gg-state [title]="tr('pages.eggExit.none')" icon="egg" [message]="tr('pages.eggExit.noneHint')" />
       }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canSubmit()" (click)="submit()">{{ total() ? 'Sortir ' + total() + (total() > 1 ? ' œufs' : ' œuf') : 'Sortir des œufs' }}</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!canSubmit()" (click)="submit()">{{ total() ? tr('pages.eggExit.submit', { count: total() }) : tr('common.takeEggsOut') }}</button></div>
   `,
 })
 export class EggExitPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
   protected readonly types: Option<ExitType>[] = [
-    { value: 'HOUSEHOLD', label: 'Mangés à la maison' },
-    { value: 'LOSS', label: 'Cassés / perdus' },
-    { value: 'EXPIRED', label: 'Trop vieux' },
-    { value: 'SOFT_SHELL', label: 'Coquille molle' },
-    { value: 'CRACKED', label: 'Fêlés' },
-    { value: 'SMALL', label: 'Trop petits (non matures)' },
-    { value: 'DIRTY', label: 'Sales / souillés' },
-    { value: 'DEFORMED', label: 'Difformes' },
-    { value: 'GIFT', label: 'Donnés' },
-    { value: 'OTHER', label: 'Autre' },
+    { value: 'HOUSEHOLD', label: tr('pages.eggExit.household') },
+    { value: 'LOSS', label: tr('pages.eggExit.loss') },
+    { value: 'EXPIRED', label: tr('common.tooOld') },
+    { value: 'SOFT_SHELL', label: tr('pages.eggExit.softShell') },
+    { value: 'CRACKED', label: tr('pages.eggExit.cracked') },
+    { value: 'SMALL', label: tr('pages.eggExit.small') },
+    { value: 'DIRTY', label: tr('pages.eggExit.dirty') },
+    { value: 'DEFORMED', label: tr('pages.eggExit.deformed') },
+    { value: 'GIFT', label: tr('pages.eggExit.gift') },
+    { value: 'OTHER', label: tr('common.other') },
   ];
   protected readonly type = signal<ExitType | null>(null);
   protected readonly stock = query<EggCollection[]>(() => ['egg-collections', 'stock'], () => '/egg-collections', () => ({ inStock: true }));
@@ -73,7 +75,7 @@ export class EggExitPage {
   /** Des œufs ne sortent pas du stock avant d'avoir été ramassés. */
   protected readonly minDate = computed(() => this.inStock().reduce<LocalDate | null>((last, c) => (c.id in this.selections() && (!last || c.date > last) ? c.date : last), null));
   protected readonly canSubmit = computed(() => !!this.type() && this.total() > 0 && this.date() >= (this.minDate() ?? '') && !this.save.isPending() && !this.save.isSuccess());
-  protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, `Sortie d'œufs`), { success: (result) => result.queued ? `Sortie gardée en attente d'envoi` : `${this.total()} œufs sortis du stock` });
+  protected readonly save = command((_api, body: unknown) => this.outbox.send('/egg-exits', body, tr('pages.eggExit.write')), { success: (result) => result.queued ? tr('pages.eggExit.queued') : tr('pages.eggExit.done', { total: this.total() }) });
 
   protected onQtyChange(id: string, qty: number) {
     const sel = { ...this.selections() };

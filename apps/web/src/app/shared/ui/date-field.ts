@@ -4,6 +4,7 @@ import { Format } from '../../core/format/format';
 import { allowed, maskDate, monthGrid, parseTyped, shiftMonth } from './calendar';
 import { Icon } from './icon';
 import { Sheet } from './sheet';
+import { tr } from '../../core/i18n/i18n';
 
 let nextId = 0;
 
@@ -23,7 +24,7 @@ let nextId = 0;
         <span class="block truncate text-[12.5px] font-medium leading-tight text-text">{{ label() }}</span>
         <span class="block truncate text-[16px] font-semibold leading-snug" [class.!font-medium]="!value()" [class.text-text]="!value()">{{ text() }}</span>
       </span>
-      @if (!compact()) { <gg-icon name="chevron" [size]="18" class="mr-2" color="var(--color-dash)" /> }
+      @if (!compact()) { <gg-icon name="chevron" [size]="18" class="me-2" color="var(--color-dash)" /> }
     </button>
 
     <gg-sheet [(open)]="open" [title]="label()">
@@ -33,9 +34,9 @@ let nextId = 0;
         }
       </div>
       <div class="mb-2 mt-4 flex items-center justify-between">
-        <button type="button" class="round-btn" aria-label="Mois précédent" [disabled]="!canGo(-1)" (click)="go(-1)"><gg-icon name="back" [size]="20" [stroke]="2.1" /></button>
+        <button type="button" class="round-btn" [attr.aria-label]="tr('common.previousMonth')" [disabled]="!canGo(-1)" (click)="go(-1)"><gg-icon name="back" [size]="20" [stroke]="2.1" /></button>
         <b class="text-[17px] first-letter:uppercase" aria-live="polite">{{ monthName() }}</b>
-        <button type="button" class="round-btn" aria-label="Mois suivant" [disabled]="!canGo(1)" (click)="go(1)"><gg-icon name="chevron" [size]="20" [stroke]="2.1" /></button>
+        <button type="button" class="round-btn" [attr.aria-label]="tr('common.nextMonth')" [disabled]="!canGo(1)" (click)="go(1)"><gg-icon name="chevron" [size]="20" [stroke]="2.1" /></button>
       </div>
       <div class="grid grid-cols-7 justify-items-center text-[12.5px] text-text" aria-hidden="true">
         @for (d of weekdays(); track $index) { <span class="py-1">{{ d }}</span> }
@@ -46,14 +47,14 @@ let nextId = 0;
           <button type="button" class="day" [class.today]="d.date === fmt.today()" [disabled]="d.disabled" [attr.aria-pressed]="d.date === picked()" [attr.aria-label]="full(d.date)" (click)="pick(d.date)">{{ d.day }}</button>
         }
       </div>
-      <div class="mt-3 flex h-14 items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-line-strong pl-[18px] pr-2 text-[14.5px] text-text focus-within:border-brand">
-        <label [attr.for]="fieldId() + '-typed'">Ou écrivez la date</label>
-        <input #typed [id]="fieldId() + '-typed'" class="h-10 w-[128px] rounded-xl border-0 bg-brand-tint px-2 text-center text-[16px] font-bold text-ink outline-none" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="JJ/MM/AAAA"
+      <div class="mt-3 flex h-14 items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-line-strong ps-[18px] pe-2 text-[14.5px] text-text focus-within:border-brand">
+        <label [attr.for]="fieldId() + '-typed'">{{ tr('pages.dateField.typeIt') }}</label>
+        <input #typed [id]="fieldId() + '-typed'" class="h-10 w-[128px] rounded-xl border-0 bg-brand-tint px-2 text-center text-[16px] font-bold text-ink outline-none" inputmode="numeric" autocomplete="off" maxlength="10" [placeholder]="tr('pages.dateField.format')"
           [value]="typedText()" [attr.aria-invalid]="!!fault()" [attr.aria-describedby]="fieldId() + '-fault'" (input)="write($event)" />
       </div>
       <p class="error-text" [id]="fieldId() + '-fault'" role="alert">{{ fault() }}</p>
-      <button type="button" class="btn btn-primary mt-3" [disabled]="!ready()" (click)="choose(picked())">{{ picked() ? 'Choisir le ' + short(picked()) : 'Choisissez un jour' }}</button>
-      @if (optional() && value()) { <button type="button" class="btn btn-ghost mt-1 w-full" (click)="choose('')">Sans date</button> }
+      <button type="button" class="btn btn-primary mt-3" [disabled]="!ready()" (click)="choose(picked())">{{ picked() ? tr('pages.dateField.choose', { picked: short(picked()) }) : tr('pages.dateField.chooseDay') }}</button>
+      @if (optional() && value()) { <button type="button" class="btn btn-ghost mt-1 w-full" (click)="choose('')">{{ tr('pages.dateField.noDate') }}</button> }
     </gg-sheet>
   `,
   styles: `
@@ -67,9 +68,10 @@ let nextId = 0;
   `,
 })
 export class DateField {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   readonly value = model<string>('');
-  readonly label = input('Date');
+  readonly label = input(tr('common.date'));
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
   readonly optional = input(false);
@@ -87,19 +89,19 @@ export class DateField {
 
   protected readonly text = computed(() => {
     const v = this.value();
-    if (!v) return this.optional() ? 'Facultatif' : 'À choisir';
+    if (!v) return this.optional() ? tr('common.optional') : tr('pages.dateField.toChoose');
     const near = this.fmt.day(v);
     return !this.compact() && /^(Aujourd|Hier|Demain)/.test(near) ? `${near}, ${this.short(v)}` : this.short(v);
   });
   protected readonly grid = computed(() => monthGrid(this.month() || this.fmt.today().slice(0, 7), this.min(), this.max()));
   protected readonly blanks = computed(() => Array.from({ length: this.grid().blanks }));
-  protected readonly monthName = computed(() => new Intl.DateTimeFormat(this.fmt.locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month() || this.fmt.today().slice(0, 7)}-15T12:00:00Z`)));
+  protected readonly monthName = computed(() => new Intl.DateTimeFormat(this.fmt.dateLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.month() || this.fmt.today().slice(0, 7)}-15T12:00:00Z`)));
   /** Initiales des jours, du lundi au dimanche (le 4 janvier 2027 est un lundi). */
-  protected readonly weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(this.fmt.locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2027, 0, 4 + i, 12))).replace('.', '')));
+  protected readonly weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(this.fmt.dateLocale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2027, 0, 4 + i, 12))).replace('.', '')));
   protected readonly shortcuts = computed(() => {
     const today = this.fmt.today();
-    const future = [['Aujourd’hui', 0], ['Demain', 1], ['Dans 7 jours', 7], ['Dans 15 jours', 15]] as const;
-    const past = [['Aujourd’hui', 0], ['Hier', -1], ['Avant-hier', -2]] as const;
+    const future = [[tr('common.today'), 0], [tr('common.tomorrow'), 1], [tr('pages.dateField.in7'), 7], [tr('pages.dateField.in15'), 15]] as const;
+    const past = [[tr('common.today'), 0], [tr('common.yesterday'), -1], [tr('pages.dateField.beforeYesterday'), -2]] as const;
     return (this.max() && this.max()! <= today ? past : future)
       .map(([label, n]) => ({ label, date: addDays(today, n) as string }))
       .filter((s) => allowed(s.date, this.min(), this.max()));
@@ -139,9 +141,9 @@ export class DateField {
     if (date === null) {
       this.picked.set('');
       this.fault.set('');
-    } else if (date === 'invalid') this.fault.set('Cette date n’existe pas');
+    } else if (date === 'invalid') this.fault.set(tr('pages.dateField.notReal'));
     else if (!allowed(date, this.min(), this.max())) {
-      this.fault.set(this.max() && date > this.max()! ? (this.max() === this.fmt.today() ? 'Cette date est dans le futur' : `Au plus tard le ${this.short(this.max()!)}`) : `Au plus tôt le ${this.short(this.min()!)}`);
+      this.fault.set(this.max() && date > this.max()! ? (this.max() === this.fmt.today() ? tr('pages.dateField.future') : tr('pages.dateField.atLatest', { short: this.short(this.max()!) })) : tr('pages.dateField.atEarliest', { short: this.short(this.min()!) }));
     } else {
       this.fault.set('');
       this.picked.set(date);
@@ -152,11 +154,11 @@ export class DateField {
   /** « 25 déc. », avec l'année si ce n'est pas la nôtre. */
   protected short(date: string): string {
     const year = date.slice(0, 4) === this.fmt.today().slice(0, 4) ? undefined : 'numeric';
-    return new Intl.DateTimeFormat(this.fmt.locale(), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${date as LocalDate}T12:00:00Z`));
+    return new Intl.DateTimeFormat(this.fmt.dateLocale(), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${date as LocalDate}T12:00:00Z`));
   }
 
   protected full(date: string): string {
-    return new Intl.DateTimeFormat(this.fmt.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+    return new Intl.DateTimeFormat(this.fmt.dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
   }
 
   private setPicked(date: string) {

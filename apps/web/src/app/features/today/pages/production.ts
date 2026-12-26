@@ -6,6 +6,7 @@ import { query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Art, Icon, PageHeader, PathSteps, Scene, StateView, type PathStep } from '../../../shared/ui';
+import { tr } from '../../../core/i18n/i18n';
 
 const STEPS = ['cheptel', 'oeufs', 'couveuses', 'poussins'] as const;
 
@@ -15,47 +16,47 @@ const STEPS = ['cheptel', 'oeufs', 'couveuses', 'poussins'] as const;
   imports: [RouterLink, Art, Icon, PageHeader, PathSteps, Scene, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Élevage" [main]="true" />
+    <gg-page-header [title]="tr('common.farm')" [main]="true" />
     <gg-scene name="breeding" class="tab-scene" [step]="step()" (swiped)="turn($event)" />
     <div class="page">
-      <gg-path-steps [steps]="path()" [(step)]="step" label="Le parcours de l’élevage" class="-mx-2.5" />
+      <gg-path-steps [steps]="path()" [(step)]="step" [label]="tr('pages.production.path')" class="-mx-2.5" />
 
       @if (pending()) { <div class="mt-4"><gg-state kind="loading" /></div> }
       @else if (failed()) {
-        <div class="mt-4"><gg-state kind="error" message="Impossible de charger l’élevage."><button retry type="button" class="btn btn-outline" (click)="retry()">Réessayer</button></gg-state></div>
+        <div class="mt-4"><gg-state kind="error" [message]="tr('pages.production.error')"><button retry type="button" class="btn btn-outline" (click)="retry()">{{ tr('common.retry') }}</button></gg-state></div>
       } @else {
         @switch (step()) {
           @case (0) {
             <section class="panel" aria-labelledby="panel-title">
               <div class="panel-head">
-                <div><h2 id="panel-title">Coqs et poules</h2><p>{{ count(males(), 'coq', 'coqs') }}, {{ count(females(), 'poule', 'poules') }}</p></div>
-                @if (session.canWrite()) { <a routerLink="/oeufs/ponte" class="btn btn-solid">Noter la ponte</a> }
+                <div><h2 id="panel-title">{{ tr('pages.production.roostersAndHens') }}</h2><p>{{ count(males(), 'rooster') }}, {{ count(females(), 'hen') }}</p></div>
+                @if (session.canWrite()) { <a routerLink="/oeufs/ponte" class="btn btn-solid">{{ tr('common.recordLaying') }}</a> }
               </div>
               @if (pools.data()!.length) {
                 <div class="card-flush">
                   @for (p of pools.data(); track p.id) {
                     <a [routerLink]="['/reproducteurs', p.id]" class="row">
                       <span class="tile"><gg-art name="hen" [size]="30" /></span>
-                      <span class="row-main"><span class="row-title block">{{ breed(p.breedId) }}</span><span class="row-sub block">{{ count(p.males, 'coq', 'coqs') }}, {{ count(p.females, 'poule', 'poules') }}</span></span>
-                      @if (laidToday(p.id); as c) { <span class="badge">{{ count(c.collected, 'œuf', 'œufs') }}</span> }
-                      @else if (p.females) { <span class="badge badge-soon">À noter</span> }
+                      <span class="row-main"><span class="row-title block">{{ breed(p.breedId) }}</span><span class="row-sub block">{{ count(p.males, 'rooster') }}, {{ count(p.females, 'hen') }}</span></span>
+                      @if (laidToday(p.id); as c) { <span class="badge">{{ count(c.collected, 'egg') }}</span> }
+                      @else if (p.females) { <span class="badge badge-soon">{{ tr('pages.production.toRecord') }}</span> }
                       <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
                     </a>
                   }
                 </div>
-              } @else { <gg-state title="Aucun reproducteur" message="Ajoutez vos coqs et vos poules pour commencer." icon="hen" /> }
-              <a routerLink="/reproducteurs" class="btn btn-ghost mt-1 w-full">Tous les reproducteurs</a>
+              } @else { <gg-state [title]="tr('common.none')" [message]="tr('common.noneHint')" icon="hen" /> }
+              <a routerLink="/reproducteurs" class="btn btn-ghost mt-1 w-full">{{ tr('pages.production.allBreeders') }}</a>
             </section>
           }
           @case (1) {
             <section class="panel" aria-labelledby="panel-title">
               <div class="panel-head">
-                <div><h2 id="panel-title">Œufs en stock</h2>@if (stock.data()!.soon) { <p>{{ stock.data()!.soon }} à couver sans attendre</p> } @else { <p>{{ fmt.number(stock.data()!.total) }} en tout</p> }</div>
-                @if (session.canWrite() && toFill(); as id) { <a [routerLink]="['/couveuses', id, 'charger']" class="btn btn-solid">Charger</a> }
+                <div><h2 id="panel-title">{{ tr('pages.production.eggsInStock') }}</h2>@if (stock.data()!.soon) { <p>{{ tr('pages.production.soon', { soon: stock.data()!.soon }) }}</p> } @else { <p>{{ tr('pages.production.inTotal', { total: fmt.number(stock.data()!.total) }) }}</p> }</div>
+                @if (session.canWrite() && toFill(); as id) { <a [routerLink]="['/couveuses', id, 'charger']" class="btn btn-solid">{{ tr('common.load') }}</a> }
               </div>
               @if (week().max) {
                 <div class="card-flush">
-                  <p class="px-4 pt-3.5 text-[14px] font-bold">Ponte de la semaine</p>
+                  <p class="px-4 pt-3.5 text-[14px] font-bold">{{ tr('common.weekLaying') }}</p>
                   <ol class="week">
                     @for (d of week().days; track d.date) {
                       <li [class.on]="d.date === fmt.today()"><span class="sr-only">{{ fmt.day(d.date) }} : </span><b>{{ d.eggs }}</b><i [style.height.px]="(d.eggs / week().max) * 66"></i><span aria-hidden="true">{{ d.letter }}</span></li>
@@ -64,70 +65,71 @@ const STEPS = ['cheptel', 'oeufs', 'couveuses', 'poussins'] as const;
                 </div>
               }
               <div class="card-flush mt-2.5">
-                <a routerLink="/oeufs" class="row"><span class="tile"><gg-art name="egg" [size]="30" /></span><span class="row-main"><span class="row-title block">À couver</span><span class="row-sub block">Fécondés et assez frais</span></span><b class="tnum text-[18px]">{{ fmt.number(stock.data()!.hatchable) }}</b><gg-icon name="chevron" [size]="18" color="var(--color-dash)" /></a>
-                <a routerLink="/oeufs" class="row"><span class="tile"><gg-art name="egg-brown" [size]="30" /></span><span class="row-main"><span class="row-title block">À manger ou à vendre</span><span class="row-sub block">Non fécondés ou trop vieux</span></span><b class="tnum text-[18px]">{{ fmt.number(stock.data()!.table) }}</b><gg-icon name="chevron" [size]="18" color="var(--color-dash)" /></a>
+                <a routerLink="/oeufs" class="row"><span class="tile"><gg-art name="egg" [size]="30" /></span><span class="row-main"><span class="row-title block">{{ tr('common.toHatch') }}</span><span class="row-sub block">{{ tr('pages.production.toHatchHint') }}</span></span><b class="tnum text-[18px]">{{ fmt.number(stock.data()!.hatchable) }}</b><gg-icon name="chevron" [size]="18" color="var(--color-dash)" /></a>
+                <a routerLink="/oeufs" class="row"><span class="tile"><gg-art name="egg-brown" [size]="30" /></span><span class="row-main"><span class="row-title block">{{ tr('pages.production.toEat') }}</span><span class="row-sub block">{{ tr('pages.production.toEatHint') }}</span></span><b class="tnum text-[18px]">{{ fmt.number(stock.data()!.table) }}</b><gg-icon name="chevron" [size]="18" color="var(--color-dash)" /></a>
               </div>
-              <a routerLink="/oeufs" class="btn btn-ghost mt-1 w-full">Tous les œufs</a>
+              <a routerLink="/oeufs" class="btn btn-ghost mt-1 w-full">{{ tr('pages.production.allEggs') }}</a>
             </section>
           }
           @case (2) {
             <section class="panel" aria-labelledby="panel-title">
               <div class="panel-head">
-                <div><h2 id="panel-title">Places prises</h2><p>{{ count(free(), 'place encore libre', 'places encore libres') }}</p></div>
-                @if (session.canWrite() && ready()) { <a routerLink="/sorties/nouvelle" class="btn btn-solid">Sortir</a> }
-                @else if (session.canWrite() && toFill(); as id) { <a [routerLink]="['/couveuses', id, 'charger']" class="btn btn-solid">Charger</a> }
+                <div><h2 id="panel-title">{{ tr('pages.production.usedPlaces') }}</h2><p>{{ count(free(), 'placeLeft') }}</p></div>
+                @if (session.canWrite() && ready()) { <a routerLink="/sorties/nouvelle" class="btn btn-solid">{{ tr('common.takeOut') }}</a> }
+                @else if (session.canWrite() && toFill(); as id) { <a [routerLink]="['/couveuses', id, 'charger']" class="btn btn-solid">{{ tr('common.load') }}</a> }
               </div>
               @for (i of incubators.data(); track i.id) {
                 <article class="card-flush mb-2.5">
                   <a [routerLink]="['/couveuses', i.id]" class="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5 no-underline hover:bg-tile-2">
-                    <span><b class="block text-[16px]">{{ i.name }}</b><span class="text-[13.5px] text-text">{{ i.status !== 'ACTIVE' ? 'En maintenance' : i.type === 'MANUAL' ? 'Manuelle' : 'Automatique' }}</span></span>
-                    <span class="tnum text-[22px] font-bold">{{ i.occupied }}<small class="text-[13.5px] font-medium text-text"> / {{ i.capacity }} places</small></span>
+                    <span><b class="block text-[16px]">{{ i.name }}</b><span class="text-[13.5px] text-text">{{ i.status !== 'ACTIVE' ? tr('common.maintenance') : i.type === 'MANUAL' ? tr('common.manual') : tr('common.automatic') }}</span></span>
+                    <span class="tnum text-[22px] font-bold">{{ i.occupied }}<small class="text-[13.5px] font-medium text-text"> {{ tr('common.places', { capacity: i.capacity }) }}</small></span>
                   </a>
                   @for (b of batchesOf(i.id); track b.id) {
                     <a [routerLink]="['/chargements', b.id]" class="block border-t-[1.5px] border-line px-4 pb-3.5 pt-[11px] no-underline hover:bg-tile-2">
-                      <span class="flex items-center justify-between gap-2 text-[14.5px]"><b>N° {{ b.number }}, {{ b.readyToTransfer ? count(b.readyToTransfer, 'poussin', 'poussins') : count(b.present, 'œuf', 'œufs') }}</b>
+                      <span class="flex items-center justify-between gap-2 text-[14.5px]"><b>{{ tr('common.batchShort', { n: b.number, present: b.readyToTransfer ? count(b.readyToTransfer, 'chick') : count(b.present, 'egg') }) }}</b>
                         @if (due(b); as d) { <span class="badge badge-soon">{{ d }}</span> } @else { <span class="text-[13px] text-text">{{ next(b) }}</span> }</span>
-                      <span class="mt-2 flex items-center gap-3"><span class="gauge flex-1" role="img" [attr.aria-label]="'Jour ' + b.day + ' sur ' + length(b)"><span [style.width.%]="(100 * min(b.day, length(b))) / length(b)"></span></span><b class="tnum text-[13.5px] text-brand-text">J{{ b.day }}</b></span>
+                      <span class="mt-2 flex items-center gap-3"><span class="gauge flex-1" role="img" [attr.aria-label]="tr('pages.production.dayOf', { n: b.day, count: length(b) })"><span [style.width.%]="(100 * min(b.day, length(b))) / length(b)"></span></span><b class="tnum text-[13.5px] text-brand-text">{{ tr('common.dayShort', { n: b.day }) }}</b></span>
                     </a>
                   }
                 </article>
-              } @empty { <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les réglages." icon="incubator" /> }
-              <a routerLink="/couveuses" class="btn btn-ghost w-full">Toutes les couveuses</a>
+              } @empty { <gg-state [title]="tr('pages.incubators.none')" [message]="tr('pages.production.noIncubatorHint')" icon="incubator" /> }
+              <a routerLink="/couveuses" class="btn btn-ghost w-full">{{ tr('pages.production.allIncubators') }}</a>
             </section>
           }
           @case (3) {
             <section class="panel" aria-labelledby="panel-title">
               <div class="panel-head">
-                <div><h2 id="panel-title">Poussins et poulets</h2><p>{{ count(active().length, 'lot en cours', 'lots en cours') }}</p></div>
-                @if (session.canWrite() && active().length) { <a routerLink="/lots/deces" class="btn btn-solid">Noter un décès</a> }
+                <div><h2 id="panel-title">{{ tr('common.chicksAndChickens') }}</h2><p>{{ count(active().length, 'lotOngoing') }}</p></div>
+                @if (session.canWrite() && active().length) { <a routerLink="/lots/deces" class="btn btn-solid">{{ tr('common.recordDeath') }}</a> }
               </div>
               @if (active().length) {
                 <div class="card-flush">
                   @for (l of active(); track l.id) {
                     <a [routerLink]="['/lots', l.id]" class="row">
                       <span class="tile"><gg-art [name]="l.housingKind === 'GROWER' ? 'hen' : 'chick'" [size]="30" /></span>
-                      <span class="row-main"><span class="row-title block">{{ l.code }}, {{ breed(l.breedId) }}</span><span class="row-sub block">{{ count(l.current, 'sujet', 'sujets') }}, {{ count(l.ageDays, 'jour', 'jours') }}</span></span>
-                      @if (l.healthAlert) { <span class="badge badge-bad">À surveiller</span> }
-                      @else if (l.reserved) { <span class="badge">{{ l.reserved }} réservé{{ l.reserved > 1 ? 's' : '' }}</span> }
+                      <span class="row-main"><span class="row-title block">{{ l.code }}, {{ breed(l.breedId) }}</span><span class="row-sub block">{{ count(l.current, 'bird') }}, {{ count(l.ageDays, 'day') }}</span></span>
+                      @if (l.healthAlert) { <span class="badge badge-bad">{{ tr('common.watch') }}</span> }
+                      @else if (l.reserved) { <span class="badge">{{ tr('pages.production.reservedCount', { count: l.reserved }) }}</span> }
                       <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
                     </a>
                   }
                 </div>
-              } @else { <gg-state title="Aucun lot" message="Les poussins sortis des couveuses forment un lot." icon="chick" /> }
-              <a routerLink="/lots" class="btn btn-ghost mt-1 w-full">Tous les lots</a>
+              } @else { <gg-state [title]="tr('common.noLot')" [message]="tr('common.lotsHint')" icon="chick" /> }
+              <a routerLink="/lots" class="btn btn-ghost mt-1 w-full">{{ tr('pages.production.allLots') }}</a>
             </section>
           }
         }
 
-        <nav class="mt-3 grid grid-cols-2 gap-2.5" aria-label="Santé et stocks">
-          <a routerLink="/sante" class="card flex items-center gap-[11px] !px-3 !py-3 no-underline"><span class="tile"><gg-icon name="heart" [size]="23" /></span><span class="min-w-0 text-[13px] text-text"><b class="block text-[15.5px] text-ink">Santé</b>{{ sick() ? count(sick(), 'cas en cours', 'cas en cours') : 'Rien en cours' }}</span></a>
-          <a routerLink="/stocks" class="card flex items-center gap-[11px] !px-3 !py-3 no-underline"><span class="tile"><gg-icon name="box" [size]="23" /></span><span class="min-w-0 text-[13px] text-text"><b class="block text-[15.5px] text-ink">Stocks</b>{{ count(stocks.data()?.length ?? 0, 'article', 'articles') }}</span></a>
+        <nav class="mt-3 grid grid-cols-2 gap-2.5" [attr.aria-label]="tr('pages.production.healthAndStocks')">
+          <a routerLink="/sante" class="card flex items-center gap-[11px] !px-3 !py-3 no-underline"><span class="tile"><gg-icon name="heart" [size]="23" /></span><span class="min-w-0 text-[13px] text-text"><b class="block text-[15.5px] text-ink">{{ tr('common.health') }}</b>{{ sick() ? count(sick(), 'caseOngoing') : tr('common.noneInUse') }}</span></a>
+          <a routerLink="/stocks" class="card flex items-center gap-[11px] !px-3 !py-3 no-underline"><span class="tile"><gg-icon name="box" [size]="23" /></span><span class="min-w-0 text-[13px] text-text"><b class="block text-[15.5px] text-ink">{{ tr('common.stocks') }}</b>{{ count(stocks.data()?.length ?? 0, 'item') }}</span></a>
         </nav>
       }
     </div>
   `,
 })
 export class ProductionPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   protected readonly min = Math.min;
@@ -161,10 +163,10 @@ export class ProductionPage {
   protected readonly path = computed((): PathStep[] => {
     const n = (q: { data(): unknown }, value: number) => (q.data() ? this.fmt.number(value) : '…');
     return [
-      { label: 'Cheptel', value: n(this.pools, this.males() + this.females()), art: 'hen' },
-      { label: 'Œufs', value: n(this.stock, this.stock.data()?.total ?? 0), art: 'egg' },
-      { label: 'En couveuse', value: n(this.incubators, sum(this.running(), (i) => i.occupied)), art: 'incubator' },
-      { label: 'Poussins', value: n(this.lots, sum(this.active(), (l) => l.current)), art: 'chick' },
+      { label: tr('pages.production.livestock'), value: n(this.pools, this.males() + this.females()), art: 'hen' },
+      { label: tr('common.eggs'), value: n(this.stock, this.stock.data()?.total ?? 0), art: 'egg' },
+      { label: tr('pages.production.inIncubator'), value: n(this.incubators, sum(this.running(), (i) => i.occupied)), art: 'incubator' },
+      { label: tr('common.chicks'), value: n(this.lots, sum(this.active(), (l) => l.current)), art: 'chick' },
     ];
   });
 
@@ -174,14 +176,14 @@ export class ProductionPage {
     const days = Array.from({ length: 7 }, (_, i) => {
       const date = addDays(today, i - 6);
       const eggs = sum((this.laying.data() ?? []).filter((d) => d.date === date), (d) => d.collected);
-      const letter = new Intl.DateTimeFormat(this.fmt.locale(), { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+      const letter = new Intl.DateTimeFormat(this.fmt.dateLocale(), { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
       return { date, eggs, letter };
     });
     return { days, max: Math.max(0, ...days.map((d) => d.eggs)) };
   });
 
-  protected count(n: number, one: string, many: string): string {
-    return `${this.fmt.number(n)} ${n > 1 ? many : one}`;
+  protected count(n: number, unit: string): string {
+    return tr(`count.${unit}`, { count: n });
   }
 
   protected breed(id: string): string {
@@ -204,17 +206,17 @@ export class ProductionPage {
   /** Ce qui est à faire aujourd'hui sur ce chargement, s'il y a lieu. */
   protected due(b: IncubationBatch): string | null {
     const today = this.fmt.today();
-    if (b.readyToTransfer) return 'À sortir';
-    if (!b.candlings.length && today >= b.calendar.candlingOn) return 'À mirer';
-    if (!b.hatched && today >= b.calendar.hatchStartOn) return 'Éclosion à noter';
-    if (today >= b.calendar.closeOn) return 'À clôturer';
+    if (b.readyToTransfer) return tr('common.toTransfer');
+    if (!b.candlings.length && today >= b.calendar.candlingOn) return tr('pages.production.toCandle');
+    if (!b.hatched && today >= b.calendar.hatchStartOn) return tr('pages.production.toHatch');
+    if (today >= b.calendar.closeOn) return tr('pages.production.toClose');
     return null;
   }
 
   protected next(b: IncubationBatch): string {
-    const [label, date] = !b.candlings.length ? ['Mirage', b.calendar.candlingOn] : !b.hatched ? ['Éclosion', b.calendar.hatchStartOn] : ['Fin', b.calendar.closeOn];
+    const [label, date] = !b.candlings.length ? [tr('common.candling'), b.calendar.candlingOn] : !b.hatched ? [tr('common.hatching'), b.calendar.hatchStartOn] : [tr('pages.production.end'), b.calendar.closeOn];
     const n = diffDays(date, this.fmt.today());
-    return n === 1 ? `${label} demain` : `${label} dans ${n} jours`;
+    return n === 1 ? tr('pages.production.nextTomorrow', { label }) : tr('pages.production.inDays', { label, n });
   }
 
   protected turn(by: 1 | -1) {

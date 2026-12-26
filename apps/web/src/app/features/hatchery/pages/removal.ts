@@ -8,29 +8,31 @@ import { Format } from '../../../core/format/format';
 import { TranslocoService } from '@jsverse/transloco';
 import { Chips, DateField, PageHeader, StateView, Stepper, type Option } from '../../../shared/ui';
 import { batchQuery } from '../data-access/hatchery';
+import { tr } from '../../../core/i18n/i18n';
 
 @Component({
   selector: 'gg-removal',
   imports: [Chips, DateField, PageHeader, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header [title]="(mode() === 'remplacer' ? 'Remplacer' : 'Retirer') + ' · n° ' + (q.data()?.number ?? '')" />
+    <gg-page-header [title]="tr('pages.removal.title', { action: mode() === 'remplacer' ? tr('common.replace') : tr('common.remove'), number: q.data()?.number ?? '' })" />
     <div class="page !pb-40">
       @if (q.data(); as b) {
-        <span class="label">Pourquoi ?</span>
-        <gg-chips [options]="reasons" [(value)]="reason" label="Motif" />
+        <span class="label">{{ tr('common.why') }}</span>
+        <gg-chips [options]="reasons" [(value)]="reason" [label]="tr('common.reason')" />
         <div class="mt-6">
-          <gg-stepper size="lg" [(value)]="qty" [max]="b.present" label="Œufs retirés" />
-          <p class="hint mt-3 text-center">{{ b.present }} œufs dans ce chargement</p>
+          <gg-stepper size="lg" [(value)]="qty" [max]="b.present" [label]="tr('pages.removal.removedEggs')" />
+          <p class="hint mt-3 text-center">{{ tr('pages.removal.inBatch', { count: b.present }) }}</p>
         </div>
-        <gg-date-field class="mt-5" label="Date du retrait" [(value)]="date" [min]="b.calendar.loadedOn" [max]="fmt.today()" />
-        @if (mode() === 'remplacer') { <p class="alert alert-info mt-3">Les places libérées pourront être remplies par un nouveau chargement dans la même couveuse.</p> }
+        <gg-date-field class="mt-5" [label]="tr('pages.removal.date')" [(value)]="date" [min]="b.calendar.loadedOn" [max]="fmt.today()" />
+        @if (mode() === 'remplacer') { <p class="alert alert-info mt-3">{{ tr('pages.removal.refillHint') }}</p> }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !reason() || save.isPending() || save.isSuccess()" (click)="submit()">Retirer {{ qty() }} œuf{{ qty() > 1 ? 's' : '' }}</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !reason() || save.isPending() || save.isSuccess()" (click)="submit()">{{ tr('pages.removal.submit', { count: qty() }) }}</button></div>
   `,
 })
 export class RemovalPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
@@ -42,7 +44,7 @@ export class RemovalPage {
   protected readonly reason = signal<string | null>('CRACKED');
   protected readonly qty = signal(1);
   protected readonly date = signal<LocalDate>(this.fmt.today());
-  protected readonly save = command((_api, body: unknown) => this.outbox.send(`/batches/${this.id()}/removals`, body, 'Retrait d’œufs'), { success: (result) => result.queued ? 'Saisie gardée en attente d’envoi' : `${this.qty()} œufs retirés` });
+  protected readonly save = command((_api, body: unknown) => this.outbox.send(`/batches/${this.id()}/removals`, body, tr('pages.removal.write')), { success: (result) => result.queued ? tr('common.queuedWrite') : tr('pages.removal.done', { qty: this.qty() }) });
 
   submit() {
     this.save.mutate({ date: this.date(), quantity: this.qty(), reason: this.reason() }, {

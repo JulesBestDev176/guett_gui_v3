@@ -5,6 +5,7 @@ import { answer } from './answers';
 import { Dialog, type Farm, type Step } from './dialog';
 import { PHRASES, plural, type SpokenLang } from './phrases';
 import { ACTIONS, understand } from './understand';
+import { NO, YES, numbers, plain } from './words';
 
 /** L'assistant est essayé contre le serveur simulé, qui applique les mêmes règles que l'API. */
 class Bench {
@@ -27,7 +28,7 @@ class Bench {
       say: (key, params = {}) => {
         const phrase = (PHRASES[lang] as Record<string, string>)[key];
         if (!phrase) throw new Error(`Phrase absente : ${lang} ${key}`);
-        return plural(phrase.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(params[k])), params);
+        return plural(phrase.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(params[k])), params, lang);
       },
       label: (group, code) => (appFr as unknown as Record<string, Record<string, string>>)[group]![code]!,
       money: (m) => `${m} F`,
@@ -101,6 +102,41 @@ describe('assistant : reconnaître la demande', () => {
   ])('« %s » → %s', (text, id) => expect(did(text)).toBe(id));
 });
 
+describe('assistant : arabe', () => {
+  it.each([
+    ['24 بيضة لسلالة Rainbow', 'laying'], ['جمعنا ٣٠ بيضة هذا الصباح', 'laying'], ['سجل البيض', 'laying'], ['أكلنا 6 بيضات', 'eggExit'], ['ضع عشرين بيضة في الحاضنة', 'load'], ['قلبت البيض', 'turning'],
+    ['فحص البيض للدفعة 3', 'candling'], ['فقس 12 كتكوتا', 'hatch'], ['أخرج 10 كتاكيت من الحاضنة', 'transfer'], ['ماتت ثلاثة كتاكيت', 'death'], ['نقلت القطيع 2', 'move'], ['وزنت 5 دجاجات، 4 كيلو', 'weigh'],
+    ['الكتاكيت مريضة', 'sick'], ['عالجت القطيع 1', 'treat'], ['شفي القطيع', 'healed'], ['لقحت الكتاكيت', 'vaccinated'], ['طلب 10 كتاكيت لأجل Awa', 'order'], ['بعت 5 كتاكيت بـ 1500 فرنك', 'sale'],
+    ['دفعت Awa 5000 فرنك', 'payment'], ['سلمت طلب Awa', 'deliver'], ['إلغاء الطلب 12', 'cancelOrder'], ['زبون جديد محمد', 'newCustomer'], ['غير سعر البيض', 'setPrice'],
+    ['اشتريت كيسين من العلف بـ 30000 فرنك', 'expense'], ['مصروف 2000 فرنك مواصلات', 'expense'], ['أضفت 10000 فرنك إلى الصندوق', 'contribution'], ['انتهى كيس العلف', 'stockEnd'], ['أضف 3 أكياس علف', 'stockIn'],
+    ['كم بيضة في المخزون؟', '?eggs'], ['كم بيضة أمس؟', '?laid'], ['من عليه دين؟', '?owed'], ['كم في الصندوق؟', '?cash'], ['كم كتكوتا؟', '?birds'], ['كم سعر الكتاكيت؟', '?price'], ['كم الأموات؟', '?dead'],
+    ['متى الفقس القادم؟', '?hatches'], ['كم مكانا في الحاضنات؟', '?places'], ['أرني التقارير', '/bilans'],
+  ])('« %s » → %s', (text, id) => expect(did(text)).toBe(id));
+
+  it('lit le groupe, le nombre, les cassés et le jour dans une seule phrase', async () => {
+    const b = new Bench('ar');
+    const breed = b.server.db.breeds.find((x) => b.server.db.breederPools.some((p) => p.breedId === x.id))!;
+    const { step, asked } = await b.talk(`جمعت أمس خمسة وعشرين بيضة، منها 2 مكسورة، ${breed.name}`);
+    expect(asked).toEqual([]);
+    expect(step).toMatchObject({ kind: 'confirm', ready: { path: '/egg-collections', body: { date: '2026-12-25', collected: 25, damaged: 2 } } });
+  });
+
+  it('crée la commande d’un nouveau client nommé en arabe', async () => {
+    const { step } = await new Bench('ar').talk('طلب بيضتين للأكل للزبون محمد فال غدا', '*', '*', '*');
+    expect(step).toMatchObject({ kind: 'confirm', ready: { path: '/orders', body: { newCustomer: { name: 'محمد فال' }, wantedOn: '2026-12-27', lines: [{ product: 'TABLE_EGG', quantity: 2 }] } } });
+  });
+
+  it('comprend oui et non', () => {
+    expect(YES.test(plain('نعم'))).toBe(true);
+    expect(NO.test(plain('لا'))).toBe(true);
+    expect(NO.test(plain('إلغاء'))).toBe(true);
+  });
+
+  it.each([['خمسة عشر', 15], ['مئة وخمسة وعشرون', 125], ['ثلاثمئة وخمسون', 350], ['ألفان وخمسمئة', 2500], ['خمسة آلاف', 5000], ['١٢٬٥٠٠', 12500], ['15 ألف', 15000]])('« %s » = %i', (text, value) => {
+    expect(numbers(plain(text).split(' ')).map((n) => n.value)).toEqual([value]);
+  });
+});
+
 describe('assistant : remplir une saisie', () => {
   it('lit le groupe, le nombre, les cassés et le jour dans une seule phrase', async () => {
     const b = new Bench();
@@ -151,8 +187,8 @@ describe('assistant : remplir une saisie', () => {
     await expect(b.run('J’ajoute 1000 francs dans la caisse')).resolves.toMatchObject({ body: { amountMinor: 1000 } });
   });
 
-  it('répond à toutes les questions dans les deux langues', async () => {
-    for (const lang of ['fr', 'wo'] as const) {
+  it('répond à toutes les questions dans les trois langues', async () => {
+    for (const lang of ['fr', 'wo', 'ar'] as const) {
       const b = new Bench(lang);
       for (const q of ['Qui me doit', 'Combien dans la caisse', 'Quel prix pour les poussins', 'Qu’est-ce que je peux vendre', 'Combien de commandes', 'Combien d’argent ce mois', 'Combien de places', 'Quand la prochaine éclosion', 'Combien d’œufs hier', 'Combien d’œufs', 'Combien de vaccins', 'Combien de malades', 'Combien de morts', 'Combien de reproducteurs', 'Combien de poussins', 'Combien de sacs', 'Qui a fait quoi', 'Quoi faire', 'Combien d’œufs cette semaine']) {
         const i = understand(q);
@@ -162,7 +198,8 @@ describe('assistant : remplir une saisie', () => {
     }
   });
 
-  it('a les mêmes phrases en français et en wolof', () => {
+  it('a les mêmes phrases en français, en wolof et en arabe', () => {
+    expect(Object.keys(PHRASES.ar).sort()).toEqual(Object.keys(PHRASES.fr).sort());
     expect(Object.keys(PHRASES.wo).sort()).toEqual(Object.keys(PHRASES.fr).sort());
     const phrases = new Set(Object.keys(PHRASES.fr));
     for (const a of ACTIONS) for (const f of a.fields) {

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { acceptInvitationInput, forgotPasswordInput, loginInput, marketRegisterInput, phoneCodeInput, phoneResetInput, registerInput, resetPasswordInput, type AcceptInvitationInput, type ForgotPasswordInput, type LoginInput, type MarketRegisterInput, type PhoneCodeInput, type PhoneResetInput, type RegisterInput, type ResetPasswordInput } from '@guettgui/contracts';
+import { acceptInvitationInput, forgotPasswordInput, loginInput, phoneCodeInput, phoneResetInput, registerInput, resetPasswordInput, type AcceptInvitationInput, type ForgotPasswordInput, type LoginInput, type PhoneCodeInput, type PhoneResetInput, type RegisterInput, type ResetPasswordInput } from '@guettgui/contracts';
 import type { Request, Response } from 'express';
 import { loadConfig } from '../../../config';
 import { Public } from '../../../core/policies';
@@ -41,14 +41,7 @@ export class AuthController {
     return this.respond(res, await this.auth.refresh(req.cookies?.[COOKIE] as string | undefined));
   }
 
-  // Boutique en ligne (ADR 0015) : mêmes comptes et même cookie, un élevage n'est pas nécessaire.
-
-  @Public()
-  @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
-  @Post('market/register')
-  async marketRegister(@Body(new ZodPipe(marketRegisterInput)) input: MarketRegisterInput, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.registerBuyer(input));
-  }
+  // Site d'annonces (ADR 0016) : seule son administration se connecte, avec les mêmes comptes et le même cookie.
 
   @Public()
   @Throttle({ auth: { limit: authLimit(10), ttl: 60_000 } })
@@ -63,7 +56,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('market/phone-code')
   phoneCode(@Body(new ZodPipe(phoneCodeInput)) input: PhoneCodeInput) {
-    return this.codes.send(input);
+    return this.codes.send(input.phone, input.purpose);
   }
 
   @Public()

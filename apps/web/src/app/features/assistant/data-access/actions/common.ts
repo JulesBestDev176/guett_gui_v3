@@ -1,4 +1,5 @@
 import type { Breed, BreederPool, Housing, IncubationBatch, Incubator, Order, RearingLot, StockItem } from '@guettgui/contracts';
+import { isArabicWord, isKnownArabic } from '../arabic';
 import type { Choice, Farm, Field, Values } from '../dialog';
 
 /** Mots français et wolof, sans accents. Le wolof parlé mêle les deux : ils sont toujours cherchés ensemble. */
@@ -92,6 +93,12 @@ export function coded(farm: Farm, group: string, rows: Array<[value: string, sai
 export const nameAfter = (word: RegExp) => (raw: string): string | null => {
   const m = word.exec(raw);
   const rest = m ? raw.slice(m.index + m[0].length).replace(/^[\s:,]+/, '') : '';
+  // L'arabe n'a pas de majuscule : le nom va jusqu'au premier mot connu.
+  const arabic = rest.split(/\s+/).slice(0, 3);
+  if (isArabicWord(arabic[0] ?? '')) {
+    const end = arabic.findIndex((w) => !isArabicWord(w) || isKnownArabic(w));
+    return arabic.slice(0, end < 0 ? arabic.length : end).join(' ') || null;
+  }
   const name = /^\p{L}[\p{L}’'-]*(?:\s+\p{Lu}[\p{L}’'-]*)*/u.exec(rest)?.[0].trim();
   return name && name.length > 1 && !/^(pour|de|du|des|la|le|les|un|une|et|avec|bu|bi|ak)$/i.test(name) ? name : null;
 };

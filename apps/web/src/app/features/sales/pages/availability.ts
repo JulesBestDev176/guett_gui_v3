@@ -6,6 +6,8 @@ import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Art, DateField, ForecastChip, Icon, PageHeader, Sheet, StateView } from '../../../shared/ui';
 import { allAvailabilityQuery, breedsQuery, productArt, whatsappLink } from '../data-access/sales';
+import { tr } from '../../../core/i18n/i18n';
+import { serverText } from '../../../core/i18n/server-text';
 
 /** Ce qu'on peut promettre à une date : tous les articles, avec le détail certain / prévu / réservé. */
 @Component({
@@ -13,54 +15,55 @@ import { allAvailabilityQuery, breedsQuery, productArt, whatsappLink } from '../
   imports: [Art, DateField, ForecastChip, Icon, PageHeader, RouterLink, Sheet, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="À vendre à une date" />
+    <gg-page-header [title]="tr('pages.availability.title')" />
     <div class="page !pb-40">
-      <gg-date-field label="Le client les veut pour le" [(value)]="date" [min]="fmt.today()" />
+      <gg-date-field [label]="tr('common.wantedFor')" [(value)]="date" [min]="fmt.today()" />
 
       @if (q.isPending()) { <div class="mt-3.5"><gg-state kind="loading" /></div> }
-      @else if (q.isError()) { <div class="mt-3.5"><gg-state kind="error" message="Impossible de charger les disponibilités."><button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button></gg-state></div> }
-      @else if (!rows().length) { <div class="mt-3.5"><gg-state title="Rien à vendre à cette date" message="Les œufs en stock, les lots et les éclosions prévues apparaîtront ici." icon="box" /></div> }
+      @else if (q.isError()) { <div class="mt-3.5"><gg-state kind="error" [message]="tr('pages.availability.error')"><button retry type="button" class="btn btn-outline" (click)="q.refetch()">{{ tr('common.retry') }}</button></gg-state></div> }
+      @else if (!rows().length) { <div class="mt-3.5"><gg-state [title]="tr('pages.availability.nothing')" [message]="tr('pages.availability.nothingHint')" icon="box" /></div> }
       @else {
         <div class="card-flush mt-3.5">
           @for (r of rows(); track key(r)) {
             <button type="button" class="row" (click)="opened.set(r)">
               <span class="tile"><gg-art [name]="productArt(r.product)" [size]="30" /></span>
-              <span class="row-main"><span class="row-title block">{{ title(r) }}</span><span class="row-sub block tnum">{{ r.unitPriceMinor === null ? 'Prix à fixer' : fmt.money(r.unitPriceMinor) }}</span></span>
+              <span class="row-main"><span class="row-title block">{{ title(r) }}</span><span class="row-sub block tnum">{{ r.unitPriceMinor === null ? tr('common.priceToSet') : fmt.money(r.unitPriceMinor) }}</span></span>
               @if (r.includesForecast) { <gg-forecast /> }
               <b class="tnum text-[19px]">{{ r.includesForecast ? '≈ ' : '' }}{{ fmt.number(r.available) }}</b>
               <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
             </button>
           }
         </div>
-        <p class="hint mt-3 px-1">Ce qui est déjà réservé n’est pas compté.</p>
-        <a class="btn btn-outline mt-4 w-full" [href]="shareLink()" target="_blank" rel="noopener"><gg-icon name="share" [size]="18" />Partager sur WhatsApp</a>
+        <p class="hint mt-3 px-1">{{ tr('pages.availability.reservedHint') }}</p>
+        <a class="btn btn-outline mt-4 w-full" [href]="shareLink()" target="_blank" rel="noopener"><gg-icon name="share" [size]="18" />{{ tr('pages.availability.share') }}</a>
       }
     </div>
-    @if (session.canWrite()) { <div class="bottom-bar"><a routerLink="/ventes/commandes/nouvelle" class="btn btn-primary">Prendre une commande</a></div> }
+    @if (session.canWrite()) { <div class="bottom-bar"><a routerLink="/ventes/commandes/nouvelle" class="btn btn-primary">{{ tr('pages.availability.takeOrder') }}</a></div> }
 
     <gg-sheet [open]="!!opened()" (openChange)="!$event && opened.set(null)" [title]="opened() ? title(opened()!) : ''">
       @if (opened(); as r) {
-        <p class="hint -mt-2 mb-3">Le {{ fmt.day(date(), { relative: false }) }}</p>
+        <p class="hint -mt-2 mb-3">{{ tr('pages.availability.onDate', { date: fmt.day(date(), { relative: false }) }) }}</p>
         <div class="card-flush">
-          <div class="row"><span class="row-main">{{ r.product === 'BIRD' ? 'Déjà dans les lots' : 'En stock' }}</span><b class="tnum">{{ fmt.number(r.certain) }}</b></div>
-          <div class="row"><span class="row-main flex items-center gap-2">Prévus <gg-forecast /></span><b class="tnum">≈ {{ fmt.number(r.forecast) }}</b></div>
-          <div class="row"><span class="row-main">Réservés</span><b class="tnum">− {{ fmt.number(r.reserved) }}</b></div>
-          <div class="row"><span class="row-main font-semibold">Disponibles</span><b class="tnum text-[22px] text-brand-text">{{ r.includesForecast ? '≈ ' : '' }}{{ fmt.number(r.available) }}</b></div>
+          <div class="row"><span class="row-main">{{ r.product === 'BIRD' ? tr('pages.availability.inLots') : tr('pages.availability.inStock') }}</span><b class="tnum">{{ fmt.number(r.certain) }}</b></div>
+          <div class="row"><span class="row-main flex items-center gap-2">{{ tr('pages.availability.planned') }} <gg-forecast /></span><b class="tnum">≈ {{ fmt.number(r.forecast) }}</b></div>
+          <div class="row"><span class="row-main">{{ tr('common.reserved') }}</span><b class="tnum">− {{ fmt.number(r.reserved) }}</b></div>
+          <div class="row"><span class="row-main font-semibold">{{ tr('pages.availability.available') }}</span><b class="tnum text-[22px] text-brand-text">{{ r.includesForecast ? '≈ ' : '' }}{{ fmt.number(r.available) }}</b></div>
         </div>
         @if (reservations().length) {
-          <h3 class="label mt-4">Réservés par</h3>
+          <h3 class="label mt-4">{{ tr('pages.availability.reservedBy') }}</h3>
           <div class="card-flush">
             @for (o of reservations(); track o.id) {
-              <a [routerLink]="['/ventes/commandes', o.id]" class="row"><span class="row-main"><span class="row-title block">{{ o.customerName }}</span><span class="row-sub block">Pour le {{ fmt.day(o.wantedOn, { relative: false }) }}</span></span><b class="tnum">{{ o.quantity }}</b></a>
+              <a [routerLink]="['/ventes/commandes', o.id]" class="row"><span class="row-main"><span class="row-title block">{{ o.customerName }}</span><span class="row-sub block">{{ tr('pages.availability.forDate', { date: fmt.day(o.wantedOn, { relative: false }) }) }}</span></span><b class="tnum">{{ o.quantity }}</b></a>
             }
           </div>
         }
-        @if (r.includesForecast) { <p class="hint mt-3 px-1">Une partie vient des éclosions prévues : à confirmer au client.</p> }
+        @if (r.includesForecast) { <p class="hint mt-3 px-1">{{ tr('pages.availability.forecastHint') }}</p> }
       }
     </gg-sheet>
   `,
 })
 export class AvailabilityPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   protected readonly productArt = productArt;
@@ -84,8 +87,8 @@ export class AvailabilityPage {
   });
 
   protected readonly shareLink = computed(() => {
-    const lines = this.rows().filter((r) => r.available > 0).map((r) => `\u2022 ${this.title(r)} : ${r.includesForecast ? 'environ ' : ''}${r.available}${r.unitPriceMinor !== null ? ` à ${this.fmt.money(r.unitPriceMinor)}` : ''}`);
-    return whatsappLink(`${this.session.farm()?.name ?? ''}, le ${this.fmt.day(this.date(), { relative: false })}\n${lines.join('\n') || 'Plus rien de disponible à cette date.'}`);
+    const lines = this.rows().filter((r) => r.available > 0).map((r) => `\u2022 ${this.title(r)} : ${r.includesForecast ? (tr('pages.availability.about') + ' ') : ''}${r.available}${r.unitPriceMinor !== null ? ` (${this.fmt.money(r.unitPriceMinor)})` : ''}`);
+    return whatsappLink(tr('pages.availability.shareText', { name: this.session.farm()?.name ?? '', date: this.fmt.day(this.date(), { relative: false }), lines: lines.join('\n') || tr('pages.availability.nothingLeft') }));
   });
 
   protected key(r: AvailabilityRow): string {
@@ -94,6 +97,6 @@ export class AvailabilityPage {
 
   protected title(r: AvailabilityRow): string {
     const breed = this.breeds.data()?.find((b) => b.id === r.breedId)?.name ?? '';
-    return `${r.product === 'HATCHING_EGG' ? 'Œufs à couver' : r.product === 'TABLE_EGG' ? 'Œufs à manger' : r.label}, ${breed}`;
+    return `${r.product === 'HATCHING_EGG' ? tr('common.hatchingEggs') : r.product === 'TABLE_EGG' ? tr('common.tableEggs') : serverText(r.label)}, ${breed}`;
   }
 }

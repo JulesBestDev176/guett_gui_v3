@@ -10,7 +10,7 @@ import { PrismaService } from './prisma.service';
 
 export interface AccessPayload {
   sub: string;
-  /** Absent pour un compte d'acheteur, qui n'appartient à aucun élevage (R-BT-1). */
+  /** Absent pour un compte sans élevage. */
   farm?: string;
 }
 

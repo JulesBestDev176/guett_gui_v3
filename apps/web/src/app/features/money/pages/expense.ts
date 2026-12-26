@@ -5,7 +5,7 @@ import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { LabelPipe, injectOptions } from '../../../core/i18n/i18n';
+import { LabelPipe, injectOptions, tr } from '../../../core/i18n/i18n';
 import { Chips, DateField, MoneyField, PageHeader, SelectField, TextField, type Option } from '../../../shared/ui';
 
 @Component({
@@ -13,58 +13,59 @@ import { Chips, DateField, MoneyField, PageHeader, SelectField, TextField, type 
   imports: [Chips, DateField, LabelPipe, MoneyField, PageHeader, SelectField, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Noter une dépense" />
+    <gg-page-header [title]="tr('pages.expense.recordExpense')" />
     <form class="page !pb-40" (submit)="$event.preventDefault(); submit()">
-      <gg-money-field label="Montant" fieldId="amt" [(value)]="amount" />
+      <gg-money-field [label]="tr('common.amount')" fieldId="amt" [(value)]="amount" />
 
-      <h2 class="label mt-5">Pour quoi</h2>
-      <gg-chips [options]="categoryOptions" [value]="category()" (valueChange)="changeCategory($event ?? '')" label="Pour quoi" />
+      <h2 class="label mt-5">{{ tr('common.whatFor') }}</h2>
+      <gg-chips [options]="categoryOptions" [value]="category()" (valueChange)="changeCategory($event ?? '')" [label]="tr('common.whatFor')" />
 
       @if (category() && !requiredKind()) {
         <label class="card mt-4 flex min-h-14 items-center gap-3 !py-3">
           <input type="checkbox" class="size-5 accent-action" [checked]="trackStock()" (change)="trackStock.set(!trackStock())" />
-          Ajouter cet achat au stock
+          {{ tr('pages.expense.addToStock') }}
         </label>
       }
       @if (usesStock()) {
         <section class="mt-5" aria-labelledby="stock-heading">
-          <h2 id="stock-heading" class="label">Entrée en stock</h2>
-          <gg-select-field label="Article" icon="box" fieldId="item" placeholder="Choisir un article" [options]="articleOptions()" [(value)]="itemId" />
+          <h2 id="stock-heading" class="label">{{ tr('pages.expense.stockIn') }}</h2>
+          <gg-select-field [label]="tr('common.item')" icon="box" fieldId="item" [placeholder]="tr('pages.expense.chooseItem')" [options]="articleOptions()" [(value)]="itemId" />
           @if (stock.isError()) {
-            <p class="hint mt-2" role="alert">Impossible de charger les articles.</p>
-            <button type="button" class="btn btn-outline mt-2" (click)="stock.refetch()">Réessayer</button>
+            <p class="hint mt-2" role="alert">{{ tr('pages.expense.itemsError') }}</p>
+            <button type="button" class="btn btn-outline mt-2" (click)="stock.refetch()">{{ tr('common.retry') }}</button>
           }
           @if (itemId() === 'new') {
-            <gg-text-field class="mt-3" label="Nom de l’article" icon="edit" fieldId="item-name" [(value)]="itemName" [maxlength]="120" />
-            @if (!requiredKind()) { <gg-select-field class="mt-3" label="Sorte de produit" icon="tag" fieldId="kind" [options]="kindOptions" [(value)]="kind" /> }
-            <gg-select-field class="mt-3" label="Compté en" icon="scale" fieldId="unit" [options]="unitOptions" [(value)]="unit" />
+            <gg-text-field class="mt-3" [label]="tr('pages.expense.itemName')" icon="edit" fieldId="item-name" [(value)]="itemName" [maxlength]="120" />
+            @if (!requiredKind()) { <gg-select-field class="mt-3" [label]="tr('pages.expense.itemKind')" icon="tag" fieldId="kind" [options]="kindOptions" [(value)]="kind" /> }
+            <gg-select-field class="mt-3" [label]="tr('common.countedIn')" icon="scale" fieldId="unit" [options]="unitOptions" [(value)]="unit" />
           }
           @if (stockUnit(); as selectedUnit) {
-            <gg-text-field class="mt-3" label="Quantité" icon="plus" fieldId="quantity" [unit]="'unit' | label: selectedUnit" [inputmode]="continuous() ? 'decimal' : 'numeric'" [(value)]="quantity"
-              [error]="quantity() && quantityValue() === null ? (continuous() ? 'Saisissez une quantité positive avec trois décimales au maximum.' : 'Saisissez un nombre entier de 1 à 10 000.') : null" />
+            <gg-text-field class="mt-3" [label]="tr('common.quantity')" icon="plus" fieldId="quantity" [unit]="'unit' | label: selectedUnit" [inputmode]="continuous() ? 'decimal' : 'numeric'" [(value)]="quantity"
+              [error]="quantity() && quantityValue() === null ? (continuous() ? tr('pages.expense.badDecimal') : tr('pages.expense.badWhole')) : null" />
           }
         </section>
       }
 
-      <h2 class="label mt-5">L’argent vient</h2>
-      <gg-chips [options]="fundingOptions" [(value)]="funding" label="L’argent vient" />
-      <gg-select-field class="mt-3" [label]="funding() === 'PERSONAL' ? 'Associé qui a payé' : 'Payé par'" icon="users" fieldId="payer" [placeholder]="funding() === 'PERSONAL' ? 'Choisir un associé' : 'Choisir le payeur'" [options]="payerOptions()" [value]="selectedPayer()" (valueChange)="selectPayer($event)" />
+      <h2 class="label mt-5">{{ tr('pages.expense.funding') }}</h2>
+      <gg-chips [options]="fundingOptions" [(value)]="funding" [label]="tr('pages.expense.funding')" />
+      <gg-select-field class="mt-3" [label]="funding() === 'PERSONAL' ? tr('pages.expense.memberWhoPaid') : tr('pages.expense.paidBy')" icon="users" fieldId="payer" [placeholder]="funding() === 'PERSONAL' ? tr('common.chooseMember') : tr('pages.expense.choosePayer')" [options]="payerOptions()" [value]="selectedPayer()" (valueChange)="selectPayer($event)" />
       @if (members.isError()) {
-        <p class="hint mt-2" role="alert">Impossible de charger la liste des membres.</p>
-        <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer</button>
+        <p class="hint mt-2" role="alert">{{ tr('pages.expense.membersError') }}</p>
+        <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">{{ tr('common.retry') }}</button>
       }
-      <gg-date-field class="mt-3" label="Payé le" [(value)]="date" [max]="fmt.today()" />
-      <gg-text-field class="mt-3" label="Détail, facultatif" icon="edit" fieldId="desc" [(value)]="description" [maxlength]="1000" />
+      <gg-date-field class="mt-3" [label]="tr('pages.expense.paidOn')" [(value)]="date" [max]="fmt.today()" />
+      <gg-text-field class="mt-3" [label]="tr('pages.expense.detail')" icon="edit" fieldId="desc" [(value)]="description" [maxlength]="1000" />
 
       <div class="bottom-bar">
         <button type="submit" class="btn btn-primary" [disabled]="!draft() || save.isPending() || save.isSuccess()">
-          {{ save.isPending() ? 'Enregistrement…' : amountMinor() ? 'Enregistrer ' + fmt.money(amountMinor()!) : 'Enregistrer la dépense' }}
+          {{ save.isPending() ? tr('common.saving') : amountMinor() ? tr('common.saveAmount', { amount: fmt.money(amountMinor()!) }) : tr('pages.expense.submit') }}
         </button>
       </div>
     </form>
   `,
 })
 export class ExpensePage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
@@ -73,7 +74,7 @@ export class ExpensePage {
   protected readonly categoryOptions = this.options('expense', EXPENSE_CATEGORIES);
   protected readonly kindOptions = this.options('stockKind', ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER']);
   protected readonly unitOptions = this.options('unit', ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE']);
-  protected readonly fundingOptions: Option<ExpenseFunding>[] = [{ value: 'CASH', label: 'De la caisse' }, { value: 'PERSONAL', label: 'D’un associé' }];
+  protected readonly fundingOptions: Option<ExpenseFunding>[] = [{ value: 'CASH', label: tr('pages.expense.fromCash') }, { value: 'PERSONAL', label: tr('pages.expense.fromMember') }];
   protected readonly category = signal<ExpenseCategory | ''>('');
   protected readonly amount = signal('');
   protected readonly funding = signal<ExpenseFunding | null>('CASH');
@@ -101,7 +102,7 @@ export class ExpensePage {
   protected readonly requiredKind = computed(() => EXPENSE_STOCK_KINDS[this.category() as keyof typeof EXPENSE_STOCK_KINDS]);
   protected readonly usesStock = computed(() => !!this.category() && (!!this.requiredKind() || this.trackStock()));
   protected readonly articles = computed(() => (this.stock.data() ?? []).filter((item) => !this.requiredKind() || item.kind === this.requiredKind()));
-  protected readonly articleOptions = computed(() => [...this.articles().map((item) => ({ value: item.id, label: item.name })), { value: 'new', label: 'Créer un article' }]);
+  protected readonly articleOptions = computed(() => [...this.articles().map((item) => ({ value: item.id, label: item.name })), { value: 'new', label: tr('pages.expense.createItem') }]);
   private readonly item = computed(() => this.articles().find((item) => item.id === this.itemId()));
   protected readonly stockUnit = computed(() => this.itemId() === 'new' ? this.unit() : this.item()?.unit);
   protected readonly continuous = computed(() => CONTINUOUS_UNITS.includes(this.stockUnit() as ContinuousUnit));
@@ -132,7 +133,7 @@ export class ExpensePage {
     return result.success ? result.data : null;
   });
 
-  protected readonly save = command((_api, body: unknown) => this.outbox.send('/expenses', body, 'Dépense'), { success: (result) => result.queued ? 'Saisie gardée en attente d’envoi' : 'Dépense enregistrée' });
+  protected readonly save = command((_api, body: unknown) => this.outbox.send('/expenses', body, tr('common.expense')), { success: (result) => result.queued ? tr('common.queuedWrite') : tr('pages.expense.done') });
 
   protected selectPayer(id: string) {
     if (this.funding() === 'PERSONAL') this.personalPayer.set(id);

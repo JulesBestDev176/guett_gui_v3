@@ -6,6 +6,7 @@ import { SAID, batches, breeds, lots, pools } from './actions/common';
 import { article, articleChoices, priceOf } from './actions/sales';
 import type { Farm } from './dialog';
 import { dayIn, nameAt, numbers, plain } from './words';
+import { serverText } from '../../../core/i18n/server-text';
 
 /** Réponse montrée sous le globe : un grand chiffre, sa légende et quelques lignes. */
 export interface Answer {
@@ -78,7 +79,7 @@ const TOPICS: Topic[] = [
       const lines: string[] = [];
       for (const b of list) for (const r of await farm.get<AvailabilityRow[]>('/availability', { breedId: b.id, date }))
         // Une part prévue n'est pas encore là : elle est toujours annoncée comme prévision.
-        if (r.available > 0) lines.push(`${farm.number(r.available)} × ${r.label} · ${b.name}${r.includesForecast ? ` (${farm.say('forecast')})` : ''}`);
+        if (r.available > 0) lines.push(`${farm.number(r.available)} × ${serverText(r.label)} · ${b.name}${r.includesForecast ? ` (${farm.say('forecast')})` : ''}`);
       return lines.length ? { value: farm.say('a.sellable'), legend: farm.day(date), lines: lines.slice(0, 6) } : { value: farm.say('a.nothingToSell'), legend: farm.day(date) };
     },
   },
@@ -156,7 +157,7 @@ const TOPICS: Topic[] = [
     heard: (s) => /\b(malad[a-z]*|sante|feebar|febar|wer)\b/.test(s),
     async answer(farm) {
       const rows = await farm.get<HealthEpisode[]>('/health/episodes', { state: 'open' });
-      return rows.length ? { value: farm.say('a.sick', { n: rows.length }), lines: rows.slice(0, MAX_LINES).map((e) => `${e.target.label} · ${e.symptoms.join(', ')}`) } : { value: farm.say('none.episode') };
+      return rows.length ? { value: farm.say('a.sick', { n: rows.length }), lines: rows.slice(0, MAX_LINES).map((e) => `${serverText(e.target.label)} · ${e.symptoms.map(serverText).join(', ')}`) } : { value: farm.say('none.episode') };
     },
   },
   {
@@ -202,7 +203,7 @@ const TOPICS: Topic[] = [
     heard: (s) => /\b(qui a|activite|kan moo|kan mo|kana)\b/.test(s),
     async answer(farm) {
       const rows = await farm.get<ActivityItem[]>('/activity');
-      return { value: farm.say('a.activity'), lines: rows.slice(0, MAX_LINES).map((a) => `${a.actor.name} ${a.action}`) };
+      return { value: farm.say('a.activity'), lines: rows.slice(0, MAX_LINES).map((a) => `${serverText(a.actor.name)} · ${serverText(a.action)}`) };
     },
   },
   {
@@ -211,7 +212,7 @@ const TOPICS: Topic[] = [
     async answer(farm) {
       const t = await farm.get<TodaySummary>('/today', { from: addDays(farm.today as LocalDate, 0) });
       const todo = t.tasks.filter((x) => x.status !== 'DONE');
-      return todo.length ? { value: farm.say('a.tasks', { n: todo.length }), lines: todo.slice(0, MAX_LINES).map((x) => x.label) } : { value: farm.say('a.allDone') };
+      return todo.length ? { value: farm.say('a.tasks', { n: todo.length }), lines: todo.slice(0, MAX_LINES).map((x) => serverText(x.label)) } : { value: farm.say('a.allDone') };
     },
   },
 ];

@@ -1,10 +1,11 @@
 import { addDays, type LocalDate } from '@guettgui/domain';
+import { fromArabic } from './arabic';
 
-/** Lecture d'une phrase dictée en français ou en wolof. Tout se passe sur le téléphone, donc aussi hors ligne. */
+/** Lecture d'une phrase dictée en français, en wolof ou en arabe. Tout se passe sur le téléphone, donc aussi hors ligne. */
 
-/** Sans accents, majuscules ni ponctuation : la dictée n'est pas régulière. */
+/** Sans accents, majuscules ni ponctuation : la dictée n'est pas régulière. L'arabe est ramené aux mots français connus. */
 export function plain(text: string): string {
-  return text.toLowerCase().replace(/œ/g, 'oe').replace(/ŋ/g, 'n').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return fromArabic(text).toLowerCase().replace(/œ/g, 'oe').replace(/ŋ/g, 'n').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\u0621-\u064a]+/g, ' ').trim();
 }
 
 /** « ñaar », « naar » et « nar » se valent : le wolof dicté double ou non ses lettres. */

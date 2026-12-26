@@ -14,3 +14,4 @@ export * from '../scene/scene';
 export * from './text-field';
 export * from './select-field';
 export * from './money-field';
+export * from './language-button';

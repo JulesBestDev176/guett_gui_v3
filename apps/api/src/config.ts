@@ -36,13 +36,21 @@ const schema = z.object({
    * Vide : personne n'accède aux routes /platform. Ne se donne jamais depuis l'application.
    */
   PLATFORM_ADMINS: z.string().default('').transform((v) => v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)),
-  /** Pays de la boutique en ligne (ADR 0015) : devise, régions, moyens de paiement et format des numéros en découlent. */
+  /** Pays du site d'annonces (ADR 0016) : devise, régions et format des numéros en découlent. */
   MARKET_COUNTRY: z.string().length(2).default('SN'),
-  /** Relayio envoie les codes par WhatsApp (ADR 0015). Sans clé, le téléphone est accepté sans code et le mot de passe oublié passe par l'e-mail. */
+  /** Relayio envoie les codes et les avis par WhatsApp (ADR 0016). Sans clé, l'administration vérifie les numéros à la main et le mot de passe oublié passe par l'e-mail. */
   RELAYIO_URL: z.string().url().default('https://app-relayio.assanediallo.com'),
   RELAYIO_API_KEY: z.string().optional().transform((v) => v || undefined),
   /** Numéro WhatsApp d'envoi, sous l'identifiant de session que Relayio lui donne (`ses_…`). */
   RELAYIO_INSTANCE_ID: z.string().optional().transform((v) => v || undefined),
+  /** Stockage objet compatible S3 (MinIO) des photos d'annonces. Sans adresse, seau et clés, elles restent dans la base. */
+  S3_ENDPOINT: z.string().optional().transform((v) => v || undefined).pipe(z.string().url().optional()),
+  S3_BUCKET: z.string().optional().transform((v) => v || undefined),
+  S3_REGION: z.string().default('us-east-1').transform((v) => v || 'us-east-1'),
+  S3_ACCESS_KEY_ID: z.string().optional().transform((v) => v || undefined),
+  S3_SECRET_ACCESS_KEY: z.string().optional().transform((v) => v || undefined),
+  /** `true` : le seau est dans le chemin (MinIO) ; `false` : dans le nom d'hôte. */
+  S3_FORCE_PATH_STYLE: z.string().default('true').transform((v) => v !== 'false'),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

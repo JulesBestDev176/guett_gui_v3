@@ -294,7 +294,7 @@ Assistant d'analyse des symptômes (hypothèses, jamais diagnostic), détection 
 | Pays           | **Sénégal par défaut, paramétrable** : devise, format, fuseau, indicatif, moyens de paiement, unités, langue issus d'un profil pays (architecture/09). |
 | Montants       | Entiers dans la plus petite unité de la devise ; au Sénégal FCFA sans décimales, affichés `12 500 FCFA`.        |
 | Dates          | Fuseau de l'élevage (`Africa/Dakar` par défaut) ; jours d'incubation comptés en jours calendaires.            |
-| Langue         | Français au lancement, interface traduisible (clés) ; libellés d'éleveur, pas de jargon informatique.          |
+| Langue         | Français et arabe (écran de droite à gauche), interface traduisible (clés) ; libellés d'éleveur, pas de jargon informatique.          |
 | Accessibilité  | Contraste AA, focus visible, pas d'information portée par la seule couleur.                                    |
 | Démo           | Données d'exemple marquées « EXEMPLE » et supprimables en un clic.                                             |
 

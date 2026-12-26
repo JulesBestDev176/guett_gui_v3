@@ -20,6 +20,7 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 | R-T-9   | Les paramètres utilisés par un calcul daté (calendrier d'un chargement, prix d'une ligne) sont **copiés** au moment de l'opération.          |
 | R-T-10  | Toute donnée métier expose **qui l'a créée et quand, qui l'a modifiée en dernier et quand** ; les actions clés enregistrent leur acteur (chargé par, miré par, sorti par, vendu/commande prise par, livré par, encaissé par, dépense saisie et payée par). Ces informations sont renvoyées par l'API et **affichées** sur les listes et fiches ; l'historique d'un objet est consultable par tous les membres. |
 | R-T-11  | Aucune race, durée, ratio ou origine de reproducteur n'est codé en dur : ce sont des paramètres de l'élevage ou de la race (P10).          |
+| R-T-13  | L'application se lit en français ou en arabe, écrit de droite à gauche : écrans, erreurs, journal, tâches, alertes et assistant. Le choix reste sur l'appareil ; sans choix, un téléphone en arabe ouvre l'application en arabe. Les données restent telles que saisies, et le serveur garde ses textes en français : deux associés d'un même élevage peuvent lire deux langues. |
 
 ## Membres et droits
 
@@ -158,18 +159,21 @@ Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un suje
 | R-AB-7  | Les routes de la plateforme sont réservées aux comptes de `PLATFORM_ADMINS` ; un administrateur d'élevage n'y a pas accès. |
 | R-AB-8  | Un lien de nouveau mot de passe créé par la plateforme sert une fois, expire en 24 h et apparaît dans le journal de l'élevage. |
 
-## Boutique en ligne
+## Site d'annonces
 
 | ID      | Règle |
 | ------- | ----- |
-| R-BT-1  | Un compte d'acheteur est une personne sans élevage. Commander reste possible sans compte. Le même compte sert dans la boutique et dans l'application. |
-| R-BT-2  | Ouvrir une boutique crée un élevage « boutique seule » si la personne n'en a pas. Son essai de l'application commence à sa première connexion à l'application, pas à l'ouverture de la boutique. |
-| R-BT-3  | Une boutique par élevage. Elle est visible tout de suite ; le badge « Vérifié » vient après le contrôle de la plateforme. Une boutique suspendue disparaît du site avec ses annonces. |
-| R-BT-4  | Un panier de plusieurs fermes donne une commande par ferme. Prix, frais et textes sont figés à l'envoi ; un prix qui a changé fait refuser la commande. Le même envoi répété ne crée pas de deuxième commande. |
-| R-BT-5  | La quantité quitte le stock de l'annonce à la confirmation, jamais sous zéro. Une annulation après confirmation la rend. |
-| R-BT-6  | Étapes dans l'ordre : envoyée, confirmée, prête, en route, livrée. Un retrait à la ferme n'a pas d'étape « en route ». L'acheteur annule seulement avant la confirmation ; l'éleveur, jusqu'à la livraison, avec un motif. |
-| R-BT-7  | Suivre, annuler ou noter une commande sans compte demande son numéro et le téléphone donné à la commande. |
-| R-BT-8  | Un seul avis par commande, et seulement si elle est livrée. |
-| R-BT-9  | Une vente compte à la livraison. Une note ou une moyenne sans donnée s'affiche « Pas encore », jamais 0. |
-| R-BT-10 | Seule la plateforme vérifie ou suspend une boutique, retire une annonce et lit les messages reçus. |
-| R-BT-11 | Quand WhatsApp est branché, un compte ouvert avec un téléphone demande un code à six chiffres : valable 10 minutes, 5 essais, nouvel envoi après 60 secondes, 5 envois par heure. |
+| R-PA-1  | Publier ne demande pas de compte : un code reçu sur WhatsApp prouve le numéro (10 minutes, 5 essais, nouvel envoi après 60 secondes, 5 envois par heure) et ouvre un accès de 24 heures. Si WhatsApp est en panne, la personne publie quand même mais ne gère pas ses annonces ; la plateforme vérifie le numéro avant de mettre en ligne. |
+| R-PA-2  | Prix = prix d'un mois × nombre de mois − remise de la durée. Il est figé à la demande ; un prix qui a changé fait refuser l'envoi. Un prix à 0 avec un numéro prouvé met l'annonce en ligne tout de suite. |
+| R-PA-3  | La durée commence le jour où la plateforme confirme le paiement. Un paiement se décide une seule fois. Une prolongation s'ajoute après le dernier jour payé. Un refus garde son motif. |
+| R-PA-4  | L'état d'une annonce vient de ses dates : elle quitte le site le lendemain de son dernier jour, sans tâche de nuit. |
+| R-PA-5  | Le même envoi répété ne crée pas de deuxième annonce. Dix annonces en attente de paiement au plus par numéro. |
+| R-PA-6  | Le numéro du vendeur n'est pas dans la page : il se donne à la demande, annonce par annonce, et chaque demande est comptée. |
+| R-PA-7  | Une annonce vendue reste visible quelques jours, sans le numéro ; une annonce retirée disparaît tout de suite. Le temps payé continue de courir et l'annonce peut être remise jusqu'à sa fin. |
+| R-PA-8  | Le vendeur reçoit un message WhatsApp quand l'annonce est en ligne ou prolongée, quand le paiement est refusé, et une fois avant la fin. Jamais la nuit. |
+| R-PA-9  | Seule la plateforme confirme un paiement, retire une annonce, bloque un numéro et change les réglages. Bloquer un numéro retire toutes ses annonces. |
+| R-PA-10 | Un visiteur peut signaler une annonce ou écrire à la plateforme ; chaque signalement et chaque message se marque « traité ». |
+| R-PA-11 | Le tableau de bord compte l'argent confirmé, les annonces déposées, les nouveaux numéros, les vues et les numéros demandés, au jour du pays du site. Une période (7 jours, 30 jours, 12 mois) se compare à la précédente de même longueur ; si celle-ci est vide, aucun pourcentage n'est écrit. |
+| R-PA-12 | Le site naît gratuit : la plateforme allume « Annonces payantes » quand elle le décide. Gratuite, une annonce au numéro prouvé part tout de suite, pour la plus courte durée proposée, et se prolonge sans jamais dépasser une durée d'avance ; vingt annonces gratuites en ligne au plus par numéro. Allumer le paiement ne touche pas les annonces déjà en ligne. |
+| R-PA-13 | Le site se lit en français ou en arabe, écrit de droite à gauche : pages, erreurs et administration. Le choix reste sur l'appareil ; sans choix, un navigateur en arabe ouvre le site en arabe. Le vendeur reçoit ses messages WhatsApp dans la langue de sa dernière connexion par code. Les textes des vendeurs ne sont pas traduits ; une catégorie sans nom arabe montre son nom français. |
+| R-PA-14 | Les photos vont dans le stockage de fichiers réglé par la plateforme. S'il ne répond pas, la photo reste dans la base et part plus tard : une annonce ne perd jamais sa photo. |

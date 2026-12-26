@@ -215,16 +215,23 @@
 
 ---
 
-## B — Boutique en ligne
+## B — Site d'annonces
 
-- [x] **B.1** Modèle, règles et API de la place de marché. F-23-1 à F-23-6, R-BT-1 à R-BT-10, ADR 0015
-- [x] **B.2** Comptes d'acheteur et codes WhatsApp par Relayio. F-23-3, R-BT-1, R-BT-11
-- [x] **B.3** Site public, panier, commande et suivi (`apps/market`). F-23-1, F-23-2, UC-29
-- [x] **B.4** Espaces acheteur, éleveur et administration. F-23-3 à F-23-6, UC-30
+- [x] **B.1** Première version : boutique en ligne avec comptes, paniers et commandes. ADR 0015, remplacée par B.2 à B.4.
+- [x] **B.2** Annonces sans compte : modèle, prix, durées, code WhatsApp, paiements à confirmer, messages. F-23-2 à F-23-6, R-PA-1 à R-PA-10, ADR 0016
+- [x] **B.3** Site public, publier et « Mes annonces » (`apps/market`). F-23-1 à F-23-3, UC-29, UC-30
+- [x] **B.4** Administration du site. F-23-4, F-23-5
 - [x] **B.5** Déploiement dans l'image web : domaine à elle (`MARKET_HOST`) ou chemin `/marche/`.
+- [x] **B.9** Matériel avicole, tableau de bord complet, vendeurs, historique des paiements, ordre des catégories. F-23-7, R-PA-11
+- [x] **B.10** Lancement gratuit : interrupteur « Annonces payantes », éteint par défaut. R-PA-12
+- [x] **B.11** Site d'annonces en arabe : textes, sens de lecture, catégories, erreurs, messages WhatsApp. F-23-8, R-PA-13
+- [ ] **B.12** Textes arabes relus par une personne qui lit l'arabe.
+- [x] **B.13** Photos des annonces dans MinIO, reprise des anciennes photos. F-23-2, R-PA-14
+- [ ] **B.14** Clés MinIO posées sur le serveur et première photo vue dans le seau.
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.
-- [ ] **T-B.V** Vérification du lot : une vraie boutique ouverte, une commande livrée et notée, site relu sur téléphone.
+- [ ] **B.8** Paiement automatique (Wave, Orange Money) qui confirme sans l'administration.
+- [ ] **T-B.V** Vérification du lot : numéro de paiement réglé, une vraie annonce payée et confirmée, site relu sur téléphone.
 
 ---
 
@@ -237,4 +244,6 @@
 - [ ] **T6.5** Relevés de couveuse (température, humidité) et incidents. F-08-7
 - [x] **T6.7** Assistant vocal et écrit, français et wolof : actions avec confirmation, réponses, service vocal Python. F-21-6, ADR 0013
 - [ ] **T6.8** Relecture des phrases wolof par un locuteur et mesure de l'écoute sur le terrain. F-21-6, ADR 0013
+- [x] **T6.9** Application en arabe : écrans, sens de lecture, textes du serveur, assistant. F-21-6, F-21-7, R-T-13
+- [ ] **T6.10** Textes arabes de l'application relus par une personne qui lit l'arabe.
 - [ ] **T6.6** Langues supplémentaires (anglais, wolof) et multi-devise si un usage le justifie.

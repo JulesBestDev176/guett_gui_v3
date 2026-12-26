@@ -6,8 +6,8 @@ WORKDIR /app
 COPY apps/voice/requirements.txt ./
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 COPY apps/voice/voice ./voice
-RUN useradd --system --uid 10001 voice && mkdir -p /models && chown voice /models
-USER voice
+RUN useradd --system --uid 10001 guettgui && mkdir -p /models && chown guettgui /models
+USER guettgui
 VOLUME /models
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

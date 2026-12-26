@@ -292,24 +292,27 @@ model PasswordReset {
   @@map("password_resets")
 }
 
-/// Code à six chiffres envoyé par WhatsApp pour prouver un numéro (R-BT-11). Seule son empreinte est gardée.
+/// Code à six chiffres envoyé par WhatsApp pour prouver un numéro (R-PA-1). Seule son empreinte est gardée.
 model PhoneCode {
-  id        String    @id @default(uuid(7)) @db.Uuid
+  id        String           @id @default(uuid(7)) @db.Uuid
   phone     String
   purpose   PhoneCodePurpose
-  codeHash  String    @map("code_hash")
-  attempts  Int       @default(0)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
-  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  codeHash  String           @map("code_hash")
+  attempts  Int              @default(0)
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?        @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([phone, purpose, createdAt])
   @@map("phone_codes")
 }
 
 enum PhoneCodePurpose {
+  /// Ancienne création de compte dans la boutique ; plus utilisé.
   REGISTER
   RESET
+  /// Publier ou gérer ses annonces (R-PA-1).
+  AD
 }
 
 model Currency {
@@ -331,7 +334,7 @@ model CountryProfile {
   paymentMethods  Json   @map("payment_methods")
   phoneExample    String @map("phone_example")
   traySize        Int    @map("tray_size")
-  /// Régions proposées dans la boutique en ligne, dans l'ordre d'affichage.
+  /// Régions proposées sur le site d'annonces, dans l'ordre d'affichage.
   regions         Json   @default("[]")
 
   @@id([countryCode])
@@ -348,7 +351,7 @@ model Farm {
   defaultLanguage    String              @map("default_language")
   settings           Json
   isDemo             Boolean             @default(false) @map("is_demo")
-  /// Compte ouvert pour la boutique seule : l'essai commence à la première connexion dans l'application (R-BT-2).
+  /// Né de l'ancienne boutique (ADR 0015) : l'essai commence à la première connexion dans l'application.
   marketOnly         Boolean             @default(false) @map("market_only")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   createdBy          String?             @map("created_by") @db.Uuid
@@ -1469,15 +1472,16 @@ enum MarketOrderStatus {
   CANCELLED
 }
 
-/// Rayon de la place de marché : référentiel commun à toutes les boutiques.
+/// Catégorie du site d'annonces ; l'administration peut en ajouter.
 model MarketCategory {
-  code     String    @id
+  code     String         @id
   label    String
   color    String
   art      String
   sort     Int
-  active   Boolean   @default(true)
+  active   Boolean        @default(true)
   listings Listing[]
+  ads      ClassifiedAd[]
 
   @@map("market_categories")
 }
@@ -1714,4 +1718,204 @@ model MarketMessage {
 
   @@index([handledAt, createdAt])
   @@map("market_messages")
+}
+
+// ---- Site d'annonces (ADR 0016) ----
+// Exception assumée à « une requête métier, un farmId » : l'annonceur n'a ni compte ni élevage, son numéro l'identifie.
+// Les modèles Shop, Listing, MarketOrder… de l'ADR 0015 ne servent plus ; ils restent en base tant qu'on n'a pas vérifié qu'ils sont vides.
+
+enum AdDecision {
+  OPEN
+  SOLD
+  WITHDRAWN
+  BLOCKED
+}
+
+enum AdPaymentStatus {
+  PENDING
+  CONFIRMED
+  REFUSED
+  CANCELLED
+}
+
+enum AdReportReason {
+  SCAM
+  UNAVAILABLE
+  WRONG
+  FORBIDDEN
+  OTHER
+}
+
+enum AdMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  /// Devenu inutile avant l'envoi : annonce prolongée, vendue ou retirée.
+  CANCELLED
+}
+
+/// Petite annonce payante. `createdBy` et `updatedBy` vides : c'est l'annonceur, reconnu par son numéro.
+model ClassifiedAd {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  /// Référence courte, écrite avec le paiement.
+  number          Int            @unique @default(autoincrement())
+  phone           String
+  /// Numéro prouvé par un code WhatsApp, ou confirmé à la main par l'administration.
+  phoneVerifiedAt DateTime?      @map("phone_verified_at") @db.Timestamptz(3)
+  /// Un envoi répété ne crée pas de deuxième annonce.
+  requestKey      String         @map("request_key")
+  categoryCode    String         @map("category_code")
+  category        MarketCategory @relation(fields: [categoryCode], references: [code], onDelete: Restrict)
+  title           String
+  about           String         @default("")
+  priceMinor      Int            @map("price_minor")
+  region          String
+  city            String
+  /// Titre, catégorie et lieu sans accents, pour la recherche.
+  search          String         @default("")
+  decision        AdDecision     @default(OPEN)
+  decisionReason  String?        @map("decision_reason")
+  soldAt          DateTime?      @map("sold_at") @db.Timestamptz(3)
+  publishedAt     DateTime?      @map("published_at") @db.Timestamptz(3)
+  /// Dernier jour en ligne, compris.
+  endsOn          DateTime?      @map("ends_on") @db.Date
+  views           Int            @default(0)
+  contacts        Int            @default(0)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy       String?        @map("created_by") @db.Uuid
+  updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy       String?        @map("updated_by") @db.Uuid
+  version         Int            @default(1)
+  photos          AdPhoto[]
+  payments        AdPayment[]
+  reports         AdReport[]
+  events          AdEvent[]
+  messages        AdMessage[]
+
+  @@unique([phone, requestKey])
+  @@index([decision, endsOn, publishedAt])
+  @@index([categoryCode])
+  @@map("classified_ads")
+}
+
+model AdPhoto {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  /// Numéro qui l'a envoyée : personne d'autre ne peut la mettre dans son annonce.
+  phone     String
+  adId      String?       @map("ad_id") @db.Uuid
+  ad        ClassifiedAd? @relation(fields: [adId], references: [id], onDelete: Restrict)
+  mime      String
+  data      Bytes
+  sort      Int           @default(0)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([adId])
+  @@index([phone, createdAt])
+  @@map("ad_photos")
+}
+
+/// Durée demandée et son montant, figés à la demande.
+model AdPayment {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  adId         String          @map("ad_id") @db.Uuid
+  ad           ClassifiedAd    @relation(fields: [adId], references: [id], onDelete: Restrict)
+  months       Int
+  amountMinor  Int             @map("amount_minor")
+  currencyCode String          @map("currency_code")
+  /// Un envoi répété ne crée pas de deuxième demande.
+  requestKey   String          @map("request_key")
+  status       AdPaymentStatus @default(PENDING)
+  startsOn     DateTime?       @map("starts_on") @db.Date
+  endsOn       DateTime?       @map("ends_on") @db.Date
+  reason       String?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt    DateTime?       @map("decided_at") @db.Timestamptz(3)
+  decidedBy    String?         @map("decided_by") @db.Uuid
+
+  @@unique([adId, requestKey])
+  @@index([adId, createdAt])
+  @@index([status, createdAt])
+  @@map("ad_payments")
+}
+
+model AdReport {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  adId      String         @map("ad_id") @db.Uuid
+  ad        ClassifiedAd   @relation(fields: [adId], references: [id], onDelete: Restrict)
+  reason    AdReportReason
+  body      String         @default("")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  handledAt DateTime?      @map("handled_at") @db.Timestamptz(3)
+  handledBy String?        @map("handled_by") @db.Uuid
+
+  @@index([adId])
+  @@index([handledAt, createdAt])
+  @@map("ad_reports")
+}
+
+/// Qui a fait quoi sur une annonce ; `byUserId` vide : l'annonceur.
+model AdEvent {
+  id       String       @id @default(uuid(7)) @db.Uuid
+  adId     String       @map("ad_id") @db.Uuid
+  ad       ClassifiedAd @relation(fields: [adId], references: [id], onDelete: Restrict)
+  action   String
+  detail   String?
+  at       DateTime     @default(now()) @db.Timestamptz(3)
+  byUserId String?      @map("by_user_id") @db.Uuid
+
+  @@index([adId, at])
+  @@map("ad_events")
+}
+
+/// Message WhatsApp à envoyer à un annonceur. `dedupeKey` : le même avis ne part qu'une fois.
+model AdMessage {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  adId          String          @map("ad_id") @db.Uuid
+  ad            ClassifiedAd    @relation(fields: [adId], references: [id], onDelete: Restrict)
+  dedupeKey     String          @unique @map("dedupe_key")
+  text          String
+  status        AdMessageStatus @default(PENDING)
+  attempts      Int             @default(0)
+  nextAttemptAt DateTime        @map("next_attempt_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt        DateTime?       @map("sent_at") @db.Timestamptz(3)
+
+  @@index([adId])
+  @@index([status, nextAttemptAt])
+  @@map("ad_messages")
+}
+
+model BlockedPhone {
+  phone     String    @id
+  reason    String
+  blockedAt DateTime  @default(now()) @map("blocked_at") @db.Timestamptz(3)
+  blockedBy String?   @map("blocked_by") @db.Uuid
+  liftedAt  DateTime? @map("lifted_at") @db.Timestamptz(3)
+  liftedBy  String?   @map("lifted_by") @db.Uuid
+
+  @@map("blocked_phones")
+}
+
+/// Réglages du site d'annonces : une seule ligne.
+model AdSettings {
+  id           Int      @id @default(1)
+  monthlyMinor Int      @map("monthly_minor")
+  /// [{ months, discountPercent }]
+  durations    Json
+  paymentPhone String?  @map("payment_phone")
+  paymentInfo  String   @default("") @map("payment_info")
+  contactPhone String?  @map("contact_phone")
+  photosMax    Int      @map("photos_max")
+  reminderDays Int      @map("reminder_days")
+  /// Jours pendant lesquels une annonce vendue reste visible.
+  soldDays     Int      @map("sold_days")
+  /// Adresse du site, pour les liens des messages WhatsApp.
+  siteUrl      String   @default("") @map("site_url")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  version      Int      @default(1)
+
+  @@map("ad_settings")
 }

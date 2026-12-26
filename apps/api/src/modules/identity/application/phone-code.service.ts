@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import type { PhoneCodeInput, PhoneCodeSent } from '@guettgui/contracts';
+import type { PhoneCodeSent } from '@guettgui/contracts';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { Clock } from '../../../core/clock';
-import { conflict, DomainError, unprocessable } from '../../../core/errors';
+import { DomainError, unprocessable } from '../../../core/errors';
 import { type Db, PrismaService } from '../../../core/prisma.service';
 import { WhatsAppService } from '../../whatsapp/whatsapp.service';
 import { toE164 } from './phone';
 
-type Purpose = PhoneCodeInput['purpose'];
+/** `RESET` : mot de passe oublié ; `AD` : publier ou gérer ses annonces. */
+type Purpose = 'RESET' | 'AD';
 
 const TTL_MINUTES = 10;
 const RESEND_SECONDS = 60;
@@ -16,7 +17,7 @@ const MAX_PER_HOUR = 5;
 const MAX_ATTEMPTS = 5;
 const WRONG = () => new DomainError(422, 'VALIDATION_FAILED', 'Code incorrect ou expiré', [{ path: 'code', message: 'Code incorrect ou expiré' }]);
 
-/** Preuve d'un numéro de téléphone par un code WhatsApp (R-BT-11). */
+/** Preuve d'un numéro de téléphone par un code WhatsApp (R-PA-1). */
 @Injectable()
 export class PhoneCodeService {
   constructor(private readonly prisma: PrismaService, private readonly clock: Clock, private readonly whatsapp: WhatsAppService) {}
@@ -25,12 +26,9 @@ export class PhoneCodeService {
     return this.whatsapp.enabled;
   }
 
-  async send(input: PhoneCodeInput): Promise<PhoneCodeSent> {
-    const { purpose } = input;
-    const phone = toE164(input.phone, loadConfig().MARKET_COUNTRY) ?? unprocessable('VALIDATION_FAILED', 'Numéro de téléphone invalide');
+  async send(raw: string, purpose: Purpose): Promise<PhoneCodeSent> {
+    const phone = toE164(raw, loadConfig().MARKET_COUNTRY) ?? unprocessable('VALIDATION_FAILED', 'Numéro de téléphone invalide');
     const answer: PhoneCodeSent = { sent: true, expiresInMinutes: TTL_MINUTES, resendInSeconds: RESEND_SECONDS };
-    const known = !!(await this.prisma.user.findUnique({ where: { phone }, select: { id: true } }));
-    if (purpose === 'REGISTER' && known) conflict('VALIDATION_FAILED', 'Un compte existe déjà avec ce numéro : connectez-vous');
     const now = this.clock.now();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     // Un verrou par numéro : deux demandes simultanées ne passent pas toutes les deux sous la limite.
@@ -44,6 +42,7 @@ export class PhoneCodeService {
     const text = `Ngunu gui : votre code est ${code}. Il reste valable ${TTL_MINUTES} minutes. Ne le donnez à personne.`;
     if (purpose === 'RESET') {
       // Même réponse, au même rythme, que le compte existe ou non (SEC-4).
+      const known = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });
       if (known) void this.whatsapp.sendText(row.id, phone, text).catch(() => undefined);
       return answer;
     }

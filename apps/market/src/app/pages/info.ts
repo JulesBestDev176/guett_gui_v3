@@ -2,27 +2,10 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Page } from '../core/page';
 import { Field, Problem } from '../ui/form';
-import { ArtImage, Icon } from '../ui/icon';
+import { Icon } from '../ui/icon';
 import { Empty } from '../ui/parts';
-import { SellBand } from './home';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
-
-@Component({
-  selector: 'gm-sell',
-  imports: [RouterLink, ArtImage, Icon, SellBand],
-  changeDetection: OnPush,
-  template: `<div [style.background]="colors.sun" style="margin-top:-74px;padding:104px 0 0;overflow:hidden"><div class="wrap detail" style="align-items:end"><div class="stack" style="--gap:22px;padding-bottom:clamp(24px,5vw,70px)"><h1 style="font-size:clamp(50px,8vw,112px);line-height:.88">{{ t('sellPage.title') }}</h1><p style="font-size:19px;max-width:44ch">{{ t('sellPage.lead') }}</p><div class="row"><a class="btn" routerLink="/ouvrir">{{ t('sell.open') }}</a><a class="btn outline" routerLink="/connexion">{{ t('sellPage.login') }}</a></div></div>
-      <div style="position:relative;height:clamp(320px,42vw,600px)"><gm-art name="farmer" look="position:absolute;left:26%;bottom:-20px;width:62%;height:100%" /><gm-art name="sheep" look="position:absolute;left:0;bottom:-6px;width:38%;height:38%" /><gm-art name="chick" look="position:absolute;right:0;bottom:-4px;width:20%;height:20%" /></div></div></div>
-    <section class="wrap section"><div class="farms">@for (s of steps; track s.title) { <article class="card stack" [style.background]="s.color" style="min-height:230px;justify-content:space-between"><gm-icon [name]="s.icon" [size]="40" /><div><h3 style="font-size:28px">{{ s.title }}</h3><p style="margin-top:8px">{{ s.text }}</p></div></article> }</div></section><gm-sell-band />`,
-})
-export class SellPage extends Page {
-  protected readonly steps = [
-    { icon: 'photo', color: this.colors.mint, title: this.t('sellPage.t1'), text: this.t('sellPage.p1') },
-    { icon: 'bell', color: this.colors.sky, title: this.t('sellPage.t2'), text: this.t('sellPage.p2') },
-    { icon: 'truck', color: this.colors.coral, title: this.t('sellPage.t3'), text: this.t('sellPage.p3') },
-  ] as const;
-}
 
 @Component({
   selector: 'gm-help',
@@ -37,7 +20,7 @@ export class HelpPage extends Page {
   protected readonly subjects = [this.t('help.s1'), this.t('help.s2'), this.t('help.s3'), this.t('help.s4')].map((s) => ({ value: s, label: s }));
   protected readonly questions = [
     [this.t('help.q1'), this.t('help.a1')],
-    [this.t('help.q2'), this.t('help.a2', { list: this.market.config.paymentMethods.map((m) => m.label).join(', ') })],
+    [this.t('help.q2'), this.t('help.a2')],
     [this.t('help.q3'), this.t('help.a3')],
     [this.t('help.q4'), this.t('help.a4')],
     [this.t('help.q5'), this.t('help.a5')],
@@ -65,11 +48,13 @@ export class TextPage extends Page {
       [this.t('terms.t1'), this.t('terms.p1')],
       [this.t('terms.t2'), this.t('terms.p2')],
       [this.t('terms.t3'), this.t('terms.p3')],
+      [this.t('terms.t4'), this.t('terms.p4')],
     ] },
     privacy: { title: this.t('nav.privacy'), parts: [
       [this.t('privacy.t1'), this.t('privacy.p1')],
       [this.t('privacy.t2'), this.t('privacy.p2')],
       [this.t('privacy.t3'), this.t('privacy.p3')],
+      [this.t('privacy.t4'), this.t('privacy.p4')],
     ] },
   };
   protected readonly content = this.texts[inject(ActivatedRoute).snapshot.data['text'] as 'about' | 'terms' | 'privacy'];

@@ -1,6 +1,6 @@
 # ADR 0015 — Boutique en ligne
 
-**Statut :** accepté (26/12/2026).
+**Statut :** remplacé en partie par l'[ADR 0016](0016-site-d-annonces.md) (26/12/2026). Restent valables les points 1, 4, 7 et 8 ; il n'y a plus de comptes, de paniers ni de commandes.
 
 ## Contexte
 Les éleveurs veulent vendre en ligne, avec ou sans l'application de gestion. Les clients cherchent parmi toutes les fermes et commandent chez plusieurs d'entre elles. Le site est public, pour ordinateur et téléphone, et partage le serveur de l'application.

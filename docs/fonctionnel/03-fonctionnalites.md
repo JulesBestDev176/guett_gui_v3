@@ -190,13 +190,13 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | F-22-4 | Tarifs par devise, durées et remises, essai, délais, informations de paiement | A |
 | F-22-5 | Relance par WhatsApp et lien de nouveau mot de passe | A |
 
-## M23 — Boutique en ligne
+## M23 — Site d'annonces
 
 | ID     | Fonctionnalité | Lot |
 | ------ | -------------- | --- |
-| F-23-1 | Site public : accueil, animaux par rayon avec recherche et filtres, fiche d'une annonce, éleveurs, boutique d'un éleveur | B |
-| F-23-2 | Panier de plusieurs fermes, commande avec ou sans compte, suivi, annulation, avis | B |
-| F-23-3 | Compte d'acheteur : commandes, favoris, adresses, profil ; code de vérification par WhatsApp | B |
-| F-23-4 | Espace éleveur : ouvrir sa boutique, annonces et photos, commandes, livraison, ventes, clients, avis | B |
-| F-23-5 | Lien avec l'application : les lots prêts à la vente sont proposés en annonces | B |
-| F-23-6 | Administration : contrôler et suspendre les boutiques, retirer une annonce, commandes, acheteurs, messages | B |
+| F-23-1 | Site public : accueil, annonces par catégorie avec recherche et filtres, fiche avec WhatsApp et appel, signalement | B |
+| F-23-2 | Publier une annonce sans compte : photos, prix, lieu, numéro WhatsApp prouvé par un code, durée au choix | B |
+| F-23-3 | Mes annonces : modifier, marquer vendue, retirer, remettre, prolonger, voir combien de fois le numéro a été demandé | B |
+| F-23-4 | Paiement hors du site, confirmé ou refusé à la main par la plateforme | B |
+| F-23-5 | Administration : annonces, historique, numéros bloqués, signalements, messages, prix, durées, remises, catégories | B |
+| F-23-6 | Messages WhatsApp au vendeur : en ligne, refus, rappel avant la fin | B |

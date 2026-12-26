@@ -1,13 +1,25 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { blockListingInput, reviewShopInput, suspendShopInput, type BlockListingInput, type ReviewShopInput, type SuspendShopInput } from '@guettgui/contracts';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { adSettingsInput, blockAdInput, blockPhoneInput, categoryInput, confirmAdPaymentInput, refuseAdPaymentInput, unblockPhoneInput, type AdSettingsInput, type BlockAdInput, type BlockPhoneInput, type CategoryInput, type RefuseAdPaymentInput, type UnblockPhoneInput } from '@guettgui/contracts';
 import { CheckPolicies } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
+import { AdSettingsService } from '../application/ad-settings.service';
 import { MarketAdminService } from '../application/market-admin.service';
 
-/** Réservé aux comptes de PLATFORM_ADMINS (R-BT-10). */
+@Controller('market')
+export class MarketSessionController {
+  constructor(private readonly admin: MarketAdminService) {}
+
+  @CheckPolicies('read', 'Account')
+  @Get('session')
+  session() {
+    return this.admin.session();
+  }
+}
+
+/** Réservé aux comptes de PLATFORM_ADMINS (R-PA-9). */
 @Controller('market/admin')
 export class MarketAdminController {
-  constructor(private readonly admin: MarketAdminService) {}
+  constructor(private readonly admin: MarketAdminService, private readonly settings: AdSettingsService) {}
 
   @CheckPolicies('read', 'Platform')
   @Get('overview')
@@ -16,67 +28,100 @@ export class MarketAdminController {
   }
 
   @CheckPolicies('read', 'Platform')
-  @Get('shops')
-  shops(@Query('q') q?: string, @Query('page') page?: string) {
-    return this.admin.shops(q, page);
+  @Get('payments')
+  payments() {
+    return this.admin.payments();
   }
 
   @CheckPolicies('manage', 'Platform')
   @HttpCode(200)
-  @Post('shops/:id/review')
-  review(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(reviewShopInput)) input: ReviewShopInput) {
-    return this.admin.review(id, input.verified);
+  @Post('payments/:id/confirm')
+  confirm(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(confirmAdPaymentInput)) input: { phoneChecked: boolean }) {
+    return this.admin.confirm(id, input.phoneChecked);
   }
 
   @CheckPolicies('manage', 'Platform')
   @HttpCode(200)
-  @Post('shops/:id/suspend')
-  suspend(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(suspendShopInput)) input: SuspendShopInput) {
-    return this.admin.suspend(id, input.reason);
-  }
-
-  @CheckPolicies('manage', 'Platform')
-  @HttpCode(200)
-  @Post('shops/:id/resume')
-  resume(@Param('id', ParseUUIDPipe) id: string) {
-    return this.admin.resume(id);
+  @Post('payments/:id/refuse')
+  refuse(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(refuseAdPaymentInput)) input: RefuseAdPaymentInput) {
+    return this.admin.refuse(id, input.reason);
   }
 
   @CheckPolicies('read', 'Platform')
   @Get('listings')
-  listings(@Query('q') q?: string, @Query('page') page?: string) {
-    return this.admin.listings(q, page);
+  list(@Query('q') q?: string, @Query('state') state?: string, @Query('page') page?: string) {
+    return this.admin.list(q, state, page);
   }
 
   @CheckPolicies('manage', 'Platform')
   @HttpCode(200)
   @Post('listings/:id/block')
-  block(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(blockListingInput)) input: BlockListingInput) {
-    return this.admin.block(id, input.blocked);
+  block(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(blockAdInput)) input: BlockAdInput) {
+    return this.admin.block(id, input);
   }
 
   @CheckPolicies('read', 'Platform')
-  @Get('orders')
-  orders(@Query('q') q?: string, @Query('page') page?: string) {
-    return this.admin.orders(q, page);
+  @Get('phones')
+  phones() {
+    return this.admin.blockedPhones();
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @HttpCode(200)
+  @Post('phones/block')
+  blockPhone(@Body(new ZodPipe(blockPhoneInput)) input: BlockPhoneInput) {
+    return this.admin.blockPhone(input);
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @HttpCode(200)
+  @Post('phones/unblock')
+  unblockPhone(@Body(new ZodPipe(unblockPhoneInput)) input: UnblockPhoneInput) {
+    return this.admin.unblockPhone(input.phone);
   }
 
   @CheckPolicies('read', 'Platform')
-  @Get('buyers')
-  buyers() {
-    return this.admin.buyers();
+  @Get('reports')
+  reports() {
+    return this.admin.reports();
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @HttpCode(200)
+  @Post('reports/:id/handle')
+  handleReport(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.handleReport(id);
   }
 
   @CheckPolicies('read', 'Platform')
   @Get('messages')
-  messages() {
-    return this.admin.messages();
+  inbox() {
+    return this.admin.inbox();
   }
 
   @CheckPolicies('manage', 'Platform')
   @HttpCode(200)
   @Post('messages/:id/handle')
-  handle(@Param('id', ParseUUIDPipe) id: string) {
-    return this.admin.handle(id);
+  handleMessage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.handleMessage(id);
+  }
+
+  @CheckPolicies('read', 'Platform')
+  @Get('settings')
+  readSettings() {
+    return this.settings.view();
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @Patch('settings')
+  saveSettings(@Body(new ZodPipe(adSettingsInput)) input: AdSettingsInput) {
+    return this.settings.save(input);
+  }
+
+  @CheckPolicies('manage', 'Platform')
+  @HttpCode(200)
+  @Post('categories')
+  saveCategory(@Body(new ZodPipe(categoryInput)) input: CategoryInput) {
+    return this.settings.saveCategory(input);
   }
 }

@@ -1,29 +1,45 @@
-/** Boutique en ligne (ADR 0015) : règles pures, sans base ni horloge. */
-export const MARKET_ORDER_STATUSES = ['PLACED', 'CONFIRMED', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
-export type MarketOrderStatus = (typeof MARKET_ORDER_STATUSES)[number];
+import { roundMoney } from './money';
+import { addMonths } from './subscription';
+import { addDays, compareDates, type LocalDate } from './time';
 
-/** R-BT-6 : étape suivante d'une commande. Un retrait à la ferme passe de « prête » à « livrée », sans route. */
-export function nextMarketStatus(status: MarketOrderStatus, pickup: boolean): MarketOrderStatus | null {
-  if (status === 'PLACED') return 'CONFIRMED';
-  if (status === 'CONFIRMED') return 'READY';
-  if (status === 'READY') return pickup ? 'DELIVERED' : 'SHIPPED';
-  return status === 'SHIPPED' ? 'DELIVERED' : null;
+/** Site d'annonces (ADR 0016) : règles pures, sans base ni horloge. */
+export type AdDecision = 'OPEN' | 'SOLD' | 'WITHDRAWN' | 'BLOCKED';
+export type AdPaymentState = 'PENDING' | 'CONFIRMED' | 'REFUSED' | 'CANCELLED';
+export type AdState = 'WAITING' | 'REFUSED' | 'ONLINE' | 'ENDED' | 'SOLD' | 'WITHDRAWN' | 'BLOCKED';
+
+export interface AdTerms {
+  /** Dernier choix de l'annonceur ou de l'administration. */
+  decision: AdDecision;
+  /** Dernier jour en ligne, compris ; null tant qu'aucun paiement n'est confirmé. */
+  endsOn: LocalDate | null;
+  /** État du paiement le plus récent. */
+  lastPayment: AdPaymentState | null;
 }
 
-/** R-BT-6 : le vendeur suit l'ordre des étapes, ou annule tant que rien n'est livré. */
-export function canMoveMarketOrder(from: MarketOrderStatus, to: MarketOrderStatus, pickup: boolean): boolean {
-  if (to === 'CANCELLED') return from !== 'DELIVERED' && from !== 'CANCELLED';
-  return nextMarketStatus(from, pickup) === to;
+/** R-PA-4 : l'état du jour vient des dates ; rien n'est à éteindre la nuit de la fin. */
+export function adState(ad: AdTerms, today: LocalDate): AdState {
+  if (ad.decision !== 'OPEN') return ad.decision;
+  if (ad.endsOn && compareDates(today, ad.endsOn) <= 0) return 'ONLINE';
+  if (ad.lastPayment === 'PENDING') return 'WAITING';
+  return ad.lastPayment === 'REFUSED' ? 'REFUSED' : 'ENDED';
 }
 
-/** R-BT-5 : la quantité a quitté le stock dès la confirmation, une annulation doit alors la rendre. */
-export const holdsMarketStock = (status: MarketOrderStatus): boolean => status === 'CONFIRMED' || status === 'READY' || status === 'SHIPPED';
+/** R-PA-2 : prix d'un mois × nombre de mois − remise de la durée. */
+export function adPrice(monthlyMinor: number, months: number, discountPercent: number): number {
+  return roundMoney((monthlyMinor * months * (100 - discountPercent)) / 100);
+}
 
-/** R-BT-9 : moyenne d'une liste, `null` tant qu'il n'y a rien à mesurer. */
-export function averageOrNull(total: number, count: number, decimals = 0): number | null {
-  if (count <= 0) return null;
-  const k = 10 ** decimals;
-  return Math.round((total / count) * k) / k;
+/** R-PA-3 : la durée commence le jour de la confirmation, ou à la suite des jours déjà payés. */
+export function adPeriod(endsOn: LocalDate | null, today: LocalDate, months: number): { startsOn: LocalDate; endsOn: LocalDate } {
+  const startsOn = endsOn && compareDates(today, endsOn) <= 0 ? addDays(endsOn, 1) : today;
+  return { startsOn, endsOn: addDays(addMonths(startsOn, months), -1) };
+}
+
+/** R-PA-8 : attente en minutes avant une heure décente (`HH:mm`), pour ne pas écrire en pleine nuit. */
+export function minutesUntilDay(now: string, from = '09:00', to = '20:00'): number {
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  if (now >= from && now < to) return 0;
+  return (minutes(from) - minutes(now) + 1440) % 1440;
 }
 
 /** Texte de recherche : minuscules, sans accents ni ligatures. */
@@ -31,4 +47,5 @@ export function searchable(...parts: Array<string | null | undefined>): string {
   return parts.filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export const marketSlug = (name: string): string => searchable(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'ferme';
+/** Code d'une catégorie ajoutée par l'administration : « Œufs à couver » → `OEUFS_A_COUVER`. */
+export const categoryCode = (label: string): string => searchable(label).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);

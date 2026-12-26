@@ -1,142 +1,192 @@
-import { ChangeDetectionStrategy, Component, computed, Directive, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { AdminListing, AdminMarketOverview, AdminMessage, AdminShop, MarketOrderView, Page as Results, SellerCustomer } from '@guettgui/contracts';
+import type { AdHistoryEntry, AdminAd, AdminAdPayment, AdminCategory, AdminMarketOverview, AdminMessage, AdminReport, AdSettingsInput, AdSettingsView, AdStateCode, BlockedPhoneRow, MarketArt, MarketColor, Page as Results } from '@guettgui/contracts';
 import { initials, whatsapp } from '../core/market';
 import { Load, Page } from '../core/page';
-import { Icon } from '../ui/icon';
-import { Empty, OrderBadge, Pager, stockText, Thumb, Wait } from '../ui/parts';
-import { Head, Stat } from '../ui/space';
+import { Arts, Field, Problem, Swatches, Switch } from '../ui/form';
+import { ArtImage, Icon } from '../ui/icon';
+import { Empty, Pager, StateBadge, Thumb, Wait } from '../ui/parts';
+import { AuditMeta, Head, Stat } from '../ui/space';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
 const host = { style: 'display:contents' };
 
-/** Boutiques que l'équipe n'a pas encore contrôlées. */
 @Component({
-  selector: 'gm-pending',
-  imports: [RouterLink, Thumb],
+  selector: 'gm-bars',
   changeDetection: OnPush,
-  host,
-  template: `@for (s of shops(); track s.id) { <div class="line" style="flex-wrap:wrap"><gm-thumb [photo]="null" [art]="s.art" [color]="colors[s.color]" /><div style="flex:1 1 200px"><a class="strong" [routerLink]="['/eleveurs', s.slug]">{{ s.name }}</a><br /><span class="small muted">{{ s.ownerName }}, {{ s.region }}, {{ market.phone(s.phone) }}. {{ t('admin.on', { date: market.date(s.createdAt) }) }}</span></div><div class="row"><button type="button" class="btn mini" [disabled]="busy()" (click)="review(s, true)">{{ t('admin.verify') }}</button><button type="button" class="btn mini outline" [disabled]="busy()" (click)="review(s, false)">{{ t('admin.skip') }}</button></div></div> } @empty { <p class="muted">{{ t('admin.noPending') }}</p> }`,
+  template: `<div class="bars" role="img" [attr.aria-label]="summary()">@for (b of bars(); track b.month) { <div [class.strong]="$last"><span class="num" style="font-size:clamp(11px,1.2vw,15px)">{{ b.amount }}</span><i [style.height.%]="b.height"></i>{{ b.label }}</div> }</div>`,
 })
-export class PendingShops extends Page {
-  readonly shops = input.required<AdminShop[]>();
-  readonly done = input.required<() => void>();
-  protected review(s: AdminShop, verified: boolean) {
-    void this.act(async () => { await this.api.post(`/market/admin/shops/${s.id}/review`, { verified }); this.done()(); });
-  }
+export class Bars extends Page {
+  readonly months = input.required<AdminMarketOverview['months']>();
+  protected readonly bars = computed(() => {
+    const max = Math.max(1, ...this.months().map((m) => m.amountMinor));
+    return this.months().map((m) => ({ month: m.month, label: this.market.month(m.month), amount: m.amountMinor ? this.market.short(m.amountMinor) : '', full: this.market.money(m.amountMinor), height: Math.max(2, (m.amountMinor / max) * 74) }));
+  });
+  protected readonly summary = computed(() => this.t('admin.chart', { list: this.bars().map((b) => `${b.label} ${b.full}`).join(', ') }));
 }
 
 @Component({
   selector: 'gm-admin-home',
-  imports: [Head, PendingShops, Stat, Wait],
+  imports: [RouterLink, Bars, Head, Stat, Wait],
   changeDetection: OnPush,
   host,
   template: `<gm-head [title]="t('admin.today')" /><gm-wait [of]="load" />
-    @if (load.data(); as o) { <div class="stats"><gm-stat [color]="colors.sun" [label]="t('admin.toCheck')" [value]="o.pending.length" link="/admin/eleveurs" /><gm-stat [color]="colors.sky" [label]="t('space.farmers')" [value]="o.shops" link="/admin/eleveurs" /><gm-stat [color]="colors.lemon" [label]="t('space.listings')" [value]="o.listings" link="/admin/annonces" /><gm-stat [color]="colors.coral" [label]="t('admin.volume')" [value]="market.money(o.amountMinor)" link="/admin/commandes" /><gm-stat [color]="colors.rose" [label]="t('admin.unread')" [value]="o.messages" link="/admin/messages" /></div>
-      <div class="split"><section class="card"><h2>{{ t('admin.newShops') }}</h2><gm-pending [shops]="o.pending" [done]="again" /></section><section class="card stack"><h2>{{ t('admin.byShop') }}</h2>@for (s of o.top; track s.id) { <div><div class="row between"><span class="strong">{{ s.name }}</span><span class="num">{{ market.money(s.amountMinor) }}</span></div><div class="gauge" style="margin-top:6px"><i style="background:#2f6fdb" [style.width.%]="(s.amountMinor / max()) * 100"></i></div></div> } @empty { <p class="muted">{{ t('buyer.noOrder') }}</p> }</section></div> }`,
+    @if (load.data(); as o) { @if (!o.paymentReady) { <section class="card row between" [style.background]="colors.sun"><p class="strong">{{ t('admin.noPayment') }}</p><a class="btn mini" routerLink="/admin/reglages">{{ t('space.settings') }}</a></section> }
+      <div class="stats"><gm-stat [color]="colors.sun" [label]="t('admin.toConfirm')" [value]="o.payments" link="/admin/paiements" /><gm-stat [color]="colors.mint" [label]="t('admin.online')" [value]="o.online" link="/admin/annonces" /><gm-stat [color]="colors.coral" [label]="t('admin.reports')" [value]="o.reports" link="/admin/signalements" /><gm-stat [color]="colors.rose" [label]="t('admin.unread')" [value]="o.messages" link="/admin/messages" /></div>
+      <section class="card stack"><div class="row between"><h2>{{ t('admin.cashed') }}</h2><strong class="num" style="font-size:24px">{{ t('admin.thisMonth', { amount: market.money(month(o)) }) }}</strong></div><gm-bars [months]="o.months" /></section> }`,
 })
 export class AdminHome extends Page {
   protected readonly load = new Load(() => this.api.get<AdminMarketOverview>('/market/admin/overview'));
-  protected readonly max = computed(() => Math.max(1, ...(this.load.data()?.top ?? []).map((s) => s.amountMinor)));
-  protected readonly again = () => void this.load.run();
-}
-
-/** Liste cherchée et paginée par l'API. */
-@Directive()
-abstract class AdminList<T extends { id: string }> extends Page {
-  protected abstract readonly path: string;
-  private word = '';
-  private timer = 0;
-  protected readonly page = signal(1);
-  protected readonly load: Load<Results<T>> = new Load(() => this.api.get<Results<T>>(this.path, { q: this.word, page: this.page() }), false);
-
-  protected search(word: string) {
-    this.word = word;
-    clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { this.page.set(1); void this.load.run(); }, 250);
-  }
-  protected readonly turn = (p: number) => { this.page.set(p); void this.load.run(); };
-  protected readonly again = () => void this.load.run();
-  protected replace(item: T) {
-    this.load.data.update((p) => p && { ...p, items: p.items.map((x) => (x.id === item.id ? item : x)) });
+  protected month(o: AdminMarketOverview) {
+    return o.months.at(-1)?.amountMinor ?? 0;
   }
 }
+
+/** Numéro d'un vendeur, prêt pour WhatsApp. */
 @Component({
-  selector: 'gm-admin-search',
+  selector: 'gm-seller-phone',
   changeDetection: OnPush,
   host,
-  template: `<label class="field" for="q" style="max-width:420px"><span class="sr-only">{{ t('common.search') }}</span><input id="q" type="search" [placeholder]="t('admin.searchHint')" style="background:#fff" (input)="typed($event)" /></label>`,
+  template: `<a class="strong" [href]="wa(phone())" target="_blank" rel="noopener">{{ market.phone(phone()) }}</a>`,
 })
-export class AdminSearch extends Page {
-  readonly wordChange = output<string>();
-  protected typed(e: Event) {
-    this.wordChange.emit((e.target as HTMLInputElement).value.trim());
+export class SellerPhone extends Page {
+  readonly phone = input.required<string>();
+  protected readonly wa = whatsapp;
+}
+
+/** Saisie d'un motif, envoyé au vendeur ou gardé dans l'historique. */
+@Component({
+  selector: 'gm-reason',
+  changeDetection: OnPush,
+  host,
+  template: `<form class="row" style="flex:1 1 280px" (submit)="submit($event)"><input class="input" style="min-height:44px;flex:1 1 180px;width:auto" name="reason" required minlength="3" maxlength="300" [attr.aria-label]="t('admin.reason')" [placeholder]="hint()" /><button class="btn mini" [disabled]="waiting()">{{ action() }}</button><button type="button" class="btn mini soft" (click)="cancel()()">{{ t('common.cancel') }}</button></form>`,
+})
+export class Reason extends Page {
+  readonly hint = input.required<string>();
+  readonly action = input.required<string>();
+  readonly waiting = input.required<boolean>();
+  readonly send = input.required<(reason: string) => void>();
+  readonly cancel = input.required<() => void>();
+  protected submit(e: Event) {
+    this.send()(this.fields(e)['reason'] ?? '');
   }
 }
 
 @Component({
-  selector: 'gm-admin-shops',
-  imports: [RouterLink, AdminSearch, Head, Icon, Pager, PendingShops, Wait],
+  selector: 'gm-admin-payments',
+  imports: [RouterLink, Empty, Head, Reason, SellerPhone, Thumb, Wait],
   changeDetection: OnPush,
   host,
-  template: `<gm-head [title]="t('space.farmers')" />@if (pending.data(); as o) { @if (o.pending.length) { <section class="card"><h2>{{ t('admin.newShops') }}</h2><gm-pending [shops]="o.pending" [done]="refresh" /></section> } }<gm-admin-search (wordChange)="search($event)" /><gm-wait [of]="load" />
-    @if (load.data(); as p) { <div class="card"><table class="table"><thead><tr><th scope="col">{{ t('admin.shop') }}</th><th scope="col">{{ t('common.region') }}</th><th scope="col">{{ t('space.listings') }}</th><th scope="col">{{ t('admin.account') }}</th><th scope="col">{{ t('admin.state') }}</th></tr></thead><tbody>@for (s of p.items; track s.id) { <tr><td><a class="strong" [routerLink]="['/eleveurs', s.slug]">{{ s.name }}</a>@if (s.verified) { <gm-icon name="shield" [size]="16" /> }<br /><span class="small muted">{{ s.ownerName }}, {{ market.phone(s.phone) }}</span></td><td>{{ s.region }}</td><td>{{ s.listings }}</td><td>{{ s.marketOnly ? t('admin.only') : t('admin.both') }}</td>
-      <td>@if (s.suspendedReason !== null) { <button type="button" class="btn mini outline" [disabled]="busy()" (click)="resume(s)">{{ t('admin.resume') }}</button> } @else if (asking() === s.id) { <form class="row" (submit)="suspend($event, s)"><input class="input" style="min-height:44px;width:180px" name="reason" required minlength="3" maxlength="300" [attr.aria-label]="t('admin.reason')" [placeholder]="t('admin.reason')" /><button class="btn mini" [disabled]="busy()">{{ t('admin.suspend') }}</button></form> } @else { <div class="row">@if (s.reviewed && !s.verified) { <button type="button" class="btn mini soft" [disabled]="busy()" (click)="verify(s)">{{ t('admin.verify') }}</button> }<button type="button" class="btn mini soft" (click)="asking.set(s.id)">{{ t('admin.suspend') }}</button></div> }</td></tr> }</tbody></table></div><gm-pager [page]="p.page" [total]="p.total" [size]="p.pageSize" [go]="turn" /> }`,
+  template: `<gm-head [title]="t('space.payments')" [sub]="t('admin.paymentsSub')" /><gm-wait [of]="load" />
+    @if (load.data(); as all) { @for (p of all; track p.id) { <article class="card stack" style="--gap:14px"><div class="row" style="--gap:16px"><gm-thumb [photo]="p.ad.photos[0]" [art]="p.ad.art" [color]="colors[p.ad.color]" /><div style="flex:1 1 220px"><h2 style="font-size:22px;overflow-wrap:anywhere">{{ p.ad.title }}</h2><span class="small muted">{{ t('mine.reference', { number: p.ad.number }) }}, {{ market.date(p.createdAt) }}</span><br /><gm-seller-phone [phone]="p.ad.phone" /></div><div><strong class="num" style="font-size:28px">{{ market.money(p.amountMinor) }}</strong><br /><span class="small">{{ p.extension ? t('admin.extension', { count: p.months }) : t('admin.first', { count: p.months }) }}</span></div></div>
+        @if (p.ad.about) { <p class="muted" style="white-space:pre-line;overflow-wrap:anywhere">{{ p.ad.about }}</p> }
+        @if (!p.ad.phoneVerified) { <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;flex:none" [checked]="checked() === p.id" (change)="checked.set(checked() === p.id ? '' : p.id)" /><span>{{ t('admin.phoneCheck') }}</span></label> }
+        @if (refusing() === p.id) { <gm-reason [hint]="t('admin.refuseHint')" [action]="t('admin.refuse')" [waiting]="busy()" [send]="refuse" [cancel]="close" /> }
+        @else { <div class="row"><button type="button" class="btn mini" [disabled]="busy() || (!p.ad.phoneVerified && checked() !== p.id)" (click)="confirm(p)">{{ t('admin.paid') }}</button><button type="button" class="btn mini soft" (click)="refusing.set(p.id)">{{ t('admin.refuse') }}</button><a class="link small" [routerLink]="['/admin/annonces']" [queryParams]="{ q: p.ad.number }">{{ t('admin.open') }}</a></div> }</article> }
+      @empty { <div class="card"><gm-empty art="rooster" [title]="t('admin.noPending')" /></div> } }`,
 })
-export class AdminShops extends AdminList<AdminShop> {
-  protected readonly path = '/market/admin/shops';
-  protected readonly pending = new Load(() => this.api.get<AdminMarketOverview>('/market/admin/overview'));
-  protected readonly asking = signal('');
-  constructor() { super(); this.again(); }
-  protected readonly refresh = () => { void this.pending.run(); this.again(); };
-  private change(s: AdminShop, action: string, body: unknown) {
-    void this.act(async () => { this.replace(await this.api.post<AdminShop>(`/market/admin/shops/${s.id}/${action}`, body)); this.asking.set(''); });
+export class AdminPayments extends Page {
+  protected readonly load = new Load(() => this.api.get<AdminAdPayment[]>('/market/admin/payments'));
+  protected readonly refusing = signal('');
+  protected readonly checked = signal('');
+  protected readonly close = () => this.refusing.set('');
+
+  protected confirm(p: AdminAdPayment) {
+    void this.act(async () => {
+      this.load.data.set(await this.api.post<AdminAdPayment[]>(`/market/admin/payments/${p.id}/confirm`, { phoneChecked: this.checked() === p.id }));
+      this.toast.show(p.extension ? this.t('admin.extended') : this.t('admin.published'));
+    });
   }
-  protected suspend(e: Event, s: AdminShop) { this.change(s, 'suspend', { reason: this.fields(e)['reason'] }); }
-  protected resume(s: AdminShop) { this.change(s, 'resume', {}); }
-  protected verify(s: AdminShop) { this.change(s, 'review', { verified: true }); }
+  protected readonly refuse = (reason: string) => {
+    void this.act(async () => {
+      this.load.data.set(await this.api.post<AdminAdPayment[]>(`/market/admin/payments/${this.refusing()}/refuse`, { reason }));
+      this.close();
+    });
+  };
 }
+
+const STATES: AdStateCode[] = ['WAITING', 'ONLINE', 'REFUSED', 'ENDED', 'SOLD', 'WITHDRAWN', 'BLOCKED'];
 
 @Component({
   selector: 'gm-admin-listings',
-  imports: [RouterLink, AdminSearch, Head, Pager, Thumb, Wait],
+  imports: [RouterLink, AuditMeta, Empty, Head, Icon, Pager, Reason, SellerPhone, StateBadge, Thumb, Wait],
   changeDetection: OnPush,
   host,
-  template: `<gm-head [title]="t('space.listings')" /><gm-admin-search (wordChange)="search($event)" /><gm-wait [of]="load" />
-    @if (load.data(); as p) { <div class="card"><table class="table"><thead><tr><th scope="col">{{ t('admin.listing') }}</th><th scope="col">{{ t('admin.farmer') }}</th><th scope="col">{{ t('admin.price') }}</th><th scope="col">{{ t('admin.stock') }}</th><th scope="col">{{ t('admin.state') }}</th></tr></thead><tbody>@for (l of p.items; track l.id) { <tr><td><div class="row" style="flex-wrap:nowrap"><gm-thumb [photo]="l.photos[0]" [art]="l.art" [color]="colors[l.color]" /><a class="strong" [routerLink]="['/annonces', l.id]">{{ l.title }}</a></div></td><td>{{ l.shop.name }}</td><td><strong class="num">{{ market.money(l.priceMinor) }}</strong></td><td>{{ stock(l.stock) }}</td><td><button type="button" class="btn mini soft" [disabled]="busy()" (click)="block(l)">{{ l.status === 'BLOCKED' ? t('admin.putBack') : t('admin.remove') }}</button></td></tr> }</tbody></table></div><gm-pager [page]="p.page" [total]="p.total" [size]="p.pageSize" [go]="turn" /> }`,
+  template: `<gm-head [title]="t('space.listings')" /><div class="row"><label class="field" for="q" style="flex:1 1 260px;max-width:420px"><span class="sr-only">{{ t('common.search') }}</span><input id="q" type="search" [placeholder]="t('admin.searchHint')" style="background:#fff" [value]="word()" (input)="search($event)" /></label><label class="field" for="state"><span class="sr-only">{{ t('admin.state') }}</span><select id="state" style="background:#fff" (change)="filter($event)"><option value="">{{ t('admin.allStates') }}</option>@for (s of states; track s) { <option [value]="s">{{ t('state.' + s) }}</option> }</select></label></div><gm-wait [of]="load" />
+    @if (load.data(); as p) { @for (a of p.items; track a.id) { <article class="card stack" style="--gap:12px"><div class="row" style="--gap:16px"><gm-thumb [photo]="a.photos[0]" [art]="a.art" [color]="colors[a.color]" /><div style="flex:1 1 240px"><h2 style="font-size:22px;overflow-wrap:anywhere">{{ a.title }}</h2><span class="small muted">{{ t('mine.reference', { number: a.number }) }}, {{ a.city }}@if (a.endsOn) {, {{ t('admin.until', { date: market.day(a.endsOn) }) }}}</span><br /><gm-seller-phone [phone]="a.phone" />@if (!a.phoneVerified) { <span class="small muted">&ngsp;{{ t('admin.unproven') }}</span> }</div><strong class="num">{{ market.money(a.priceMinor) }}</strong><gm-state [state]="a.state" /></div>
+        @if (a.reason) { <p class="strong">{{ a.reason }}</p> }
+        <details style="border:0"><summary style="min-height:44px;font-size:15px;padding:0">{{ t('admin.history') }}<gm-icon name="next" /></summary><p class="small muted">{{ t('admin.counts', { views: a.views, contacts: a.contacts, reports: a.reports }) }}</p>@for (h of a.history; track $index) { <div class="line small" style="justify-content:flex-start;padding:8px 0"><span class="muted" style="flex:0 0 70px">{{ market.date(h.at) }}</span><span><strong>{{ t('history.' + h.action) }}</strong>, {{ h.by }}@if (h.detail) {. {{ detail(h) }}}</span></div> }</details>
+        @if (asking()?.id === a.id) { <gm-reason [hint]="t('admin.reason')" [action]="asking()?.phone ? t('admin.blockPhone') : t('admin.remove')" [waiting]="busy()" [send]="block" [cancel]="close" /> }
+        @else { <div class="row">@if (a.state === 'ONLINE') { <a class="btn mini outline" [routerLink]="['/annonces', a.id]">{{ t('done.see') }}</a> }@if (a.state === 'BLOCKED') { <button type="button" class="btn mini soft" [disabled]="busy()" (click)="putBack(a)">{{ t('admin.putBack') }}</button> } @else { <button type="button" class="btn mini soft" (click)="asking.set({ id: a.id })">{{ t('admin.remove') }}</button> }@if (!a.phoneBlocked) { <button type="button" class="btn mini soft" (click)="asking.set({ id: a.id, phone: a.phone })">{{ t('admin.blockPhone') }}</button> }</div> }<gm-audit-meta [meta]="a.meta" /></article> }
+      @empty { <div class="card"><gm-empty art="sheep" [title]="t('listings.none')" /></div> }<gm-pager [page]="p.page" [total]="p.total" [size]="p.pageSize" [go]="turn" /> }
+    @if (phones.data(); as list) { @if (list.length) { <section class="card"><h2>{{ t('admin.blockedPhones') }}</h2>@for (b of list; track b.phone) { <div class="line" style="flex-wrap:wrap"><div style="flex:1 1 220px"><strong>{{ market.phone(b.phone) }}</strong><br /><span class="small muted">{{ b.reason }}, {{ b.by }}, {{ market.date(b.blockedAt) }}</span></div><button type="button" class="btn mini soft" [disabled]="busy()" (click)="unblock(b)">{{ t('admin.unblock') }}</button></div> }</section> } }`,
 })
-export class AdminListings extends AdminList<AdminListing> {
-  protected readonly path = '/market/admin/listings';
-  protected readonly stock = (n: number) => stockText(this.t, n);
-  constructor() { super(); this.again(); }
-  protected block(l: AdminListing) {
-    void this.act(async () => this.replace(await this.api.post<AdminListing>(`/market/admin/listings/${l.id}/block`, { blocked: l.status !== 'BLOCKED' })));
+export class AdminListings extends Page implements OnInit {
+  /** Recherche ouverte depuis un paiement ou un signalement. */
+  readonly q = input<string>();
+  protected readonly states = STATES;
+  protected readonly word = signal('');
+  protected readonly asking = signal<{ id: string; phone?: string } | null>(null);
+  protected readonly close = () => this.asking.set(null);
+  private state = '';
+  private page = 1;
+  private timer = 0;
+  protected readonly load = new Load(() => this.api.get<Results<AdminAd>>('/market/admin/listings', { q: this.word(), state: this.state, page: this.page }), false);
+  protected readonly phones = new Load(() => this.api.get<BlockedPhoneRow[]>('/market/admin/phones'));
+
+  ngOnInit() {
+    this.word.set(this.q() ?? '');
+    void this.load.run();
+  }
+  protected search(e: Event) {
+    this.word.set((e.target as HTMLInputElement).value.trim());
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.turn(1), 250);
+  }
+  protected filter(e: Event) {
+    this.state = (e.target as HTMLSelectElement).value;
+    this.turn(1);
+  }
+  protected readonly turn = (p: number) => { this.page = p; void this.load.run(); };
+  protected detail(h: AdHistoryEntry) {
+    if (h.action === 'PUBLISHED') return this.t('admin.untilDay', { date: this.market.day(h.detail ?? '') });
+    return h.action === 'REQUESTED' ? this.t('offer.months', { count: h.detail }) : h.detail;
+  }
+  private replace(ad: AdminAd) {
+    this.load.data.update((p) => p && { ...p, items: p.items.map((x) => (x.id === ad.id ? ad : x)) });
+  }
+  protected readonly block = (reason: string) => {
+    const target = this.asking();
+    if (!target) return;
+    void this.act(async () => {
+      if (target.phone) {
+        this.phones.data.set(await this.api.post<BlockedPhoneRow[]>('/market/admin/phones/block', { phone: target.phone, reason }));
+        await this.load.run();
+      } else this.replace(await this.api.post<AdminAd>(`/market/admin/listings/${target.id}/block`, { blocked: true, reason }));
+      this.close();
+    });
+  };
+  protected putBack(a: AdminAd) {
+    void this.act(async () => this.replace(await this.api.post<AdminAd>(`/market/admin/listings/${a.id}/block`, { blocked: false })));
+  }
+  protected unblock(b: BlockedPhoneRow) {
+    void this.act(async () => { this.phones.data.set(await this.api.post<BlockedPhoneRow[]>('/market/admin/phones/unblock', { phone: b.phone })); await this.load.run(); });
   }
 }
 
 @Component({
-  selector: 'gm-admin-orders',
-  imports: [AdminSearch, Head, OrderBadge, Pager, Wait],
+  selector: 'gm-admin-reports',
+  imports: [RouterLink, Empty, Head, StateBadge, Wait],
   changeDetection: OnPush,
   host,
-  template: `<gm-head [title]="t('space.orders')" /><gm-admin-search (wordChange)="search($event)" /><gm-wait [of]="load" />
-    @if (load.data(); as p) { <div class="card"><table class="table"><thead><tr><th scope="col">{{ t('admin.number') }}</th><th scope="col">{{ t('admin.buyer') }}</th><th scope="col">{{ t('admin.farmer') }}</th><th scope="col">{{ t('cart.total') }}</th><th scope="col">{{ t('admin.state') }}</th></tr></thead><tbody>@for (o of p.items; track o.id) { <tr><td><strong>{{ o.code }}</strong><br /><span class="small muted">{{ market.date(o.createdAt) }}</span></td><td>{{ o.customerName }}<br /><span class="small muted">{{ market.phone(o.phone) }}</span></td><td>{{ o.shop.name }}</td><td><strong class="num">{{ market.money(o.totalMinor) }}</strong></td><td><gm-order-badge [status]="o.status" /></td></tr> }</tbody></table></div><gm-pager [page]="p.page" [total]="p.total" [size]="p.pageSize" [go]="turn" /> }`,
+  template: `<gm-head [title]="t('space.reports')" /><gm-wait [of]="load" />
+    @if (load.data(); as all) { <div class="card">@for (r of all; track r.id) { <div class="line" style="flex-wrap:wrap"><div style="flex:1 1 260px"><strong>{{ t('reportReason.' + r.reason) }}</strong><br />{{ r.ad.title }}, <span class="small muted">{{ t('mine.reference', { number: r.ad.number }) }}, {{ market.phone(r.ad.phone) }}, {{ market.date(r.createdAt) }}</span>@if (r.body) { <p style="white-space:pre-line;overflow-wrap:anywhere">{{ r.body }}</p> }</div><gm-state [state]="r.ad.state" /><div class="row"><a class="btn mini soft" routerLink="/admin/annonces" [queryParams]="{ q: r.ad.number }">{{ t('admin.open') }}</a>@if (!r.handled) { <button type="button" class="btn mini" [disabled]="busy()" (click)="handle(r)">{{ t('admin.handled') }}</button> }</div></div> } @empty { <gm-empty art="goat" [title]="t('admin.noReport')" /> }</div> }`,
 })
-export class AdminOrders extends AdminList<MarketOrderView> {
-  protected readonly path = '/market/admin/orders';
-  constructor() { super(); this.again(); }
-}
-
-@Component({
-  selector: 'gm-admin-buyers',
-  imports: [Head, Wait],
-  changeDetection: OnPush,
-  host,
-  template: `<gm-head [title]="t('space.buyers')" [sub]="t('admin.buyersSub')" /><gm-wait [of]="load" />
-    @if (load.data(); as all) { <div class="card"><table class="table"><thead><tr><th scope="col">{{ t('addresses.name') }}</th><th scope="col">{{ t('common.region') }}</th><th scope="col">{{ t('space.orders') }}</th><th scope="col">{{ t('cart.total') }}</th></tr></thead><tbody>@for (b of all; track b.phone) { <tr><td><strong>{{ b.name }}</strong><br /><span class="small muted">{{ market.phone(b.phone) }}</span></td><td>{{ b.place }}</td><td>{{ b.orders }}</td><td><strong class="num">{{ market.money(b.amountMinor) }}</strong></td></tr> }</tbody></table></div> }`,
-})
-export class AdminBuyers extends Page {
-  protected readonly load = new Load(() => this.api.get<SellerCustomer[]>('/market/admin/buyers'));
+export class AdminReports extends Page {
+  protected readonly load = new Load(() => this.api.get<AdminReport[]>('/market/admin/reports'));
+  protected handle(r: AdminReport) {
+    void this.act(async () => this.load.data.set(await this.api.post<AdminReport[]>(`/market/admin/reports/${r.id}/handle`)));
+  }
 }
 
 @Component({
@@ -153,5 +203,90 @@ export class AdminMessages extends Page {
   protected readonly wa = whatsapp;
   protected handle(m: AdminMessage) {
     void this.act(async () => this.load.data.set(await this.api.post<AdminMessage[]>(`/market/admin/messages/${m.id}/handle`)));
+  }
+}
+
+type Category = Omit<AdminCategory, 'code'> & { code?: string };
+
+@Component({
+  selector: 'gm-admin-settings',
+  imports: [ArtImage, Arts, AuditMeta, Field, Head, Icon, Problem, Swatches, Switch, Wait],
+  changeDetection: OnPush,
+  host,
+  template: `<gm-head [title]="t('space.settings')" /><gm-wait [of]="load" />
+    @if (load.data(); as s) { <form class="card stack" style="--gap:26px" (submit)="save($event)">
+        <section class="stack"><h2>{{ t('settings.price') }}</h2><gm-field name="monthly" type="money" [label]="t('settings.monthly', { currency: market.config.currency.displaySymbol })" [help]="t('settings.monthlyHelp')" [required]="true" [value]="market.toMajor(s.monthlyMinor)" />
+          @for (d of durations(); track d.key) { <div class="row" style="align-items:flex-end;flex-wrap:nowrap"><gm-field [name]="'months' + d.key" [label]="t('settings.months')" [numeric]="true" [required]="true" [value]="d.months" /><gm-field [name]="'discount' + d.key" [label]="t('settings.discount')" [numeric]="true" [required]="true" [value]="d.discount" /><button type="button" class="round" style="margin-bottom:4px" [disabled]="durations().length < 2" [attr.aria-label]="t('settings.removeDuration')" (click)="removeDuration(d.key)"><gm-icon name="close" [size]="16" /></button></div> }
+          @if (durations().length < 8) { <button type="button" class="btn mini soft" style="align-self:flex-start" (click)="addDuration()"><gm-icon name="plus" [size]="18" />{{ t('settings.addDuration') }}</button> }</section>
+        <section class="stack"><h2>{{ t('settings.payment') }}</h2><div class="two"><gm-field name="paymentPhone" type="tel" [label]="t('settings.paymentPhone')" [value]="local(s.paymentPhone)" /><gm-field name="contactPhone" type="tel" [label]="t('settings.contactPhone')" [value]="local(s.contactPhone)" /></div><gm-field name="paymentInfo" [label]="t('settings.paymentInfo')" [hint]="t('settings.paymentInfoHint')" [long]="true" [max]="600" [value]="s.paymentInfo" /></section>
+        <section class="stack"><h2>{{ t('settings.site') }}</h2><div class="two"><gm-field name="photosMax" [label]="t('settings.photosMax')" [numeric]="true" [required]="true" [value]="'' + s.photosMax" /><gm-field name="reminderDays" [label]="t('settings.reminderDays')" [numeric]="true" [required]="true" [value]="'' + s.reminderDays" /><gm-field name="soldDays" [label]="t('settings.soldDays')" [numeric]="true" [required]="true" [value]="'' + s.soldDays" /></div><gm-field name="siteUrl" [label]="t('settings.siteUrl')" [max]="200" [value]="s.siteUrl || here" /></section>
+        <gm-problem [text]="problem()" /><button class="btn" style="align-self:flex-start" [disabled]="busy()">{{ t('common.save') }}</button><gm-audit-meta [meta]="s.meta" /></form>
+      <section class="card stack"><div class="row between"><h2>{{ t('settings.categories') }}</h2><button type="button" class="btn mini soft" (click)="edit({ label: '', color: 'lemon', art: 'rooster', active: true })"><gm-icon name="plus" [size]="18" />{{ t('common.add') }}</button></div>
+        @if (editing(); as c) { <form class="stack" style="--gap:18px" (submit)="saveCategory($event, c)"><gm-field name="label" [label]="t('settings.categoryName')" [min]="2" [max]="30" [required]="true" [value]="c.label" /><gm-swatches [value]="c.color" [pick]="setColor" /><gm-arts [value]="c.art" [color]="c.color" [pick]="setArt" /><div class="row"><button class="btn mini" [disabled]="busy()">{{ t('common.save') }}</button><button type="button" class="btn mini soft" (click)="editing.set(null)">{{ t('common.cancel') }}</button></div></form> }
+        <div>@for (c of s.categories; track c.code) { <div class="line"><span class="thumb" [style.--c]="colors[c.color]"><gm-art [name]="c.art" /></span><strong style="flex:1">{{ c.label }}</strong><button type="button" class="round" [attr.aria-label]="t('settings.editCategory', { name: c.label })" (click)="edit(c)"><gm-icon name="edit" [size]="18" /></button><gm-switch [on]="c.active" [label]="t('settings.showCategory', { name: c.label })" [disabled]="busy()" [change]="toggle(c)" /></div> }</div></section> }`,
+})
+export class AdminSettings extends Page {
+  protected readonly here = document.baseURI.replace(/\/$/, '');
+  protected readonly durations = signal<Array<{ key: number; months: string; discount: string }>>([]);
+  protected readonly editing = signal<Category | null>(null);
+  private next = 0;
+  protected readonly load = new Load(async () => {
+    const s = await this.api.get<AdSettingsView>('/market/admin/settings');
+    this.show(s);
+    return s;
+  });
+
+  private show(s: AdSettingsView) {
+    this.durations.set(s.durations.map((d) => ({ key: ++this.next, months: String(d.months), discount: String(d.discountPercent) })));
+  }
+  protected local(phone: string | null) {
+    return phone ? this.market.phone(phone) : '';
+  }
+  protected addDuration() {
+    this.durations.update((l) => [...l, { key: ++this.next, months: '', discount: '0' }]);
+  }
+  protected removeDuration(key: number) {
+    this.durations.update((l) => l.filter((d) => d.key !== key));
+  }
+
+  protected save(e: Event) {
+    const f = this.fields(e);
+    const whole = (name: string) => (/^\d+$/.test(f[name] ?? '') ? Number(f[name]) : NaN);
+    const body: AdSettingsInput = {
+      monthlyMinor: this.market.toMinor(f['monthly'] ?? ''), durations: this.durations().map((d) => ({ months: whole(`months${d.key}`), discountPercent: whole(`discount${d.key}`) })),
+      paymentPhone: f['paymentPhone'] ?? '', paymentInfo: f['paymentInfo'] ?? '', contactPhone: f['contactPhone'] ?? '',
+      photosMax: whole('photosMax'), reminderDays: whole('reminderDays'), soldDays: whole('soldDays'), siteUrl: f['siteUrl'] ?? '',
+    };
+    if ([body.monthlyMinor, body.photosMax, body.reminderDays, body.soldDays, ...body.durations.flatMap((d) => [d.months, d.discountPercent])].some(Number.isNaN)) {
+      this.problem.set(this.t('settings.digits'));
+      return;
+    }
+    void this.act(async () => {
+      const s = await this.api.patch<AdSettingsView>('/market/admin/settings', body, this.load.data()?.meta.version);
+      this.show(s);
+      this.load.data.set(s);
+      this.toast.show(this.t('common.saved'));
+      await this.market.load();
+    }, true);
+  }
+
+  protected edit(c: Category) {
+    this.editing.set({ ...c });
+  }
+  protected readonly setColor = (color: MarketColor) => this.editing.update((c) => c && { ...c, color });
+  protected readonly setArt = (art: MarketArt) => this.editing.update((c) => c && { ...c, art });
+  protected saveCategory(e: Event, c: Category) {
+    this.store({ ...c, label: this.fields(e)['label'] ?? '' });
+  }
+  protected toggle(c: AdminCategory) {
+    return (active: boolean) => this.store({ ...c, active });
+  }
+  private store({ code, label, color, art, active }: Category) {
+    void this.act(async () => {
+      const { categories } = await this.api.post<AdSettingsView>('/market/admin/categories', { ...(code ? { code } : {}), label, color, art, active });
+      this.load.data.update((s) => s && { ...s, categories });
+      this.editing.set(null);
+      await this.market.load();
+    });
   }
 }

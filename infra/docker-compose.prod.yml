@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
     depends_on: [api]
     environment:
-      # MARKET_HOST : domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : la boutique est sous /marche.
+      # MARKET_HOST : domaine du site d'annonces, sans https:// (ADR 0015) ; vide : le site est sous /marche.
       SITE_ADDRESS: "${DOMAIN}${MARKET_HOST:+, ${MARKET_HOST}}"
       API_UPSTREAM: api:3000
       MARKET_HOST: ${MARKET_HOST:-}

@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Client REST : jeton en mémoire seulement (SEC-3), renouvelé une fois sur 401, Idempotency-Key sur chaque POST (C-A-4). */
+/** Client REST de l'administration et des pages publiques : jeton en mémoire seulement (SEC-3), renouvelé une fois sur 401, Idempotency-Key sur chaque POST (C-A-4). */
 @Injectable({ providedIn: 'root' })
 export class Api {
   private token: string | null = null;
@@ -43,9 +43,9 @@ export class Api {
     return this.refreshing;
   }
 
-  private async send<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  async send<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
     let r = await this.fetch(method, path, body, headers);
-    if (r.status === 401 && !path.startsWith('/auth/') && (await this.refresh())) r = await this.fetch(method, path, body, headers);
+    if (r.status === 401 && this.token && !path.startsWith('/auth/') && (await this.refresh())) r = await this.fetch(method, path, body, headers);
     if (!r.ok) throw new ApiError(r.status, (await r.json().catch(() => null)) as Problem | null);
     const text = await r.text();
     return (text ? JSON.parse(text) : null) as T;

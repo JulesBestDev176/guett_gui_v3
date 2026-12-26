@@ -47,7 +47,7 @@ services:
       SITE_ADDRESS: ':80'
       # api:3000 = réseau interne Docker Compose (même stack, pas besoin d'URL publique).
       API_UPSTREAM: api:3000
-      # Domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : la boutique est sous /marche.
+      # Domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : le site est sous /marche.
       MARKET_HOST: ${MARKET_HOST:-}
     expose:
       - '80'

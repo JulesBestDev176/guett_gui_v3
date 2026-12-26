@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Art } from './core/art';
 import { Page } from './core/page';
-import { Session } from './core/session';
 import { Icon } from './ui/icon';
 
 @Component({
@@ -18,6 +17,5 @@ export class App extends Page {
     super();
     void this.market.load();
     void inject(Art).load();
-    void inject(Session).restore();
   }
 }

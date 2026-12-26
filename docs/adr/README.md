@@ -18,4 +18,5 @@ Format : `NNNN-sujet.md` — **Statut**, **Contexte**, **Décision**, **Conséqu
 | [0012](0012-localisation-parametrable.md) | Localisation paramétrable : Sénégal par défaut | accepté | — |
 | [0013](0013-assistant-vocal.md) | Assistant vocal : règles pour comprendre, modèles Hugging Face pour écouter et parler | accepté | — |
 | [0014](0014-abonnements-par-elevage.md) | Abonnement par élevage, renouvelé à la main ; tableau de bord local | accepté | — |
-| [0015](0015-boutique-en-ligne.md) | Boutique en ligne : une place de marché dans la même API, un site à part sous `/marche/` | accepté | — |
+| [0015](0015-boutique-en-ligne.md) | Boutique en ligne : une place de marché dans la même API, un site à part sous `/marche/` | remplacé en partie | 0016 |
+| [0016](0016-site-d-annonces.md) | Site d'annonces sans compte, payé à la durée, paiement confirmé à la main | accepté | — |

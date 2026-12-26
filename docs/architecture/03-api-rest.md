@@ -170,20 +170,21 @@
 
 Une écriture d'un élevage dont l'abonnement est terminé ou suspendu répond 402.
 
-### Boutique en ligne
+### Site d'annonces
 
 | Méthode | Chemin | F |
 | ------- | ------ | - |
-| GET | `/market/config` · `/market/listings` · `/market/listings/{id}` · `/market/shops` · `/market/shops/{slug}` · `/market/photos/{id}` (public) | F-23-1 |
-| POST | `/market/listings/by-id` · `/market/orders` · `/market/orders/lookup` · `/cancel` · `/review` · `/market/messages` (public) | F-23-2 |
-| POST | `/auth/market/register` · `/login` · `/refresh` · `/phone-code` · `/reset-password` | F-23-3 |
-| GET/PATCH | `/market/session` · `/market/me` | F-23-3 |
-| POST | `/market/shop` (ouvrir) | F-23-4 |
-| GET/PATCH | `/market/shop` · `/market/shop/listings` · `/orders` · `/stats` · `/customers` · `/reviews` · `/suggestions` | F-23-4, F-23-5 |
-| POST | `/market/shop/zones` · `/listings` · `/listings/{id}/stock` · `/listings/{id}/status` · `/photos` · `/orders/{id}/status` | F-23-4 |
-| GET/POST | `/market/admin/…` (compte de la plateforme) | F-23-6 |
+| GET | `/market/config` · `/market/listings` · `/market/listings/{id}` · `/market/photos/{id}` (public) | F-23-1 |
+| POST | `/market/listings/{id}/contact` · `/market/listings/{id}/report` · `/market/messages` (public) | F-23-1 |
+| POST | `/market/access/code` · `/market/access` (numéro, puis code) | F-23-2 |
+| GET/POST | `/market/my-listings` · POST `/market/my-listings/photos` (`X-Advertiser-Token`) | F-23-2, F-23-3 |
+| PATCH/POST | `/market/my-listings/{id}` · `/decision` · `/extend` (`X-Advertiser-Token`) | F-23-3 |
+| POST | `/auth/market/login` · `/refresh` · `/phone-code` · `/reset-password` (administration) | F-23-5 |
+| GET | `/market/session` · `/market/admin/overview` · `/payments` · `/listings` · `/phones` · `/reports` · `/messages` · `/settings` | F-23-4, F-23-5 |
+| POST | `/market/admin/payments/{id}/confirm` · `/refuse` · `/listings/{id}/block` · `/phones/block` · `/phones/unblock` · `/reports/{id}/handle` · `/messages/{id}/handle` · `/categories` | F-23-4, F-23-5 |
+| PATCH | `/market/admin/settings` | F-23-5 |
 
-Les réponses publiques n'ont pas de `meta` : les auteurs restent dans l'élevage.
+Les réponses publiques n'ont pas de `meta` : l'auteur d'une annonce est un numéro, qui ne se donne qu'à la demande (R-PA-6).
 
 ## 3. Pourquoi un endpoint `/today` et pas GraphQL
 

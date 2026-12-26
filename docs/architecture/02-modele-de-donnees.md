@@ -177,13 +177,15 @@ Contraintes : `unique(farm_id, recurring_expense_id, period)` (R-D-2) ; `stock_i
 - `subscription_events` : historique des opérations, montant figé, état d'avant pour l'annulation. Jamais effacé.
 - `platform_settings` (une ligne) et `platform_tariffs` (une par devise).
 
-### Boutique en ligne (ADR 0015)
+### Site d'annonces (ADR 0016)
 
-- `shops` : une par élevage (`farm_id` unique, `slug` unique), contrôle, suspension, moyens de paiement acceptés. `farms.market_only` marque un élevage né de la boutique.
-- `delivery_zones`, `listings` (`stock ≥ 0` garanti par la base), `listing_photos` (octets de la photo, déjà réduite).
-- `market_orders` (`code` unique, prix figés), `market_order_lines`, `market_order_events`, `reviews` (une par commande).
-- `market_categories` : rayons, en données de référence. `country_profiles.regions` : régions proposées.
-- `buyer_profiles` : favoris et adresses d'un compte. `market_messages` : messages de la page d'aide.
+- `classified_ads` : un numéro WhatsApp, un contenu, un choix (`decision`), un dernier jour payé (`ends_on`), des compteurs. `number` : référence donnée au vendeur. `(phone, request_key)` unique : un envoi répété ne crée rien.
+- `ad_photos` : octets de la photo, déjà réduite ; sans annonce tant que l'envoi n'est pas fini.
+- `ad_payments` : durée, somme figée, décision et auteur. `ad_events` : historique. `ad_reports` : signalements.
+- `ad_messages` : messages WhatsApp à envoyer, avec leur heure. `blocked_phones` : numéros bloqués, levés sans être effacés.
+- `ad_settings` (une ligne) : prix du mois, durées et remises, numéro de paiement, photos, rappel, adresse du site.
+- `market_categories` : catégories, modifiables par la plateforme. `country_profiles.regions` : régions proposées. `market_messages` : messages de la page d'aide.
+- Tables de l'ancienne boutique (ADR 0015), gardées mais plus lues : `shops`, `delivery_zones`, `listings`, `listing_photos`, `market_orders`, `market_order_lines`, `market_order_events`, `reviews`, `buyer_profiles`. `farms.market_only` marque un élevage né de cette boutique.
 - `phone_codes` : codes WhatsApp hachés, avec expiration et nombre d'essais.
 
 ## 4. Vues de lecture (SQL)

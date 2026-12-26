@@ -196,14 +196,14 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 - **Variantes :** délai dépassé → consultation seulement jusqu'au renouvellement ; erreur → annulation motivée ; élevage partenaire → abonnement offert.
 - **Règles :** R-AB-1 à R-AB-8.
 
-## UC-29 — Commander dans la boutique en ligne
-- **Acteur :** acheteur, avec ou sans compte.
-- **Scénario :** 1. Il cherche un animal, l'ajoute au panier et choisit pour chaque ferme la livraison ou le retrait. 2. Il donne son nom, son téléphone et son adresse, puis envoie. 3. Il reçoit un numéro par ferme. 4. L'éleveur confirme, prépare et livre ; l'acheteur paie à la réception. 5. L'acheteur donne son avis.
-- **Variantes :** stock baissé ou prix changé → le panier est mis à jour avant l'envoi ; annulation avant la confirmation ; refus de l'éleveur avec un motif.
-- **Règles :** R-BT-1, R-BT-4 à R-BT-8.
+## UC-29 — Publier une annonce
+- **Acteur :** vendeur, sans compte.
+- **Scénario :** 1. Il ajoute ses photos, une catégorie, un titre, un prix, un lieu et son numéro WhatsApp, et choisit une durée. 2. Il recopie le code reçu sur WhatsApp. 3. Il voit la somme, le numéro où payer et sa référence, puis paie hors du site. 4. La plateforme confirme le paiement : l'annonce est en ligne et le vendeur reçoit le lien. 5. Dans « Mes annonces », il modifie, marque vendue, retire ou prolonge.
+- **Variantes :** WhatsApp en panne → l'annonce attend que la plateforme appelle le numéro ; prix changé pendant la saisie → le nouveau prix s'affiche avant l'envoi ; paiement refusé avec un motif ; publication gratuite → en ligne tout de suite.
+- **Règles :** R-PA-1 à R-PA-5, R-PA-7 à R-PA-9.
 
-## UC-30 — Ouvrir et tenir sa boutique
-- **Acteur :** éleveur, avec ou sans l'application.
-- **Scénario :** 1. Il crée un compte avec son numéro et le code reçu sur WhatsApp, ou se connecte avec son compte de l'application. 2. Il donne le nom, la ville et l'enseigne de sa boutique. 3. Il ajoute ses annonces avec photos, prix et quantité, et ses zones de livraison. 4. Il confirme et suit ses commandes.
-- **Variantes :** l'élevage utilise l'application → un lot prêt à la vente remplit l'annonce ; un membre sans droit de gestion ne peut pas ouvrir la boutique.
-- **Règles :** R-BT-2, R-BT-3, R-BT-5, R-BT-6, R-BT-9 à R-BT-11.
+## UC-30 — Trouver une annonce et joindre le vendeur
+- **Acteur :** visiteur.
+- **Scénario :** 1. Il cherche par mot, catégorie, région ou prix. 2. Il ouvre une annonce. 3. Il touche « WhatsApp », qui prépare le message avec le lien, ou « Appeler ».
+- **Variantes :** annonce vendue → elle est marquée et le numéro n'est plus donné ; annonce suspecte → il la signale.
+- **Règles :** R-PA-4, R-PA-6, R-PA-7, R-PA-10.

@@ -16,17 +16,21 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Essai / délai                 | `trial` / `grace`       | réglages               | —                   | Jours gratuits à l'inscription / jours de saisie laissés après la fin       |
 | Plateforme                    | `Platform`              | `platform_settings`    | —                   | Ce que gère l'administrateur de Ngunu gui, au-dessus des élevages           |
 | Tarif                         | `PlatformTariff`        | `platform_tariffs`     | —                   | Prix de base et prix par collaborateur, par mois et par devise              |
-| Boutique en ligne             | `Shop`                  | `shops`                | —                   | Vitrine publique d’un élevage (ADR 0015) |
-| Place de marché               | `Market`                | module                 | —                   | Site public qui réunit les boutiques |
-| Annonce                       | `Listing`               | `listings`             | —                   | Animal ou produit en vente dans une boutique |
-| Rayon                         | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons… |
-| Zone de livraison             | `DeliveryZone`          | `delivery_zones`       | —                   | Lieux livrés par une boutique, avec frais et délai |
-| Commande en ligne             | `MarketOrder`           | `market_orders`        | —                   | Commande passée sur le site ; distincte de `Order`, tenue dans l’application |
-| Avis                          | `Review`                | `reviews`              | —                   | Note et mot laissés après une livraison |
-| Acheteur                      | `BuyerProfile`          | `buyer_profiles`       | —                   | Personne qui commande sur le site : favoris, adresses |
+| Site d’annonces               | `Market`                | module                 | —                   | Site public où un vendeur publie sans compte (ADR 0016) |
+| Annonce                       | `ClassifiedAd`          | `classified_ads`       | —                   | Animal ou produit proposé par un numéro WhatsApp, en ligne pour une durée payée. Chemin d’API `listings` |
+| Photo d’annonce               | `AdPhoto`               | `ad_photos`            | —                   | Image réduite par le navigateur |
+| Vendeur, annonceur            | `Advertiser`            | —                      | —                   | Personne reconnue par son numéro WhatsApp, sans compte |
+| Paiement d’annonce            | `AdPayment`             | `ad_payments`          | —                   | Durée demandée et somme attendue, confirmées ou refusées par la plateforme |
+| Durée proposée                | `AdOffer`               | réglages               | —                   | Nombre de mois, remise et prix total |
+| Signalement                   | `AdReport`              | `ad_reports`           | —                   | Problème indiqué par un visiteur sur une annonce |
+| Historique d’annonce          | `AdEvent`               | `ad_events`            | —                   | Chaque geste du vendeur ou de la plateforme |
+| Message au vendeur            | `AdMessage`             | `ad_messages`          | —                   | Message WhatsApp en attente ou envoyé |
+| Numéro bloqué                 | `BlockedPhone`          | `blocked_phones`       | —                   | Numéro qui ne peut plus publier |
+| Réglages des annonces         | `AdSettings`            | `ad_settings`          | —                   | Prix du mois, durées, paiement, photos, rappel |
+| Catégorie                     | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons… |
 | Message reçu                  | `MarketMessage`         | `market_messages`      | —                   | Message envoyé à la plateforme depuis la page d’aide |
 | Code WhatsApp                 | `PhoneCode`             | `phone_codes`          | —                   | Code haché à usage unique qui prouve un numéro |
-| Boutique seule                | `marketOnly`            | colonne                | —                   | Élevage créé par la boutique, qui n’utilise pas encore l’application |
+| Boutique seule                | `marketOnly`            | colonne                | —                   | Élevage né de l’ancienne boutique en ligne (ADR 0015), qui n’utilise pas encore l’application |
 | Boîte d’envoi                 | `EmailOutbox`           | `email_outbox`         | —                   | Demande d’e-mail différée ; contenu sensible chiffré jusqu’à livraison      |
 | Réinitialisation du mot de passe | `PasswordReset`       | `password_resets`      | —                   | Jeton haché, à usage unique et à durée limitée pour changer le mot de passe |
 | Assistant                     | `Assistant`             | —                      | —                   | Fait à la voix ou au texte ce qui se fait à l'écran, après confirmation ; français et wolof |

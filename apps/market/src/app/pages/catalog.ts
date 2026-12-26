@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { AdCard, AdContact, AdPage, AdPublic, AdReportInput, AdSort } from '@guettgui/contracts';
+import type { AdCard, AdPage, AdPublic, AdReportInput, AdSort } from '@guettgui/contracts';
 import { photoUrl } from '../core/api';
 import { PageTitles } from '../core/i18n';
-import { whatsapp } from '../core/market';
 import { Load, Page } from '../core/page';
+import { Seller } from '../core/seller';
 import { Field, Problem } from '../ui/form';
 import { Icon } from '../ui/icon';
 import { Empty, Pager, Photo, Tile, Wait } from '../ui/parts';
@@ -72,7 +72,7 @@ export class ListingsPage extends Page {
       <div class="stack" style="--gap:22px"><div class="stack" style="--gap:12px"><h1 style="overflow-wrap:anywhere"><bdi>{{ l.title }}</bdi></h1><div class="row" style="--gap:8px 18px"><span class="row strong" style="--gap:6px"><gm-icon name="pin" />{{ market.place(l) }}</span><span class="muted">{{ t('listing.since', { date: market.date(l.publishedAt) }) }}</span></div></div>
         <strong class="num" style="font-size:clamp(38px,4vw,54px)">{{ market.money(l.priceMinor) }}</strong>
         @if (l.sold) { <p class="card strong" [style.background]="colors.sky">{{ t('listing.sold') }}</p> }
-        @else { <div class="row"><button type="button" class="btn" style="flex:1 1 200px" [disabled]="busy()" (click)="write(l)"><gm-icon name="message" />WhatsApp</button><button type="button" class="btn outline" style="flex:1 1 200px" [disabled]="busy()" (click)="call()"><gm-icon name="phone" />{{ phone() ? market.phone(phone()!) : t('common.call') }}</button></div> }
+        @else { <div class="row"><button type="button" class="btn" style="flex:1 1 200px" [disabled]="busy()" (click)="write(l)"><gm-icon name="whatsapp" />WhatsApp</button><button type="button" class="btn outline" style="flex:1 1 200px" [disabled]="busy()" (click)="call()"><gm-icon name="phone" />{{ phone() ? market.phone(phone()!) : t('common.call') }}</button></div> }
         @if (l.about) { <p style="font-size:18px;max-width:52ch;white-space:pre-line;overflow-wrap:anywhere" dir="auto">{{ l.about }}</p> }
         <div class="card stack" style="--gap:12px"><p>{{ t('listing.care') }}</p>
           @if (reported()) { <p class="strong" role="status">{{ t('report.sent') }}</p> }
@@ -84,6 +84,7 @@ export class ListingsPage extends Page {
 export class ListingPageView extends Page {
   readonly id = input.required<string>();
   private readonly titles = inject(PageTitles);
+  private readonly seller = inject(Seller);
   protected readonly shown = signal(0);
   protected readonly phone = signal<string | null>(null);
   protected readonly reporting = signal(false);
@@ -106,19 +107,16 @@ export class ListingPageView extends Page {
     });
   }
 
-  /** Donne le numéro, puis ouvre l'application ; la page reste ouverte quand le navigateur le permet. */
+  /** Donne le numéro, puis ouvre l'application. */
   private reach(open: (phone: string) => void) {
     void this.act(async () => {
-      if (!this.phone()) this.phone.set((await this.api.post<AdContact>(`/market/listings/${this.id()}/contact`)).phone);
+      if (!this.phone()) this.phone.set(await this.seller.phone(this.id()));
       const phone = this.phone();
       if (phone) open(phone);
     });
   }
   protected write(l: AdCard) {
-    this.reach((phone) => {
-      const url = whatsapp(phone, this.t('listing.message', { title: l.title, link: location.href }));
-      if (!window.open(url, '_blank')) location.assign(url);
-    });
+    this.reach((phone) => this.seller.chat(phone, l));
   }
   protected call() {
     this.reach((phone) => location.assign(`tel:${phone}`));

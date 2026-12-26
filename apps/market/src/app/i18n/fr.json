@@ -256,7 +256,8 @@
     "same": "Du même vendeur",
     "similar": "À voir aussi",
     "since": "Publiée le {{date}}",
-    "sold": "C’est vendu. Regardez les autres annonces plus bas."
+    "sold": "C’est vendu. Regardez les autres annonces plus bas.",
+    "write": "Écrire au vendeur sur WhatsApp : {{title}}"
   },
   "listings": {
     "categories": "Catégories",

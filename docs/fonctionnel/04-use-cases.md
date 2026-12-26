@@ -204,6 +204,6 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 
 ## UC-30 — Trouver une annonce et joindre le vendeur
 - **Acteur :** visiteur.
-- **Scénario :** 1. Il cherche par mot, catégorie, région ou prix. 2. Il ouvre une annonce. 3. Il touche « WhatsApp », qui prépare le message avec le lien, ou « Appeler ».
+- **Scénario :** 1. Il cherche par mot, catégorie, région ou prix. 2. Il ouvre une annonce. 3. Il touche « WhatsApp », qui prépare le message avec le lien, ou « Appeler ». Le bouton WhatsApp est aussi sur chaque carte de la liste.
 - **Variantes :** annonce vendue → elle est marquée et le numéro n'est plus donné ; annonce suspecte → il la signale.
 - **Règles :** R-PA-4, R-PA-6, R-PA-7, R-PA-10.

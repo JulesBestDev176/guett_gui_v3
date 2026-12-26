@@ -35,16 +35,15 @@ Actions : `read`, `create`, `update`, `cancel` (annulation/correction motivée),
 | Export complet / sauvegarde (`FarmExport`)                    | ✔        | —                  | —      |
 | Supprimer les données d'exemple (`DemoData`)                  | ✔        | —                  | —      |
 | Alertes (`Alert`)                                             | manage   | manage             | read   |
-| Boutique en ligne : vitrine, annonces, commandes, zones (`Market`) | manage | manage | read |
-| Son propre compte d'acheteur (`Account`)                      | manage   | manage             | manage |
+| Son propre compte (`Account`)                                 | manage   | manage             | manage |
 
 ## Plateforme
 
 L'administrateur de la plateforme (`Platform`) n'est pas un rôle d'élevage : c'est un compte cité dans `PLATFORM_ADMINS` sur le serveur (ADR 0014). Lui seul lit et modifie les abonnements et les tarifs. Il ne voit ni les ventes, ni l'argent, ni les clients des autres élevages. La page Abonnement d'un élevage est lisible par tous ses membres.
 
-## Boutique en ligne
+## Site d'annonces
 
-Un acheteur est un compte sans élevage : il ne lit et ne modifie que son propre compte (`Account`), et peut ouvrir une boutique. Un visiteur sans compte lit le catalogue, commande, puis suit sa commande avec son numéro et son téléphone. La plateforme (`Platform`) contrôle les boutiques et voit les commandes passées sur le site, pas les ventes tenues dans l'application (ADR 0015).
+Un vendeur n'a pas de compte : un jeton de 24 heures, obtenu avec un code WhatsApp, donne accès aux annonces de son seul numéro. Un visiteur lit les annonces, demande un numéro, signale et écrit. La plateforme (`Platform`) confirme les paiements, retire une annonce, bloque un numéro et règle les prix. Aucun rôle d'élevage n'y donne de droit (ADR 0016).
 
 ## Règles complémentaires
 

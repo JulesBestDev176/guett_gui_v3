@@ -6,7 +6,7 @@ import { ArtImage } from './icon';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
 // Recopié pour ne pas embarquer Zod dans le site ; le type refuse un code inconnu du contrat.
-const ARTS: MarketArt[] = ['rooster', 'hen', 'chick', 'guineafowl', 'sheep', 'ram', 'goat', 'cow', 'rabbit', 'feed', 'basket'];
+const ARTS: MarketArt[] = ['rooster', 'hen', 'chick', 'guineafowl', 'sheep', 'ram', 'goat', 'cow', 'rabbit', 'feed', 'basket', 'feeder', 'drinker', 'incubator'];
 let sequence = 0;
 
 /** Champ natif avec son libellé : le formulaire qui l'entoure le lit par son nom. */

@@ -5,7 +5,7 @@ import { Api } from './api';
 
 export const COLORS: Record<MarketColor, string> = { lemon: '#d8f36a', sun: '#ffd95c', coral: '#ff9d7d', sky: '#b7dcff', rose: '#ffc9dc', mint: '#a8ebc4', sand: '#ece7da' };
 
-/** Réglages publics de la place de marché (pays, devise, rayons) et mise en forme qui en dépend. */
+/** Réglages publics du site (pays, devise, catégories, prix d'une annonce) et mise en forme qui en dépend. */
 @Injectable({ providedIn: 'root' })
 export class Market {
   private readonly api = inject(Api);
@@ -25,7 +25,7 @@ export class Market {
   /** Les pages ne s'affichent qu'une fois les réglages reçus. */
   get config(): MarketConfig {
     const c = this.current();
-    if (!c) throw new Error('Réglages de la boutique absents');
+    if (!c) throw new Error('Réglages du site absents');
     return c;
   }
 
@@ -56,19 +56,32 @@ export class Market {
   short(minor: number) {
     return new Intl.NumberFormat(this.config.country.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(minor / 10 ** this.config.currency.minorUnits);
   }
-  date(iso: string) {
-    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short' }).format(new Date(iso));
+  count(n: number) {
+    return new Intl.NumberFormat(this.config.country.locale).format(n);
   }
-  year(iso: string) {
-    return new Date(iso).getFullYear();
+  /** Numéro saisi → indicatif et chiffres, pour reconnaître celui qui a déjà reçu un code. */
+  e164(typed: string) {
+    const digits = typed.replace(/\D/g, '');
+    return typed.trim().startsWith('+') ? `+${digits}` : this.config.country.phonePrefix + digits;
+  }
+  date(iso: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', timeZone: this.config.country.timezone }).format(new Date(iso));
+  }
+  /** Jour et heure du pays du site. */
+  moment(iso: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: this.config.country.timezone }).format(new Date(iso));
+  }
+  shortDay(d: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  }
+  /** Jour local `AAAA-MM-JJ`, sans décalage de fuseau. */
+  day(d: string) {
+    return new Intl.DateTimeFormat(this.config.country.locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   }
   month(yyyyMm: string) {
     return new Intl.DateTimeFormat(this.config.country.locale, { month: 'short', timeZone: 'UTC' }).format(new Date(`${yyyyMm}-01T00:00:00Z`));
   }
-  decimal(n: number) {
-    return new Intl.NumberFormat(this.config.country.locale, { maximumFractionDigits: 1 }).format(n);
-  }
 }
 
-export const whatsapp = (e164: string) => `https://wa.me/${e164.replace(/\D/g, '')}`;
+export const whatsapp = (e164: string, text = '') => `https://wa.me/${e164.replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 export const initials = (name: string) => name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase();

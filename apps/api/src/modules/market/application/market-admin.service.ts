@@ -1,126 +1,156 @@
 import { Injectable } from '@nestjs/common';
-import type { AdminListing, AdminMarketOverview, AdminMessage, AdminShop, ListingStatus, MarketOrderView, SellerCustomer } from '@guettgui/contracts';
-import { searchable } from '@guettgui/domain';
-import { AuditService, touched } from '../../../core/audit.service';
-import { Clock } from '../../../core/clock';
+import { AD_STATES, type AdminAd, type AdminAdPayment, type AdminMessage, type AdminReport, type AdStateCode, type BlockAdInput, type BlockedPhoneRow, type BlockPhoneInput, type MarketSession, type Page } from '@guettgui/contracts';
 import { Context } from '../../../core/context';
-import { conflict, notFound } from '../../../core/errors';
+import { conflict, notFound, unprocessable } from '../../../core/errors';
 import { PrismaService } from '../../../core/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
-import { LISTING_INCLUDE, MarketView, ORDER_INCLUDE } from './market.view';
-import { pageNumber } from './catalog.service';
+import { IdentityFacade } from '../../identity/facade';
+import { AdMessagesService } from './ad-messages.service';
+import { type AdMoment, AdSettingsService } from './ad-settings.service';
+import { AD_INCLUDE, ADMIN_INCLUDE, AdView, stateOf, whereState } from './ad.view';
+import { AdsService, changedBy, lockAd } from './ads.service';
+import { pageNumber, searchWords } from './catalog.service';
 
 const PAGE = 50;
-export interface AdminPage<T> { items: T[]; total: number; page: number; pageSize: number }
 
-/** Administration de la place de marché : réservée à la plateforme (R-BT-10). Ne lit que les données de la boutique en ligne. */
+/** Administration du site d'annonces, réservée à la plateforme (R-PA-9). */
 @Injectable()
 export class MarketAdminService {
-  constructor(private readonly prisma: PrismaService, private readonly view: MarketView, private readonly audit: AuditService, private readonly clock: Clock) {}
+  constructor(private readonly prisma: PrismaService, private readonly identity: IdentityFacade, private readonly settings: AdSettingsService, private readonly view: AdView, private readonly ads: AdsService, private readonly messages: AdMessagesService) {}
 
-  async overview(): Promise<AdminMarketOverview> {
-    const [pending, shops, listings, orders, messages, top] = await Promise.all([
-      this.prisma.shop.findMany({ where: { reviewedAt: null }, orderBy: { createdAt: 'asc' }, take: 20 }),
-      this.prisma.shop.count(),
-      this.prisma.listing.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.marketOrder.aggregate({ where: { status: { not: 'CANCELLED' } }, _count: true, _sum: { totalMinor: true } }),
-      this.prisma.marketMessage.count({ where: { handledAt: null } }),
-      this.prisma.marketOrder.groupBy({ by: ['shopId'], where: { status: { not: 'CANCELLED' } }, _sum: { totalMinor: true }, orderBy: { _sum: { totalMinor: 'desc' } }, take: 5 }),
-    ]);
-    const best = await this.rows(await this.prisma.shop.findMany({ where: { id: { in: top.map((t) => t.shopId) } } }));
-    return { pending: await this.rows(pending), shops, listings, orders: orders._count, amountMinor: orders._sum.totalMinor ?? 0, messages, top: best.sort((a, b) => b.amountMinor - a.amountMinor) };
+  async session(): Promise<MarketSession> {
+    const { id, fullName } = await this.identity.user(Context.userId());
+    return { user: { id, fullName }, admin: Context.get().platformAdmin === true };
   }
 
-  async shops(q?: string, page?: string): Promise<AdminPage<AdminShop>> {
-    const where: Prisma.ShopWhereInput = { AND: words(q).map((w) => ({ search: { contains: w } })) };
-    const n = pageNumber(page);
-    const [rows, total] = await Promise.all([this.prisma.shop.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (n - 1) * PAGE, take: PAGE }), this.prisma.shop.count({ where })]);
-    return { items: await this.rows(rows), total, page: n, pageSize: PAGE };
+  /** Les plus anciens d'abord : premier payé, premier servi. */
+  async payments(): Promise<AdminAdPayment[]> {
+    const { today } = await this.settings.moment();
+    const rows = await this.prisma.adPayment.findMany({ where: { status: 'PENDING' }, include: { ad: { include: ADMIN_INCLUDE } }, orderBy: { id: 'asc' }, take: 200 });
+    const ads = await this.view.admin(rows.map((p) => p.ad), today);
+    return rows.map((p, i) => ({ id: p.id, months: p.months, amountMinor: p.amountMinor, createdAt: p.createdAt.toISOString(), extension: !!p.ad.publishedAt, ad: ads[i]! }));
   }
 
-  private async rows(shops: Array<Prisma.ShopGetPayload<object>>): Promise<AdminShop[]> {
-    const [cards, amounts, farms] = await Promise.all([
-      this.view.shops(shops),
-      this.prisma.marketOrder.groupBy({ by: ['shopId'], where: { shopId: { in: shops.map((s) => s.id) }, status: { not: 'CANCELLED' } }, _sum: { totalMinor: true } }),
-      this.prisma.shop.findMany({ where: { id: { in: shops.map((s) => s.id) } }, select: { id: true, farm: { select: { marketOnly: true } } } }),
-    ]);
-    const amount = new Map(amounts.map((a) => [a.shopId, a._sum.totalMinor ?? 0]));
-    const only = new Map(farms.map((f) => [f.id, f.farm.marketOnly]));
-    return shops.map((s, i) => ({ ...cards[i]!, phone: s.phone, createdAt: s.createdAt.toISOString(), reviewed: !!s.reviewedAt, suspendedReason: s.suspendedAt ? (s.suspendReason ?? '') : null, marketOnly: only.get(s.id) ?? false, amountMinor: amount.get(s.id) ?? 0 }));
-  }
-
-  async review(id: string, verified: boolean): Promise<AdminShop> {
-    const now = this.clock.now();
-    return this.change(id, { reviewedAt: now, verifiedAt: verified ? now : null }, verified ? 'a vérifié la boutique en ligne' : 'n’a pas vérifié la boutique en ligne');
-  }
-
-  async suspend(id: string, reason: string): Promise<AdminShop> {
-    return this.change(id, { suspendedAt: this.clock.now(), suspendReason: reason }, 'a suspendu la boutique en ligne', reason);
-  }
-
-  async resume(id: string): Promise<AdminShop> {
-    return this.change(id, { suspendedAt: null, suspendReason: null }, 'a rouvert la boutique en ligne');
-  }
-
-  private async change(id: string, data: Prisma.ShopUpdateManyMutationInput, summary: string, reason?: string): Promise<AdminShop> {
-    const shop = await this.prisma.tx(async (db) => {
-      const s = await db.shop.findUnique({ where: { id } });
-      if (!s) notFound('Boutique');
-      await db.shop.updateMany({ where: { id }, data: { ...data, ...touched() } });
-      await this.audit.log(db, { entityType: 'Shop', entityId: id, action: 'ACTION', summary, reason: reason ?? null }, Context.userId(), s.farmId);
-      return db.shop.findUniqueOrThrow({ where: { id } });
+  async confirm(paymentId: string, phoneChecked: boolean): Promise<AdminAdPayment[]> {
+    await this.onPending(paymentId, async (db, ad, payment, at) => {
+      if (!ad.phoneVerifiedAt) {
+        if (!phoneChecked) conflict('INVALID_STATE', 'Ce numéro n’a pas été prouvé par un code : appelez la personne avant de publier');
+        await db.classifiedAd.update({ where: { id: ad.id }, data: { phoneVerifiedAt: at.now } });
+      }
+      await this.ads.publish(db, at, ad, payment, Context.userId());
     });
-    return (await this.rows([shop]))[0]!;
+    return this.payments();
   }
 
-  async listings(q?: string, page?: string): Promise<AdminPage<AdminListing>> {
-    const where: Prisma.ListingWhereInput = { status: { not: 'ARCHIVED' }, AND: words(q).map((w) => ({ OR: [{ search: { contains: w } }, { shop: { search: { contains: w } } }] })) };
-    const n = pageNumber(page);
-    const [rows, total] = await Promise.all([this.prisma.listing.findMany({ where, include: LISTING_INCLUDE, orderBy: { createdAt: 'desc' }, skip: (n - 1) * PAGE, take: PAGE }), this.prisma.listing.count({ where })]);
-    return { items: rows.map((l) => ({ ...this.view.listing(l), status: l.status as ListingStatus })), total, page: n, pageSize: PAGE };
-  }
-
-  async block(id: string, blocked: boolean): Promise<AdminListing> {
-    const row = await this.prisma.tx(async (db) => {
-      const l = await db.listing.findUnique({ where: { id } });
-      if (!l) notFound('Annonce');
-      const done = await db.listing.updateMany({ where: { id, status: blocked ? { in: ['ACTIVE', 'HIDDEN'] } : 'BLOCKED' }, data: { status: blocked ? 'BLOCKED' : 'ACTIVE', ...touched() } });
-      if (!done.count) conflict('INVALID_STATE', 'Cette annonce a déjà changé d’état');
-      await this.audit.log(db, { entityType: 'Listing', entityId: id, action: 'ACTION', summary: `${blocked ? 'a retiré du site' : 'a remis sur le site'} l’annonce ${l.title}` }, Context.userId(), l.farmId);
-      return db.listing.findUniqueOrThrow({ where: { id }, include: LISTING_INCLUDE });
+  async refuse(paymentId: string, reason: string): Promise<AdminAdPayment[]> {
+    await this.onPending(paymentId, async (db, ad, payment, at) => {
+      const { now } = at;
+      await db.adPayment.update({ where: { id: payment.id }, data: { status: 'REFUSED', reason, decidedAt: now, decidedBy: Context.userId() } });
+      await db.classifiedAd.update({ where: { id: ad.id }, data: changedBy(Context.userId(), now) });
+      await db.adEvent.create({ data: { adId: ad.id, action: 'REFUSED', detail: reason, at: now, byUserId: Context.userId() } });
+      await this.messages.refused(db, at, ad, payment.id, reason);
     });
-    return { ...this.view.listing(row), status: row.status as ListingStatus };
+    return this.payments();
   }
 
-  async orders(q?: string, page?: string): Promise<AdminPage<MarketOrderView>> {
-    const text = asText(q).trim().slice(0, 60);
-    const digits = text.replace(/\D/g, '');
-    const where: Prisma.MarketOrderWhereInput = text
-      ? { OR: [{ code: { contains: text.toUpperCase() } }, { customerName: { contains: text, mode: 'insensitive' } }, { shop: { search: { contains: searchable(text) } } }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])] }
-      : {};
+  /** Un paiement se décide une seule fois, même avec deux administrateurs (R-PA-3). */
+  private async onPending(paymentId: string, act: (db: Parameters<typeof lockAd>[0], ad: Awaited<ReturnType<typeof lockAd>>, payment: { id: string; months: number }, at: AdMoment) => Promise<void>): Promise<void> {
+    const at = await this.settings.moment();
+    await this.prisma.tx(async (db) => {
+      const found = (await db.adPayment.findUnique({ where: { id: paymentId }, select: { adId: true } })) ?? notFound('Paiement');
+      const ad = await lockAd(db, found.adId);
+      const payment = await db.adPayment.findUniqueOrThrow({ where: { id: paymentId } });
+      if (payment.status !== 'PENDING') conflict('INVALID_STATE', 'Ce paiement a déjà été traité ou remplacé');
+      await act(db, ad, payment, at);
+    });
+  }
+
+  async list(q?: string, state?: string, page?: string): Promise<Page<AdminAd>> {
+    const { today } = await this.settings.moment();
+    if (state && !AD_STATES.includes(state as AdStateCode)) unprocessable('VALIDATION_FAILED', 'Filtre invalide');
+    const digits = typeof q === 'string' ? q.replace(/\D/g, '') : '';
+    const text: Prisma.ClassifiedAdWhereInput[] = searchWords(q).map((w) => ({ search: { contains: w } }));
+    const where: Prisma.ClassifiedAdWhereInput = {
+      AND: [
+        state ? whereState(state as AdStateCode, today) : {},
+        // Un nombre peut être une référence d'annonce ou un bout de numéro.
+        { OR: [{ AND: text }, ...(digits.length >= 4 && digits.length <= 9 ? [{ number: Number(digits) }] : []), ...(digits.length >= 6 ? [{ phone: { contains: digits } }] : [])] },
+      ],
+    };
     const n = pageNumber(page);
-    const [rows, total] = await Promise.all([this.prisma.marketOrder.findMany({ where, include: ORDER_INCLUDE, orderBy: { createdAt: 'desc' }, skip: (n - 1) * PAGE, take: PAGE }), this.prisma.marketOrder.count({ where })]);
-    return { items: rows.map((o) => this.view.order(o)), total, page: n, pageSize: PAGE };
+    const [rows, total] = await Promise.all([this.prisma.classifiedAd.findMany({ where, include: ADMIN_INCLUDE, orderBy: { id: 'desc' }, skip: (n - 1) * PAGE, take: PAGE }), this.prisma.classifiedAd.count({ where })]);
+    return { items: await this.view.admin(rows, today), total, page: n, pageSize: PAGE };
   }
 
-  /** Acheteurs regroupés par téléphone, les plus gros volumes d'abord. */
-  async buyers(): Promise<SellerCustomer[]> {
-    const groups = await this.prisma.marketOrder.groupBy({ by: ['phone'], where: { status: { not: 'CANCELLED' } }, _count: true, _sum: { totalMinor: true }, _max: { customerName: true, region: true }, orderBy: { _sum: { totalMinor: 'desc' } }, take: 200 });
-    return groups.map((g) => ({ name: g._max.customerName ?? '', phone: g.phone, place: g._max.region ?? '', orders: g._count, amountMinor: g._sum.totalMinor ?? 0 }));
+  async block(id: string, input: BlockAdInput): Promise<AdminAd> {
+    const { now, today } = await this.settings.moment();
+    const userId = Context.userId();
+    await this.prisma.tx(async (db) => {
+      const ad = await lockAd(db, id);
+      if ((ad.decision === 'BLOCKED') === input.blocked) conflict('INVALID_STATE', 'Cette annonce a déjà changé d’état');
+      if (input.blocked) await this.ads.dropPending(db, id, now);
+      await db.classifiedAd.update({ where: { id }, data: { decision: input.blocked ? 'BLOCKED' : 'OPEN', decisionReason: input.blocked ? input.reason : null, ...changedBy(userId, now) } });
+      await db.adEvent.create({ data: { adId: id, action: input.blocked ? 'BLOCKED' : 'UNBLOCKED', detail: input.blocked ? input.reason : null, at: now, byUserId: userId } });
+    });
+    const row = await this.prisma.classifiedAd.findUniqueOrThrow({ where: { id }, include: ADMIN_INCLUDE });
+    return (await this.view.admin([row], today))[0]!;
   }
 
-  async messages(): Promise<AdminMessage[]> {
+  async blockedPhones(): Promise<BlockedPhoneRow[]> {
+    const rows = await this.prisma.blockedPhone.findMany({ where: { liftedAt: null }, orderBy: { blockedAt: 'desc' }, take: 500 });
+    const names = await this.identity.userNames(rows.map((r) => r.blockedBy).filter((x): x is string => !!x));
+    return rows.map((r) => ({ phone: r.phone, reason: r.reason, blockedAt: r.blockedAt.toISOString(), by: names.get(r.blockedBy ?? '') ?? 'Compte inconnu' }));
+  }
+
+  /** Le numéro ne publie plus, et ses annonces quittent le site (R-PA-9). */
+  async blockPhone(input: BlockPhoneInput): Promise<BlockedPhoneRow[]> {
+    const phone = this.settings.phone(input.phone);
+    const { now } = await this.settings.moment();
+    const userId = Context.userId();
+    await this.prisma.tx(async (db) => {
+      const data = { reason: input.reason, blockedAt: now, blockedBy: userId, liftedAt: null, liftedBy: null };
+      await db.blockedPhone.upsert({ where: { phone }, create: { phone, ...data }, update: data });
+      const ads = await db.classifiedAd.findMany({ where: { phone, decision: { not: 'BLOCKED' } }, select: { id: true }, orderBy: { id: 'asc' } });
+      for (const { id } of ads) {
+        await lockAd(db, id);
+        await this.ads.dropPending(db, id, now);
+        await db.classifiedAd.update({ where: { id }, data: { decision: 'BLOCKED', decisionReason: input.reason, ...changedBy(userId, now) } });
+        await db.adEvent.create({ data: { adId: id, action: 'BLOCKED', detail: input.reason, at: now, byUserId: userId } });
+      }
+    });
+    return this.blockedPhones();
+  }
+
+  /** Les annonces retirées ne reviennent pas d'elles-mêmes : l'administration remet celles qu'elle veut. */
+  async unblockPhone(raw: string): Promise<BlockedPhoneRow[]> {
+    const { now } = await this.settings.moment();
+    const done = await this.prisma.blockedPhone.updateMany({ where: { phone: this.settings.phone(raw), liftedAt: null }, data: { liftedAt: now, liftedBy: Context.userId() } });
+    if (!done.count) notFound('Numéro bloqué');
+    return this.blockedPhones();
+  }
+
+  async reports(): Promise<AdminReport[]> {
+    const { today } = await this.settings.moment();
+    const rows = await this.prisma.adReport.findMany({ include: { ad: { include: AD_INCLUDE } }, orderBy: [{ handledAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }], take: 200 });
+    return rows.map((r) => ({ id: r.id, reason: r.reason, body: r.body, createdAt: r.createdAt.toISOString(), handled: !!r.handledAt, ad: { id: r.adId, number: r.ad.number, title: r.ad.title, phone: r.ad.phone, state: stateOf(r.ad, today) } }));
+  }
+
+  async handleReport(id: string): Promise<AdminReport[]> {
+    const { now } = await this.settings.moment();
+    const done = await this.prisma.adReport.updateMany({ where: { id, handledAt: null }, data: { handledAt: now, handledBy: Context.userId() } });
+    if (!done.count) notFound('Signalement');
+    return this.reports();
+  }
+
+  async inbox(): Promise<AdminMessage[]> {
     const rows = await this.prisma.marketMessage.findMany({ orderBy: [{ handledAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }], take: 200 });
     return rows.map((m) => ({ id: m.id, name: m.name, phone: m.phone, subject: m.subject, body: m.body, createdAt: m.createdAt.toISOString(), handled: !!m.handledAt }));
   }
 
-  async handle(id: string): Promise<AdminMessage[]> {
-    const done = await this.prisma.marketMessage.updateMany({ where: { id, handledAt: null }, data: { handledAt: this.clock.now(), handledBy: Context.userId() } });
+  async handleMessage(id: string): Promise<AdminMessage[]> {
+    const { now } = await this.settings.moment();
+    const done = await this.prisma.marketMessage.updateMany({ where: { id, handledAt: null }, data: { handledAt: now, handledBy: Context.userId() } });
     if (!done.count) notFound('Message');
-    return this.messages();
+    return this.inbox();
   }
 }
-
-/** « ?q=a&q=b » arrive en tableau : seule une chaîne se cherche. */
-const asText = (q: unknown): string => (typeof q === 'string' ? q : '');
-const words = (q?: string) => searchable(asText(q).slice(0, 100)).split(' ').filter(Boolean).slice(0, 8);

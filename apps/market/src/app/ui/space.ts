@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import type { MarketOrderView, Meta } from '@guettgui/contracts';
+import type { Meta } from '@guettgui/contracts';
 import { Page } from '../core/page';
-import { OrderBadge, orderContent } from './parts';
 
 const OnPush = ChangeDetectionStrategy.OnPush;
 
@@ -23,28 +22,16 @@ export class Head {
   imports: [NgTemplateOutlet, RouterLink],
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `<ng-template #body><span>{{ label() }}</span><strong class="num">{{ value() }}</strong></ng-template>
-    @if (link(); as l) { <a class="stat" [style.--c]="color()" [routerLink]="l"><ng-container [ngTemplateOutlet]="body" /></a> } @else { <div class="stat" [style.--c]="color()"><ng-container [ngTemplateOutlet]="body" /></div> }`,
+  template: `<ng-template #body><span>{{ label() }}</span><strong class="num">{{ value() }}</strong>@if (note()) { <small>{{ note() }}</small> }</ng-template>
+    @if (link(); as l) { <a class="stat" [style.--c]="color()" [routerLink]="l" [queryParams]="query()"><ng-container [ngTemplateOutlet]="body" /></a> } @else { <div class="stat" [style.--c]="color()"><ng-container [ngTemplateOutlet]="body" /></div> }`,
 })
 export class Stat {
   readonly label = input.required<string>();
   readonly value = input.required<string | number>();
   readonly color = input.required<string>();
+  readonly note = input('');
   readonly link = input<string | null>(null);
-}
-
-@Component({
-  selector: 'gm-order-line',
-  imports: [RouterLink, OrderBadge],
-  changeDetection: OnPush,
-  host: { style: 'display:contents' },
-  template: `<a class="line" style="text-decoration:none" [routerLink]="link()"><div style="flex:1"><strong>{{ who() }}</strong><br /><span class="small muted">{{ order().code }}, {{ market.date(order().createdAt) }}, {{ content() }}</span></div><div style="text-align:right"><strong class="num">{{ market.money(order().totalMinor) }}</strong><br /><gm-order-badge [status]="order().status" /></div></a>`,
-})
-export class OrderRow extends Page {
-  readonly order = input.required<MarketOrderView>();
-  readonly who = input.required<string>();
-  readonly link = input.required<string[]>();
-  protected readonly content = computed(() => orderContent(this.order().lines));
+  readonly query = input<Record<string, string> | null>(null);
 }
 
 /** Qui a ajouté et modifié (ADR 0011). */

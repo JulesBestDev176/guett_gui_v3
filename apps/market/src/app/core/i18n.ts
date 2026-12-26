@@ -41,6 +41,7 @@ export class PageTitles extends TitleStrategy {
   }
 
   set(name: string | null) {
-    this.title.setTitle(name ? `${name} | Ngunu gui` : 'Ngunu gui');
+    const site = this.t('site.name');
+    this.title.setTitle(name ? `${name} | ${site}` : site);
   }
 }

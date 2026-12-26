@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 
 /**
- * Parcours d'intégration : l'app (configuration `api`) et la boutique en ligne contre la vraie API NestJS + PostgreSQL.
+ * Parcours d'intégration : l'app (configuration `api`) et le site d'annonces contre la vraie API NestJS + PostgreSQL.
  * Prérequis : PostgreSQL (infra/docker-compose.dev.yml) migré et semé, API démarrée sur :3000.
  */
 export default defineConfig({

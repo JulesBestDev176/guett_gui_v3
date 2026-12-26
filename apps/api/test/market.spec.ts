@@ -1,317 +1,391 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import type { AdminMarketOverview, ListingPage, ListingPublic, MarketConfig, MarketOrderView, MarketSession, Me, PlatformFarmPage, SellerListing, SellerOrder, SellerShop, SellerStats, ShopPublic } from '@guettgui/contracts';
+import type { AdAccess, AdContact, AdminAd, AdminAdPayment, AdminCategory, AdminMarketOverview, AdminMessage, AdminReport, AdminSeller, AdPage, AdPaymentHistory, AdPublic, AdSettingsInput, AdSettingsView, BlockedPhoneRow, MarketConfig, MarketSession, MyAdResult, MyAdsPage, Page } from '@guettgui/contracts';
 import { randomUUID } from 'node:crypto';
-import { addMember, Client, newFarm, production, uniqueEmail } from './client';
+import { addDays, Client, newFarm, uniqueEmail } from './client';
 import { connectTestDatabase } from './support-database';
 
 const PASSWORD = 'motdepasse1';
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 let n = 0;
-const phone = () => `77${String(1_000_000 + Math.floor(Math.random() * 8_000_000) + n++).slice(0, 7)}`;
-const shopInput = (over: object = {}) => ({ name: `Ferme ${uniqueEmail('x').split('@')[0]}`, city: 'Mbour', region: 'Thiès', phone: phone(), color: 'lemon', art: 'rooster', ...over });
-const listing = (over: object = {}) => ({ title: 'Coq Goliath', detail: '3 mois', about: '', categoryCode: 'POULTRY', priceMinor: 12000, stock: 5, color: 'sun', art: 'rooster', photos: [], ...over });
+/** Numéro neuf ; `down` : Relayio y simule une panne. */
+const phone = (down = false) => (down ? `77${String(100 + n++)}0000` : `77${String(1_000_000 + Math.floor(Math.random() * 7_900_000) + n++).slice(0, 6)}${1 + (n % 9)}`);
+const e164 = (tel: string) => `+221${tel}`;
+const adInput = (over: object = {}) => ({ title: 'Bélier Ladoum', about: 'Deux ans, vacciné', categoryCode: 'SHEEP', priceMinor: 450_000, region: 'Thiès', city: 'Mbour', photos: [], months: 1, expectedAmountMinor: 1000, acceptTerms: true, ...over });
 
-/** Compte créé depuis la boutique, sans élevage. */
-async function buyer(fullName = 'Fatou Mbaye') {
-  const c = new Client();
-  const identifier = uniqueEmail('client');
-  c.token = (await c.ok<{ accessToken: string }>('POST', '/auth/market/register', { fullName, identifier, password: PASSWORD, acceptTerms: true })).accessToken;
-  return { c, identifier };
-}
-/** Vendeur de boutique seule. */
-async function seller(over: object = {}) {
-  const { c, identifier } = await buyer('Awa Sarr');
-  const session = await c.ok<MarketSession>('POST', '/market/shop', shopInput(over));
-  c.token = (await c.ok<{ accessToken: string }>('POST', '/auth/market/refresh')).accessToken;
-  const shop = await c.ok<SellerShop>('GET', '/market/shop');
-  return { c, identifier, session, shop };
-}
-/** Dernier code reçu sur WhatsApp par ce numéro. */
-async function codeOf(to: string): Promise<string | undefined> {
+async function inbox(to: string): Promise<string[]> {
   const sent = (await (await fetch(`${inject('relayioUrl')}/sent`)).json()) as Array<{ to: string; text: string }>;
-  return sent.filter((m) => m.to === to).at(-1)?.text.match(/\d{6}/)?.[0];
+  return sent.filter((m) => m.to === to).map((m) => m.text);
 }
-const order = (shopId: string, lines: Array<{ listingId: string; quantity: number }>, expectedTotalMinor: number, over: object = {}, part: object = {}) =>
-  ({ customerName: 'Modou Gaye', phone: phone(), paymentCode: 'CASH', orders: [{ shopId, zoneId: null, expectedTotalMinor, lines, ...part }], ...over });
+const codeOf = async (to: string) => (await inbox(to)).at(-1)?.match(/\d{6}/)?.[0];
 
-/** Boutique en ligne (ADR 0015). */
-describe('Boutique en ligne', () => {
+/** Annonceur : un client HTTP avec le jeton de son numéro, sans compte. */
+class Advertiser {
+  readonly http = new Client();
+  access!: AdAccess;
+  constructor(readonly tel = phone()) {}
+  get phone() { return e164(this.tel); }
+  private get headers() { return { 'x-advertiser-token': this.access.token }; }
+  async enter() {
+    const sent = await this.http.ok('POST', '/market/access/code', { phone: this.tel });
+    this.access = sent.sent ? await this.http.ok('POST', '/market/access', { phone: this.tel, code: await codeOf(this.phone) }) : sent.access;
+    return this;
+  }
+  send(method: string, path: string, body?: unknown, extra: Record<string, string> = {}) { return this.http.req(method, `/market/my-listings${path}`, body, { ...this.headers, ...extra }); }
+  async publish(over: object = {}) { return this.http.ok<MyAdResult>('POST', '/market/my-listings', adInput(over), this.headers); }
+  async list() { return this.http.ok<MyAdsPage>('GET', '/market/my-listings', undefined, this.headers); }
+}
+
+describe('Site d’annonces', () => {
   let boss: Client;
   let database: Awaited<ReturnType<typeof connectTestDatabase>>;
+  let today: string;
   const guest = new Client();
+  const payments = () => boss.ok<AdminAdPayment[]>('GET', '/market/admin/payments');
+  const paymentOf = async (adId: string) => (await payments()).find((p) => p.ad.id === adId)!;
+  const confirm = async (adId: string, body: object = {}) => boss.post(`/market/admin/payments/${(await paymentOf(adId)).id}/confirm`, body);
+  const seen = (id: string) => guest.get<AdPublic>(`/market/listings/${id}`);
+  const endOn = (id: string, day: string) => database.prisma.classifiedAd.update({ where: { id }, data: { endsOn: new Date(`${day}T00:00:00Z`) } });
+  const settings = async (change: Partial<AdSettingsInput>) => {
+    const { meta, paymentPhone, contactPhone, ...rest } = await boss.ok<AdSettingsView>('GET', '/market/admin/settings');
+    return boss.ok<AdSettingsView>('PATCH', '/market/admin/settings', { ...rest, paymentPhone: paymentPhone ?? '', contactPhone: contactPhone ?? '', ...change }, { 'if-match': `"${meta.version}"` });
+  };
 
   beforeAll(async () => {
     database = await connectTestDatabase();
-    // Compte de plateforme sans élevage : le droit vient de PLATFORM_ADMINS, pas d'un rôle.
+    const farm = await newFarm();
+    today = farm.today;
     boss = new Client();
-    const identifier = '77 000 00 01';
-    await boss.ok('POST', '/auth/market/phone-code', { phone: identifier, purpose: 'REGISTER' });
-    boss.token = (await boss.ok('POST', '/auth/market/register', { identifier, password: PASSWORD, fullName: 'Équipe Test', code: await codeOf('+221770000001'), acceptTerms: true })).accessToken;
+    // Le droit vient de PLATFORM_ADMINS, pas d'un rôle.
+    await boss.ok('POST', '/auth/register', { farmName: 'Équipe', fullName: 'Équipe Test', identifier: '77 000 00 01', password: PASSWORD, countryCode: 'SN', acceptTerms: true });
+    boss.token = (await boss.ok('POST', '/auth/market/login', { identifier: '77 000 00 01', password: PASSWORD })).accessToken;
   });
   afterAll(() => database.close());
 
-  it('R-BT-1 un acheteur a un compte sans élevage et n’atteint aucune donnée de gestion', async () => {
-    const { c, identifier } = await buyer();
-    expect(await c.ok<MarketSession>('GET', '/market/session')).toMatchObject({ user: { fullName: 'Fatou Mbaye' }, farm: null, shop: null, admin: false });
-    for (const path of ['/me', '/breeds', '/customers', '/market/shop', '/market/admin/overview']) expect((await c.get(path)).status, path).toBe(403);
-    expect((await new Client().post('/auth/login', { identifier, password: PASSWORD })).status).toBe(401);
-    expect((await c.post('/auth/refresh')).status).toBe(401);
-    expect((await c.post('/auth/market/refresh')).status).toBe(200);
-    expect((await new Client().get('/market/session')).status).toBe(401);
-  });
-
-  it('R-BT-11 un téléphone n’ouvre un compte qu’avec le code WhatsApp, à usage unique et essais comptés', async () => {
-    const c = new Client();
+  it('R-PA-1 un code WhatsApp prouve le numéro, à usage unique et essais comptés', async () => {
     const tel = phone();
-    const e164 = `+221${tel}`;
-    const register = (code?: string) => c.post('/auth/market/register', { fullName: 'Rama Diallo', identifier: tel, password: PASSWORD, code, acceptTerms: true });
-    const ask = (purpose: string, p = tel) => c.post('/auth/market/phone-code', { phone: p, purpose });
-    /** Comme si le délai entre deux envois était passé. */
-    const later = () => database.prisma.phoneCode.updateMany({ where: { phone: e164 }, data: { createdAt: new Date(Date.now() - 120_000) } });
-    expect((await guest.ok<MarketConfig>('GET', '/market/config')).phoneCodes).toBe(true);
-    expect((await register()).status).toBe(422);
-    expect((await ask('REGISTER')).body).toEqual({ sent: true, expiresInMinutes: 10, resendInSeconds: 60 });
-    expect((await ask('REGISTER')).status).toBe(429);
-    const old = (await codeOf(e164))!;
+    const open = (code: string) => guest.post('/market/access', { phone: tel, code });
+    const later = () => database.prisma.phoneCode.updateMany({ where: { phone: e164(tel) }, data: { createdAt: new Date(Date.now() - 120_000) } });
+    const ask = () => guest.post('/market/access/code', { phone: tel });
+    expect((await ask()).body).toEqual({ sent: true, expiresInMinutes: 10, resendInSeconds: 60 });
+    expect((await ask()).status).toBe(429);
+    const old = (await codeOf(e164(tel)))!;
     const wrong = old === '000000' ? '000001' : '000000';
-    for (let i = 0; i < 5; i++) expect((await register(wrong)).status).toBe(422);
-    expect((await register(old)).status, 'cinq essais ratés ferment le code').toBe(422);
+    for (let i = 0; i < 5; i++) expect((await open(wrong)).status).toBe(422);
+    expect((await open(old)).status, 'cinq essais ratés ferment le code').toBe(422);
     await later();
-    await ask('REGISTER');
-    const code = (await codeOf(e164))!;
-    const both = await Promise.all([register(code), register(code)]);
-    expect(both.filter((r) => r.status === 201)).toHaveLength(1);
-    expect((await ask('REGISTER')).status).toBe(409);
-
-    // Mot de passe oublié : même réponse pour un numéro inconnu, et les autres sessions se ferment.
-    await later();
-    expect((await ask('RESET')).status).toBe(200);
-    const unknown = phone();
-    expect((await ask('RESET', unknown)).status).toBe(200);
-    await expect.poll(() => codeOf(e164)).not.toBe(code);
-    expect(await codeOf(`+221${unknown}`)).toBeUndefined();
-    const old2 = c.cookie;
-    expect((await c.post('/auth/market/reset-password', { phone: tel, code: await codeOf(e164), password: 'nouveaumotdepasse' })).status).toBe(200);
-    expect((await c.post('/auth/market/reset-password', { phone: tel, code: await codeOf(e164), password: 'encoreunautre' })).status).toBe(422);
-    const stale = new Client();
-    stale.cookie = old2;
-    expect((await stale.post('/auth/market/refresh')).status).toBe(401);
-    expect((await new Client().post('/auth/market/login', { identifier: tel, password: 'nouveaumotdepasse' })).status).toBe(200);
-
-    // Relayio en panne : erreur claire, et l'on peut redemander aussitôt.
-    const down = `77${Math.floor(100 + Math.random() * 899)}0000`;
-    expect((await ask('REGISTER', down)).status).toBe(503);
-    expect((await ask('REGISTER', down)).status).toBe(503);
+    await ask();
+    const code = (await codeOf(e164(tel)))!;
+    const both = await Promise.all([open(code), open(code)]);
+    expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+    expect((await guest.post('/market/access/code', { phone: '12' })).status).toBe(422);
   });
 
-  it('R-BT-2 une boutique seule n’ouvre l’application, et son essai, qu’à la première connexion', async () => {
-    const { c, identifier, session } = await seller();
-    expect(session.farm).toMatchObject({ marketOnly: true, canSell: true });
-    expect((await c.get('/me')).status).toBe(403);
-    expect((await c.get('/breeds')).status).toBe(403);
-    expect((await c.post('/auth/refresh')).status).toBe(401);
-    expect(await c.ok('GET', '/market/shop/suggestions')).toEqual([]);
-    expect(await database.prisma.subscription.count({ where: { farmId: session.farm!.id } })).toBe(0);
-    const listed = await boss.ok<PlatformFarmPage>('GET', `/platform/farms?q=${encodeURIComponent(session.farm!.name)}`);
-    expect(listed.total).toBe(0);
-
-    const app = new Client();
-    app.token = (await app.ok('POST', '/auth/login', { identifier, password: PASSWORD })).accessToken;
-    expect((await app.ok<Me>('GET', '/me')).subscription).toMatchObject({ kind: 'TRIAL', writable: true });
-    expect((await c.ok<SellerShop>('GET', '/market/shop')).linked).toBe(true);
+  it('R-PA-1 le jeton d’un annonceur n’ouvre ni compte ni annonce d’un autre', async () => {
+    const [a, b] = await Promise.all([new Advertiser().enter(), new Advertiser().enter()]);
+    const { ad } = await a.publish();
+    expect((await b.send('PATCH', `/${ad.id}`, { title: 'Volée' })).status).toBe(404);
+    expect((await b.send('POST', `/${ad.id}/decision`, { decision: 'WITHDRAWN' })).status).toBe(404);
+    expect((await guest.get('/market/my-listings')).status).toBe(401);
+    expect((await guest.get('/market/my-listings', { 'x-advertiser-token': boss.token })).status).toBe(401);
+    expect((await guest.get('/market/session', { authorization: `Bearer ${a.access.token}` })).status).toBe(401);
+    const photo = await a.send('POST', '/photos', { mime: 'image/png', data: PNG });
+    expect((await b.send('POST', '', adInput({ photos: [photo.body.id] }))).status).toBe(422);
   });
 
-  it('R-BT-3 un élevage a une seule boutique, visible tout de suite, vérifiée ensuite, cachée si suspendue', async () => {
-    const { c, me } = await newFarm();
-    const opened = await c.ok<MarketSession>('POST', '/market/shop', shopInput({ name: 'Bergerie d’Élimane' }));
-    expect(opened).toMatchObject({ farm: { id: me.farm.id, marketOnly: false }, shop: { name: 'Bergerie d’Élimane' } });
-    expect((await c.post('/market/shop', shopInput())).status).toBe(409);
-    const slug = opened.shop!.slug;
-    expect(slug).toMatch(/^bergerie-d-elimane/);
-    expect(await guest.ok<ShopPublic>('GET', `/market/shops/${slug}`)).toMatchObject({ verified: false, rating: null, reviews: 0 });
-
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing());
-    await boss.ok('POST', `/market/admin/shops/${opened.shop!.id}/review`, { verified: true });
-    expect((await guest.ok<ShopPublic>('GET', `/market/shops/${slug}`)).verified).toBe(true);
-    for (const list of ['shops', 'listings', 'orders']) expect((await boss.get(`/market/admin/${list}?q=a&q=b`)).status, list).toBe(200);
-    await boss.ok('POST', `/market/admin/shops/${opened.shop!.id}/suspend`, { reason: 'Contrôle en cours' });
-    expect((await guest.get(`/market/shops/${slug}`)).status).toBe(404);
-    expect((await guest.get(`/market/listings/${l.id}`)).status).toBe(404);
-    expect((await guest.post('/market/orders', order(opened.shop!.id, [{ listingId: l.id, quantity: 1 }], 12000))).status).toBe(422);
-    expect((await c.ok<SellerShop>('GET', '/market/shop')).suspendedReason).toBe('Contrôle en cours');
-    await boss.ok('POST', `/market/admin/shops/${opened.shop!.id}/resume`);
-    expect((await guest.get(`/market/shops/${slug}`)).status).toBe(200);
+  it('R-PA-1 si WhatsApp est en panne, on publie sans gérer, et l’administration vérifie le numéro', async () => {
+    const a = await new Advertiser(phone(true)).enter();
+    expect(a.access.verified).toBe(false);
+    const { ad } = await a.publish();
+    expect((await a.send('GET', '')).status).toBe(403);
+    expect((await a.send('POST', `/${ad.id}/decision`, { decision: 'SOLD' })).status).toBe(403);
+    expect((await paymentOf(ad.id)).ad.phoneVerified).toBe(false);
+    expect((await confirm(ad.id)).status).toBe(409);
+    expect((await confirm(ad.id, { phoneChecked: true })).status).toBe(200);
+    expect((await seen(ad.id)).status).toBe(200);
   });
 
-  it('un collaborateur en lecture seule ne tient pas la boutique, et un élevage ne touche pas à celle d’un autre', async () => {
-    const { c } = await newFarm();
-    const viewer = await addMember(c, 'VIEWER');
-    expect((await viewer.c.post('/market/shop', shopInput())).status).toBe(403);
-    await c.ok('POST', '/market/shop', shopInput());
-    expect((await viewer.c.get('/market/shop')).status).toBe(200);
-    expect((await viewer.c.post('/market/shop/listings', listing())).status).toBe(403);
-    const other = await seller();
-    const l = await other.c.ok<SellerListing>('POST', '/market/shop/listings', listing());
-    expect((await c.patch(`/market/shop/listings/${l.id}`, { priceMinor: 1 })).status).toBe(404);
-    expect((await c.post(`/market/shop/listings/${l.id}/stock`, { delta: 1 })).status).toBe(404);
-    expect((await c.post(`/market/shop/listings/${l.id}/status`, { status: 'HIDDEN' })).status).toBe(404);
-  });
-
-  it('le catalogue cherche sans accents, filtre et trie ; une annonce masquée n’y est plus', async () => {
-    const { c, shop } = await seller({ name: 'Couvoir Zébulon', city: 'Kaolack', region: 'Kaolack' });
-    const eggs = await c.ok<SellerListing>('POST', '/market/shop/listings', listing({ title: 'Œufs à couver', detail: 'Goliath', categoryCode: 'EGGS', priceMinor: 500 }));
-    await c.ok('POST', '/market/shop/listings', listing({ title: 'Pintade', priceMinor: 7000, stock: 0 }));
-    const find = (qs: string) => guest.ok<ListingPage>('GET', `/market/listings?${qs}`);
-    expect((await find('q=zebulon oeuf')).items.map((l) => l.id)).toEqual([eggs.id]);
-    expect((await find('q=zebulon&sort=price-desc')).items.map((l) => l.title)).toEqual(['Pintade', 'Œufs à couver']);
-    expect((await find('q=zebulon&inStock=true')).total).toBe(1);
-    expect((await find('q=zebulon&max=600')).total).toBe(1);
-    expect((await find('q=zebulon&region=Dakar')).total).toBe(0);
-    expect((await guest.get('/market/listings?sort=nimporte')).status).toBe(422);
-    expect((await guest.get('/market/listings?region=a&region=b')).status).toBeLessThan(500);
-    await c.ok('POST', `/market/shop/listings/${eggs.id}/status`, { status: 'HIDDEN' });
-    expect((await find('q=zebulon oeuf')).total).toBe(0);
-    await c.ok('PATCH', '/market/shop', { name: 'Couvoir Yakaar' }, { 'If-Match': String(shop.meta.version) });
-    expect((await find('q=yakaar')).total).toBe(1);
-    expect((await c.patch('/market/shop', { name: 'Trop tard' }, { 'If-Match': String(shop.meta.version) })).status).toBe(412);
+  it('R-PA-2 le montant suit la durée et reste figé ; un prix changé fait refuser l’envoi', async () => {
     const config = await guest.ok<MarketConfig>('GET', '/market/config');
-    expect(config).toMatchObject({ country: { phonePrefix: '+221' }, currency: { minorUnits: 0 } });
-    expect(config.regions).toContain('Thiès');
+    expect(config.offers).toEqual([1, 2, 3, 6].map((months) => ({ months, discountPercent: 0, amountMinor: months * 1000 })));
+    const a = await new Advertiser().enter();
+    expect((await a.send('POST', '', adInput({ expectedAmountMinor: 500 }))).status).toBe(409);
+    expect((await a.send('POST', '', adInput({ months: 5, expectedAmountMinor: 5000 }))).status).toBe(422);
+    const { ad } = await a.publish({ months: 3, expectedAmountMinor: 3000 });
+    expect(ad).toMatchObject({ state: 'WAITING', pending: { months: 3, amountMinor: 3000 }, endsOn: null });
+    try {
+      await settings({ monthlyMinor: 2000, durations: [{ months: 1, discountPercent: 0 }, { months: 3, discountPercent: 10 }] });
+      expect((await guest.ok<MarketConfig>('GET', '/market/config')).offers.at(-1)).toEqual({ months: 3, discountPercent: 10, amountMinor: 5400 });
+      expect((await paymentOf(ad.id)).amountMinor).toBe(3000);
+    } finally {
+      await settings({ monthlyMinor: 1000, durations: [1, 2, 3, 6].map((months) => ({ months, discountPercent: 0 })) });
+    }
   });
 
-  it('les photos sont vérifiées, gardées à l’ordre choisi et servies au public', async () => {
-    const { c } = await seller();
-    expect((await c.post('/market/shop/photos', { mime: 'image/jpeg', data: PNG })).status).toBe(422);
-    const [a, b] = [await c.ok('POST', '/market/shop/photos', { mime: 'image/png', data: PNG }), await c.ok('POST', '/market/shop/photos', { mime: 'image/png', data: PNG })];
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing({ photos: [b.id, a.id] }));
-    expect(l.photos).toEqual([b.id, a.id]);
-    expect((await c.ok<SellerListing>('PATCH', `/market/shop/listings/${l.id}`, { photos: [a.id] })).photos).toEqual([a.id]);
-    const other = await seller();
-    expect((await other.c.post('/market/shop/listings', listing({ photos: [a.id] }))).status).toBe(422);
-    const r = await fetch(`${guest.base}/market/photos/${a.id}`);
-    expect([r.status, r.headers.get('content-type'), r.headers.get('cache-control')]).toEqual([200, 'image/png', 'public, max-age=31536000, immutable']);
-    expect(Buffer.from(await r.arrayBuffer()).toString('base64')).toBe(PNG);
+  it('R-PA-2 à prix zéro, une annonce au numéro prouvé part tout de suite', async () => {
+    const [a, down] = await Promise.all([new Advertiser().enter(), new Advertiser(phone(true)).enter()]);
+    try {
+      await settings({ monthlyMinor: 0 });
+      expect((await a.publish({ expectedAmountMinor: 0 })).ad.state).toBe('ONLINE');
+      expect((await down.publish({ expectedAmountMinor: 0 })).ad.state).toBe('WAITING');
+    } finally {
+      await settings({ monthlyMinor: 1000 });
+    }
   });
 
-  it('R-BT-4 une commande par boutique, prix figés, sans doublon au rejeu', async () => {
-    const [x, y] = [await seller(), await seller()];
-    const zone = (await x.c.ok<SellerShop>('POST', '/market/shop/zones', { name: 'Pikine', feeMinor: 1500, delay: 'le jour même' })).zones[0]!;
-    const [a, b] = [await x.c.ok<SellerListing>('POST', '/market/shop/listings', listing()), await y.c.ok<SellerListing>('POST', '/market/shop/listings', listing({ priceMinor: 3000 }))];
-    const tel = phone();
-    const body = {
-      ...order(x.shop.id, [{ listingId: a.id, quantity: 2 }], 25500, { phone: tel, region: 'Dakar', address: 'Près du marché' }, { zoneId: zone.id }),
-    };
-    body.orders.push({ shopId: y.shop.id, zoneId: null as never, expectedTotalMinor: 3000, lines: [{ listingId: b.id, quantity: 1 }] });
-    const key = { 'Idempotency-Key': randomUUID() };
-    const [first, second] = await Promise.all([guest.post<MarketOrderView[]>('/market/orders', body, key), guest.post<MarketOrderView[]>('/market/orders', body, key)]);
-    expect([first.status, second.status]).toEqual([201, 201]);
-    expect(second.body.map((o) => o.code).sort()).toEqual(first.body.map((o) => o.code).sort());
-    expect(first.body).toHaveLength(2);
-    expect(first.body.find((o) => o.shop.id === x.shop.id)).toMatchObject({ status: 'PLACED', subtotalMinor: 24000, feeMinor: 1500, totalMinor: 25500, zoneName: 'Pikine' });
-    expect((await guest.post('/market/orders', { ...body, phone: phone() }, key)).status).toBe(409);
-    expect((await guest.post('/market/orders', body, { 'Idempotency-Key': '' })).status).toBe(400);
+  it('R-PA-3 la durée commence à la confirmation, décidée une seule fois, et une prolongation s’ajoute', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish();
+    expect((await seen(ad.id)).status).toBe(404);
+    expect((await a.http.post(`/market/admin/payments/${(await paymentOf(ad.id)).id}/confirm`)).status).toBe(401);
+    const both = await Promise.all([confirm(ad.id), confirm(ad.id)]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const live = (await a.list()).ads[0]!;
+    expect(live).toMatchObject({ state: 'ONLINE', pending: null });
+    expect(live.endsOn! > addDays(today, 26) && live.endsOn! < addDays(today, 32)).toBe(true);
+    expect((await seen(ad.id)).status).toBe(200);
 
-    // Le vendeur change son prix : la commande passée ne bouge pas, une nouvelle à l'ancien prix est refusée.
-    await x.c.ok('PATCH', `/market/shop/listings/${a.id}`, { priceMinor: 15000 });
-    expect((await x.c.ok<SellerOrder[]>('GET', '/market/shop/orders'))[0]!.totalMinor).toBe(25500);
-    expect((await guest.post('/market/orders', order(x.shop.id, [{ listingId: a.id, quantity: 1 }], 12000))).status).toBe(409);
-    expect((await guest.post('/market/orders', order(x.shop.id, [{ listingId: b.id, quantity: 1 }], 3000))).status).toBe(422);
-    expect((await guest.post('/market/orders', order(x.shop.id, [{ listingId: a.id, quantity: 1 }], 15000, { paymentCode: 'WAVE' }))).status).toBe(422);
-    // Tout ou rien : la seconde boutique refuse, la première ne garde rien.
-    const mixed = order(y.shop.id, [{ listingId: b.id, quantity: 1 }], 3000);
-    mixed.orders.push({ shopId: x.shop.id, zoneId: null, expectedTotalMinor: 1, lines: [{ listingId: a.id, quantity: 1 }] });
-    expect((await guest.post('/market/orders', mixed)).status).toBe(409);
-    expect(await y.c.ok<SellerOrder[]>('GET', '/market/shop/orders')).toHaveLength(1);
+    const key = randomUUID();
+    const extend = (months: number, k = key) => a.send('POST', `/${ad.id}/extend`, { months, expectedAmountMinor: months * 1000 }, { 'idempotency-key': k });
+    expect((await extend(2)).body.ad).toMatchObject({ state: 'ONLINE', pending: { months: 2 } });
+    await extend(2);
+    expect((await extend(1, randomUUID())).body.ad.pending).toEqual({ months: 1, amountMinor: 1000 });
+    expect((await payments()).filter((p) => p.ad.id === ad.id)).toHaveLength(1);
+    expect((await paymentOf(ad.id)).extension).toBe(true);
+    await confirm(ad.id);
+    const longer = (await a.list()).ads[0]!;
+    expect(longer.endsOn! > addDays(live.endsOn!, 26)).toBe(true);
   });
 
-  it('R-BT-5 le stock baisse à la confirmation, jamais sous zéro, et revient à l’annulation', async () => {
-    const { c, shop } = await seller();
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing({ stock: 3 }));
-    const stock = async () => (await guest.ok<ListingPublic>('GET', `/market/listings/${l.id}`)).stock;
-    const place = async () => (await guest.ok<MarketOrderView[]>('POST', '/market/orders', order(shop.id, [{ listingId: l.id, quantity: 2 }], 24000)))[0]!;
-    const [a, b] = [await place(), await place()];
-    expect(await stock()).toBe(3);
-    const done = await Promise.all([a, b].map((o) => c.post(`/market/shop/orders/${o.id}/status`, { status: 'CONFIRMED' })));
-    expect(done.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(await stock()).toBe(1);
-    const won = done[0]!.status === 200 ? a : b;
-    await c.ok('POST', `/market/shop/orders/${won.id}/status`, { status: 'CANCELLED', reason: 'Animal malade' });
-    expect(await stock()).toBe(3);
-    expect((await c.post(`/market/shop/listings/${l.id}/stock`, { delta: -4 })).status).toBe(409);
-    expect((await guest.post('/market/orders', order(shop.id, [{ listingId: l.id, quantity: 4 }], 48000))).status).toBe(409);
+  it('R-PA-3 un paiement refusé garde son motif, et la personne peut redemander', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish();
+    await boss.ok('POST', `/market/admin/payments/${(await paymentOf(ad.id)).id}/refuse`, { reason: 'Aucun paiement reçu' });
+    expect((await a.list()).ads[0]).toMatchObject({ state: 'REFUSED', reason: 'Aucun paiement reçu', meta: { updatedBy: { name: 'Daaral Bi' } } });
+    expect((await a.send('POST', `/${ad.id}/extend`, { months: 1, expectedAmountMinor: 1000 })).body.ad.state).toBe('WAITING');
+    await confirm(ad.id);
+    expect((await a.list()).ads[0]).toMatchObject({ state: 'ONLINE', reason: null });
   });
 
-  it('R-BT-6 R-BT-7 R-BT-8 R-BT-9 de la commande à l’avis, avec le numéro et le téléphone', async () => {
-    const { c, shop } = await seller();
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing());
-    const empty = await c.ok<SellerStats>('GET', '/market/shop/stats');
-    expect(empty.averageOrderMinor).toBeNull();
-    const tel = phone();
-    const place = async () => (await guest.ok<MarketOrderView[]>('POST', '/market/orders', order(shop.id, [{ listingId: l.id, quantity: 1 }], 12000, { phone: tel })))[0]!;
-    const o = await place();
-    const access = { code: o.code.toLowerCase(), phone: `+221 ${tel}` };
-    expect((await guest.ok<MarketOrderView>('POST', '/market/orders/lookup', access)).id).toBe(o.id);
-    expect((await guest.post('/market/orders/lookup', { ...access, phone: phone() })).status).toBe(404);
-    expect((await guest.post('/market/orders/review', { ...access, rating: 5 })).status).toBe(409);
-
-    const move = (id: string, status: string) => c.post<SellerOrder>(`/market/shop/orders/${id}/status`, { status });
-    expect((await move(o.id, 'DELIVERED')).status).toBe(409);
-    for (const status of ['CONFIRMED', 'READY']) expect((await move(o.id, status)).status).toBe(200);
-    expect((await guest.post('/market/orders/cancel', access)).status).toBe(409);
-    expect((await move(o.id, 'SHIPPED')).status).toBe(409);
-    const delivered = await move(o.id, 'DELIVERED');
-    expect(delivered.body.events.map((e) => e.status)).toEqual(['PLACED', 'CONFIRMED', 'READY', 'DELIVERED']);
-    expect(delivered.body.meta.updatedBy.name).toBe('Awa');
-
-    expect((await guest.ok<MarketOrderView>('POST', '/market/orders/review', { ...access, rating: 4, body: 'Très bien' })).reviewed).toBe(true);
-    expect((await guest.post('/market/orders/review', { ...access, rating: 1 })).status).toBe(409);
-    expect(await guest.ok<ShopPublic>('GET', `/market/shops/${shop.slug}`)).toMatchObject({ rating: 4, reviews: 1, lastReviews: [{ authorName: 'Modou', about: 'Coq Goliath' }] });
-
-    const second = await place();
-    expect((await guest.ok<MarketOrderView>('POST', '/market/orders/cancel', { code: second.code, phone: tel })).status).toBe('CANCELLED');
-    expect((await move(second.id, 'CONFIRMED')).status).toBe(409);
-    const stats = await c.ok<SellerStats>('GET', '/market/shop/stats');
-    expect(stats.months.at(-1)!.amountMinor).toBe(12000);
-    expect(stats.averageOrderMinor).toBe(12000);
-    expect(await c.ok('GET', '/market/shop/customers')).toMatchObject([{ name: 'Modou Gaye', orders: 2, amountMinor: 12000 }]);
+  it('R-PA-4 une annonce arrivée à sa fin disparaît du site et se prolonge depuis aujourd’hui', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish({ title: `Coq ${a.tel}` });
+    await confirm(ad.id);
+    await endOn(ad.id, today);
+    expect((await seen(ad.id)).status).toBe(200);
+    await endOn(ad.id, addDays(today, -1));
+    expect((await seen(ad.id)).status).toBe(404);
+    expect((await guest.ok<AdPage>('GET', `/market/listings?q=${a.tel}`)).total).toBe(0);
+    expect((await a.list()).ads[0]!.state).toBe('ENDED');
+    await a.send('POST', `/${ad.id}/extend`, { months: 1, expectedAmountMinor: 1000 });
+    await confirm(ad.id);
+    expect((await a.list()).ads[0]!.endsOn! > addDays(today, 26)).toBe(true);
   });
 
-  it('l’acheteur connecté retrouve ses commandes, ses favoris et ses adresses', async () => {
-    const { c, shop } = await seller();
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing());
-    const me = (await buyer()).c;
-    await me.ok('POST', '/market/orders', order(shop.id, [{ listingId: l.id, quantity: 1 }], 12000));
-    const page = await me.ok('PATCH', '/market/me', { fullName: 'Fatou Diop', favorites: [l.id], addresses: [{ name: 'Maison', region: 'Dakar', text: 'Villa 55' }] });
-    expect(page).toMatchObject({ favorites: [{ id: l.id }], addresses: [{ name: 'Maison' }], orders: [{ status: 'PLACED' }] });
-    expect((await me.ok<MarketSession>('GET', '/market/session')).user.fullName).toBe('Fatou Diop');
-    expect((await (await buyer()).c.ok('GET', '/market/me')).orders).toEqual([]);
+  it('R-PA-5 un envoi répété ne crée pas de deuxième annonce, et les attentes sont limitées', async () => {
+    const a = await new Advertiser().enter();
+    const key = randomUUID();
+    const send = (k: string) => a.send('POST', '', adInput(), { 'idempotency-key': k });
+    const twice = await Promise.all([send(key), send(key)]);
+    expect(twice.map((r) => r.status)).toEqual([201, 201]);
+    expect(twice[0]!.body.ad.id).toBe(twice[1]!.body.ad.id);
+    expect((await a.send('POST', '', adInput(), { 'idempotency-key': 'x' })).status).toBe(400);
+    const rest = await Promise.all(Array.from({ length: 11 }, () => send(randomUUID())));
+    expect(rest.filter((r) => r.status === 201)).toHaveLength(9);
+    expect(rest.filter((r) => r.status === 409)).toHaveLength(2);
   });
 
-  it('un élevage relié voit ses lots prêts proposés, même abonnement terminé', async () => {
-    const { c, today, me } = await newFarm();
-    await production(c, today);
-    await c.ok('POST', '/market/shop', shopInput());
-    expect(await c.ok('GET', '/market/shop/suggestions')).toEqual([]);
-    await database.prisma.subscription.update({ where: { farmId: me.farm.id }, data: { endsOn: new Date('2020-01-01T00:00:00Z') } });
-    expect((await c.post('/breeds', {})).status).toBe(402);
-    expect((await c.post('/market/shop/listings', listing())).status).toBe(201);
+  it('R-PA-6 le numéro ne sort qu’à la demande, et chaque demande est comptée', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish({ title: `Génisse ${a.tel.slice(0, 4)}` });
+    expect((await guest.post(`/market/listings/${ad.id}/contact`)).status).toBe(409);
+    await confirm(ad.id);
+    const page = await seen(ad.id);
+    const list = await guest.get(`/market/listings?category=SHEEP`);
+    for (const body of [page.body, list.body]) expect(JSON.stringify(body)).not.toContain(a.phone);
+    expect(await guest.ok<AdContact>('POST', `/market/listings/${ad.id}/contact`)).toEqual({ phone: a.phone });
+    expect((await a.list()).ads[0]).toMatchObject({ views: 1, contacts: 1 });
   });
 
-  it('R-BT-10 la plateforme modère : une annonce retirée ne revient pas toute seule', async () => {
-    const { c, shop } = await seller();
-    const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing());
-    for (const path of ['overview', 'shops', 'listings', 'orders', 'buyers', 'messages']) {
-      expect((await c.get(`/market/admin/${path}`)).status, path).toBe(403);
+  it('R-PA-7 vendue, elle reste affichée quelques jours sans numéro ; retirée, elle disparaît', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish();
+    await confirm(ad.id);
+    const decide = (decision: string) => a.send('POST', `/${ad.id}/decision`, { decision });
+    expect((await decide('SOLD')).body.ad.state).toBe('SOLD');
+    expect((await seen(ad.id)).body.sold).toBe(true);
+    expect((await guest.post(`/market/listings/${ad.id}/contact`)).status).toBe(409);
+    await database.prisma.classifiedAd.update({ where: { id: ad.id }, data: { soldAt: new Date(Date.now() - 4 * 86_400_000) } });
+    expect((await seen(ad.id)).status).toBe(404);
+    expect((await decide('OPEN')).body.ad.state).toBe('ONLINE');
+    expect((await decide('WITHDRAWN')).body.ad.state).toBe('WITHDRAWN');
+    expect((await seen(ad.id)).status).toBe(404);
+    expect((await a.send('POST', `/${ad.id}/extend`, { months: 1, expectedAmountMinor: 1000 })).status).toBe(409);
+  });
+
+  it('R-PA-8 l’annonceur est prévenu sur WhatsApp : en ligne, refus, et un seul rappel avant la fin', async () => {
+    await settings({ siteUrl: 'https://annonces.test/marche/' });
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish({ title: 'Lapin géant' });
+    await boss.ok('POST', `/market/admin/payments/${(await paymentOf(ad.id)).id}/refuse`, { reason: 'Montant incomplet' });
+    await expect.poll(() => inbox(a.phone), { timeout: 5000 }).toContainEqual(expect.stringContaining('Motif : Montant incomplet. https://annonces.test/marche/mes-annonces'));
+    await a.send('POST', `/${ad.id}/extend`, { months: 1, expectedAmountMinor: 1000 });
+    await confirm(ad.id);
+    await expect.poll(() => inbox(a.phone), { timeout: 5000 }).toContainEqual(expect.stringMatching(new RegExp(`« Lapin géant » est en ligne jusqu’au .* https://annonces.test/marche/annonces/${ad.id}`)));
+    const reminders = () => database.prisma.adMessage.findMany({ where: { adId: ad.id, dedupeKey: { startsWith: 'reminder:' } } });
+    expect(await reminders()).toHaveLength(0);
+    await endOn(ad.id, addDays(today, 3));
+    await expect.poll(async () => (await reminders()).length, { timeout: 5000 }).toBe(1);
+    // La nuit, le rappel attend le matin : on l'avance.
+    await database.prisma.adMessage.updateMany({ where: { adId: ad.id, status: 'PENDING' }, data: { nextAttemptAt: new Date() } });
+    await expect.poll(() => inbox(a.phone), { timeout: 5000 }).toContainEqual(expect.stringContaining('Vous pouvez la prolonger'));
+    await new Promise((ok) => setTimeout(ok, 800));
+    expect(await reminders()).toHaveLength(1);
+  });
+
+  it('R-PA-9 seule la plateforme administre ; elle retire une annonce et bloque un numéro', async () => {
+    const farm = (await newFarm()).c;
+    for (const path of ['overview', 'payments', 'listings', 'reports', 'messages', 'settings', 'phones', 'categories', 'sellers', 'payments/history']) {
+      expect((await farm.get(`/market/admin/${path}`)).status, path).toBe(403);
       expect((await boss.get(`/market/admin/${path}`)).status, path).toBe(200);
     }
-    await boss.ok('POST', `/market/admin/listings/${l.id}/block`, { blocked: true });
-    expect((await guest.get(`/market/listings/${l.id}`)).status).toBe(404);
-    expect((await c.post(`/market/shop/listings/${l.id}/status`, { status: 'ACTIVE' })).status).toBe(409);
-    await boss.ok('POST', `/market/admin/listings/${l.id}/block`, { blocked: false });
-    expect((await guest.get(`/market/listings/${l.id}`)).status).toBe(200);
-    expect((await boss.ok<AdminMarketOverview>('GET', '/market/admin/overview')).pending.some((s) => s.id === shop.id)).toBe(true);
-    await guest.ok('POST', '/market/messages', { name: 'Rama', phone: phone(), subject: 'Une commande', body: 'Bonjour' });
-    const [m] = await boss.ok('GET', '/market/admin/messages');
-    expect((await boss.ok('POST', `/market/admin/messages/${m.id}/handle`)).find((x: { id: string }) => x.id === m.id).handled).toBe(true);
+    expect((await farm.ok<MarketSession>('GET', '/market/session')).admin).toBe(false);
+    expect((await boss.ok<MarketSession>('GET', '/market/session')).admin).toBe(true);
+
+    const a = await new Advertiser().enter();
+    const one = (await a.publish()).ad;
+    const two = (await a.publish()).ad;
+    await confirm(one.id);
+    const blocked = await boss.ok<AdminAd>('POST', `/market/admin/listings/${one.id}/block`, { blocked: true, reason: 'Photo trompeuse' });
+    expect(blocked).toMatchObject({ state: 'BLOCKED', reason: 'Photo trompeuse' });
+    expect(blocked.history.map((h) => [h.action, h.by])).toEqual([['BLOCKED', 'Équipe Test'], ['PUBLISHED', 'Équipe Test'], ['REQUESTED', 'Annonceur'], ['CREATED', 'Annonceur']]);
+    expect((await seen(one.id)).status).toBe(404);
+    expect((await a.send('POST', `/${one.id}/decision`, { decision: 'OPEN' })).status).toBe(409);
+    expect((await boss.ok<AdminAd>('POST', `/market/admin/listings/${one.id}/block`, { blocked: false })).state).toBe('ONLINE');
+
+    expect((await boss.ok<BlockedPhoneRow[]>('POST', '/market/admin/phones/block', { phone: a.tel, reason: 'Arnaque signalée' }))[0]).toMatchObject({ phone: a.phone, by: 'Équipe Test' });
+    expect((await a.send('POST', '', adInput())).status).toBe(403);
+    expect((await guest.post('/market/access/code', { phone: a.tel })).status).toBe(403);
+    expect((await a.list()).ads.map((x) => x.state)).toEqual(['BLOCKED', 'BLOCKED']);
+    expect(await paymentOf(two.id)).toBeUndefined();
+    await boss.ok('POST', '/market/admin/phones/unblock', { phone: a.tel });
+    expect((await a.send('POST', '', adInput())).status).toBe(201);
+  });
+
+  it('R-PA-10 un visiteur signale une annonce ou écrit ; l’équipe traite', async () => {
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish();
+    expect((await guest.post(`/market/listings/${ad.id}/report`, { reason: 'SCAM' })).status).toBe(404);
+    await confirm(ad.id);
+    await guest.ok('POST', `/market/listings/${ad.id}/report`, { reason: 'SCAM', body: 'Demande un acompte' });
+    const report = (await boss.ok<AdminReport[]>('GET', '/market/admin/reports')).find((r) => r.ad.id === ad.id)!;
+    expect(report).toMatchObject({ reason: 'SCAM', handled: false, ad: { phone: a.phone, state: 'ONLINE' } });
+    const before = await boss.ok<AdminMarketOverview>('GET', '/market/admin/overview');
+    expect(before.reports).toBeGreaterThan(0);
+    await boss.ok('POST', `/market/admin/reports/${report.id}/handle`);
+    expect((await boss.post(`/market/admin/reports/${report.id}/handle`)).status).toBe(404);
+    await guest.ok('POST', '/market/messages', { name: 'Fatou', phone: phone(), subject: 'Autre chose', body: 'Bonjour' });
+    const message = (await boss.ok<AdminMessage[]>('GET', '/market/admin/messages'))[0]!;
+    expect((await boss.ok<AdminMessage[]>('POST', `/market/admin/messages/${message.id}/handle`)).find((m) => m.id === message.id)!.handled).toBe(true);
+  });
+
+  it('R-PA-11 le tableau de bord compte l’argent, les annonces, les vendeurs, les vues et les contacts', async () => {
+    const overview = (period = '') => boss.ok<AdminMarketOverview>('GET', `/market/admin/overview${period && `?period=${period}`}`);
+    const before = await overview('week');
+    const a = await new Advertiser().enter();
+    const { ad } = await a.publish({ title: 'Couveuse 60 œufs', categoryCode: 'EQUIPMENT', months: 3, expectedAmountMinor: 3000 });
+    const { ad: refused } = await a.publish({ title: 'Mangeoires', categoryCode: 'EQUIPMENT' });
+    expect((await overview('week')).pendingMinor).toBe(before.pendingMinor + 4000);
+    await confirm(ad.id);
+    await boss.ok('POST', `/market/admin/payments/${(await paymentOf(refused.id)).id}/refuse`, { reason: 'Aucun paiement reçu' });
+    await seen(ad.id);
+    await seen(ad.id);
+    await guest.ok('POST', `/market/listings/${ad.id}/contact`);
+
+    const after = await overview('week');
+    const grown = Object.fromEntries(Object.entries(after.totals).map(([k, v]) => [k, v.now - before.totals[k as 'ads'].now]));
+    expect(grown).toEqual({ cashed: 3000, ads: 2, sellers: 1, views: 2, contacts: 1 });
+    expect(after.points).toHaveLength(7);
+    expect(after.points.at(-1)).toMatchObject({ at: today });
+    expect(after.points.reduce((sum, p) => sum + p.cashed, 0)).toBe(after.totals.cashed.now);
+    const of = (o: AdminMarketOverview) => o.categories.find((c) => c.code === 'EQUIPMENT')!;
+    expect(of(after).online - of(before).online).toBe(1);
+    expect(of(after).cashed - of(before).cashed).toBe(3000);
+    expect(after.states.reduce((sum, s) => sum + s.count, 0)).toBe(await database.prisma.classifiedAd.count());
+    expect(after.activity[0]).toMatchObject({ action: 'REFUSED', by: 'Équipe Test', number: refused.number });
+    expect((await overview()).points).toHaveLength(30);
+    const year = await overview('year');
+    expect([year.points.length, year.points.at(-1)!.at]).toEqual([12, today.slice(0, 7)]);
+    expect((await boss.get('/market/admin/overview?period=siecle')).status).toBe(422);
+
+    const sellers = (query: string) => boss.ok<Page<AdminSeller>>('GET', `/market/admin/sellers?${query}`);
+    expect((await sellers(`q=${a.tel}`)).items).toMatchObject([{ phone: a.phone, ads: 2, online: 1, paidMinor: 3000, views: 2, contacts: 1, blocked: false }]);
+    expect((await sellers('sort=paid&q=couveuse')).items.map((s) => s.phone)).toContain(a.phone);
+    expect((await boss.get('/market/admin/sellers?sort=x')).status).toBe(422);
+
+    const history = (query: string) => boss.ok<AdPaymentHistory>('GET', `/market/admin/payments/history?q=${a.tel}${query}`);
+    expect(await history('')).toMatchObject({ total: 2, cashedMinor: 3000 });
+    expect((await history('&status=REFUSED')).items).toMatchObject([{ adNumber: refused.number, amountMinor: 1000, reason: 'Aucun paiement reçu', by: 'Équipe Test' }]);
+    expect((await boss.get('/market/admin/payments/history?status=PENDING')).status).toBe(422);
+  });
+
+  it('publie avec photos, cherche, filtre, corrige et refuse une version dépassée', async () => {
+    const a = await new Advertiser().enter();
+    const photo = async () => (await a.send('POST', '/photos', { mime: 'image/png', data: PNG })).body.id as string;
+    expect((await a.send('POST', '/photos', { mime: 'image/jpeg', data: PNG })).status).toBe(422);
+    const [p1, p2] = [await photo(), await photo()];
+    const city = `Ville${a.tel}`;
+    const { ad } = await a.publish({ title: 'Œufs à couver', categoryCode: 'EGGS', priceMinor: 250, city, photos: [p2, p1] });
+    await confirm(ad.id);
+    expect((await seen(ad.id)).body.photos).toEqual([p2, p1]);
+    const img = await fetch(`${inject('apiBase')}/market/photos/${p1}`);
+    expect([img.status, img.headers.get('content-type')]).toEqual([200, 'image/png']);
+    const find = async (query: string) => (await guest.ok<AdPage>('GET', `/market/listings?${query}`)).items.map((i) => i.id);
+    expect(await find(`q=${encodeURIComponent(`oeufs ${city}`)}`)).toEqual([ad.id]);
+    expect(await find(`q=${city}&max=200`)).toEqual([]);
+    expect(await find(`q=${city}&region=Dakar`)).toEqual([]);
+    expect((await guest.get('/market/listings?sort=nimporte')).status).toBe(422);
+    const version = (await a.list()).ads[0]!.meta.version;
+    const edited = await a.send('PATCH', `/${ad.id}`, { priceMinor: 200, photos: [p1] }, { 'if-match': `"${version}"` });
+    expect(edited.body.ad).toMatchObject({ priceMinor: 200, photos: [p1], state: 'ONLINE' });
+    expect((await a.send('PATCH', `/${ad.id}`, { priceMinor: 100 }, { 'if-match': `"${version}"` })).status).toBe(412);
+    const other = await a.publish({ city });
+    await confirm(other.ad.id);
+    expect((await seen(ad.id)).body.sameSeller.map((x) => x.id)).toEqual([other.ad.id]);
+    const found = await boss.ok<Page<AdminAd>>('GET', `/market/admin/listings?q=${ad.number}`);
+    expect(found.items.map((x) => x.id)).toContain(ad.id);
+    expect((await boss.ok<Page<AdminAd>>('GET', `/market/admin/listings?state=ONLINE&q=${city}`)).total).toBe(2);
+  });
+
+  it('règle le paiement et les catégories depuis l’administration', async () => {
+    const saved = await settings({ paymentPhone: '77 123 45 67', paymentInfo: 'Wave ou Orange Money' });
+    expect(saved).toMatchObject({ paymentPhone: '+221771234567', meta: { updatedBy: { name: 'Équipe Test' } } });
+    expect((await (await new Advertiser().enter()).list()).guide).toMatchObject({ phone: '+221771234567', info: 'Wave ou Orange Money' });
+    expect((await boss.patch('/market/admin/settings', { monthlyMinor: -1 })).status).toBe(422);
+    const label = `Dindes ${n++}`;
+    const added = (await boss.ok<AdminCategory[]>('POST', '/market/admin/categories', { label, color: 'sun', art: 'incubator', active: true })).find((c) => c.label === label)!;
+    expect((await boss.post('/market/admin/categories', { label, color: 'sun', art: 'hen', active: true })).status).toBe(409);
+    expect(added).toMatchObject({ art: 'incubator', online: 0, total: 0 });
+    const shown = async () => (await guest.ok<MarketConfig>('GET', '/market/config')).categories.map((c) => c.code);
+    const codes = (await boss.ok<AdminCategory[]>('GET', '/market/admin/categories')).map((c) => c.code);
+    expect(codes).toContain('EQUIPMENT');
+    const first = [added.code, ...codes.filter((c) => c !== added.code)];
+    expect((await boss.ok<AdminCategory[]>('POST', '/market/admin/categories/order', { codes: first })).map((c) => c.code)).toEqual(first);
+    expect((await shown())[0]).toBe(added.code);
+    expect((await boss.post('/market/admin/categories/order', { codes: first.slice(1) })).status, 'liste incomplète').toBe(409);
+    expect((await boss.post('/market/admin/categories/order', { codes: [...first.slice(1), first[1]!] })).status, 'code en double').toBe(409);
+    await boss.ok('POST', '/market/admin/categories', { code: added.code, label, color: 'sun', art: 'incubator', active: false });
+    expect(await shown()).not.toContain(added.code);
+  });
+
+  it('un mot de passe oublié se change avec un code WhatsApp, sans dire si le compte existe', async () => {
+    const tel = phone();
+    const reset = (body: object) => guest.post('/auth/market/reset-password', { phone: tel, password: 'nouveaupasse1', ...body });
+    await new Client().ok('POST', '/auth/register', { farmName: 'Ferme', fullName: uniqueEmail('x'), identifier: tel, password: PASSWORD, countryCode: 'SN', acceptTerms: true });
+    expect((await guest.post('/auth/market/phone-code', { phone: phone(), purpose: 'RESET' })).status).toBe(200);
+    expect((await guest.post('/auth/market/phone-code', { phone: tel, purpose: 'RESET' })).status).toBe(200);
+    await expect.poll(() => codeOf(e164(tel)), { timeout: 5000 }).toBeTruthy();
+    expect((await reset({ code: await codeOf(e164(tel)) })).status).toBe(200);
+    expect((await guest.post('/auth/market/login', { identifier: tel, password: PASSWORD })).status).toBe(401);
+    expect((await guest.post('/auth/market/login', { identifier: tel, password: 'nouveaupasse1' })).status).toBe(200);
   });
 });

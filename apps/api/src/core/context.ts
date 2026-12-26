@@ -9,7 +9,7 @@ export interface RequestContext {
   role: Role | null;
   /** Administrateur de la plateforme (PLATFORM_ADMINS) : seul droit sur les routes /platform. */
   platformAdmin?: boolean;
-  /** Élevage ouvert pour la boutique seule : l'application de gestion lui reste fermée (R-BT-2). */
+  /** Élevage né de l'ancienne boutique (ADR 0015) : l'application de gestion lui reste fermée jusqu'à sa première connexion. */
   marketOnly?: boolean;
   /** Valeur de l'en-tête If-Match (version attendue), si présent. */
   ifMatch: number | null;

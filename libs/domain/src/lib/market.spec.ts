@@ -1,25 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { averageOrNull, canMoveMarketOrder, holdsMarketStock, marketSlug, nextMarketStatus, searchable } from './market';
+import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, searchable, statsWindow } from './market';
 
-describe('Boutique en ligne', () => {
-  it('R-BT-6 une commande suit ses étapes, et un retrait saute la route', () => {
-    expect(nextMarketStatus('READY', false)).toBe('SHIPPED');
-    expect(nextMarketStatus('READY', true)).toBe('DELIVERED');
-    expect(nextMarketStatus('DELIVERED', false)).toBeNull();
-    expect(canMoveMarketOrder('PLACED', 'DELIVERED', false)).toBe(false);
-    expect(canMoveMarketOrder('SHIPPED', 'CANCELLED', false)).toBe(true);
-    expect(canMoveMarketOrder('DELIVERED', 'CANCELLED', false)).toBe(false);
+describe('Site d’annonces', () => {
+  it('R-PA-2 le montant suit le prix du mois, la durée et la remise', () => {
+    expect(adPrice(1000, 1, 0)).toBe(1000);
+    expect(adPrice(1000, 6, 0)).toBe(6000);
+    expect(adPrice(1000, 3, 10)).toBe(2700);
+    expect(adPrice(0, 12, 0)).toBe(0);
   });
-  it('R-BT-5 seule une commande confirmée et non livrée tient du stock à rendre', () => {
-    expect((['PLACED', 'CONFIRMED', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const).filter(holdsMarketStock)).toEqual(['CONFIRMED', 'READY', 'SHIPPED']);
+  it('R-PA-3 la durée part de la confirmation, et une prolongation s’ajoute à la fin', () => {
+    expect(adPeriod(null, '2027-01-10', 1)).toEqual({ startsOn: '2027-01-10', endsOn: '2027-02-09' });
+    expect(adPeriod('2027-02-09', '2027-02-09', 2)).toEqual({ startsOn: '2027-02-10', endsOn: '2027-04-09' });
+    expect(adPeriod('2027-02-09', '2027-02-20', 1)).toEqual({ startsOn: '2027-02-20', endsOn: '2027-03-19' });
   });
-  it('R-BT-9 pas de moyenne sans donnée', () => {
-    expect(averageOrNull(0, 0)).toBeNull();
-    expect(averageOrNull(14, 3, 1)).toBe(4.7);
+  it('R-PA-4 l’état se déduit des dates et du dernier paiement', () => {
+    const open = { decision: 'OPEN', endsOn: null, lastPayment: 'PENDING' } as const;
+    expect(adState(open, '2027-01-10')).toBe('WAITING');
+    expect(adState({ ...open, lastPayment: 'REFUSED' }, '2027-01-10')).toBe('REFUSED');
+    const paid = { ...open, endsOn: '2027-02-09', lastPayment: 'CONFIRMED' } as const;
+    expect(adState(paid, '2027-02-09')).toBe('ONLINE');
+    expect(adState(paid, '2027-02-10')).toBe('ENDED');
+    expect(adState({ ...paid, lastPayment: 'PENDING' }, '2027-02-01')).toBe('ONLINE');
+    expect(adState({ ...paid, lastPayment: 'PENDING' }, '2027-02-10')).toBe('WAITING');
+    expect(adState({ ...paid, decision: 'BLOCKED' }, '2027-02-01')).toBe('BLOCKED');
   });
-  it('cherche sans accents et fabrique une adresse lisible', () => {
+  it('R-PA-8 un message ne part jamais la nuit', () => {
+    expect(minutesUntilDay('10:30')).toBe(0);
+    expect(minutesUntilDay('00:05')).toBe(535);
+    expect(minutesUntilDay('21:00')).toBe(720);
+  });
+  it('R-PA-11 compare une période à la précédente, de même longueur', () => {
+    const week = statsWindow('2027-03-03', 'week');
+    expect(week).toMatchObject({ from: '2027-02-25', before: { from: '2027-02-18', to: '2027-02-24' } });
+    expect([week.points.length, week.points.at(-1)]).toEqual([7, '2027-03-03']);
+    expect(statsWindow('2027-03-03', 'month').points).toHaveLength(30);
+    const year = statsWindow('2027-03-31', 'year');
+    expect(year).toMatchObject({ from: '2026-04-01', before: { from: '2025-04-01', to: '2026-03-31' } });
+    expect([year.points[0], year.points.at(-1), year.points.length]).toEqual(['2026-04', '2027-03', 12]);
+  });
+  it('cherche sans accents et fabrique un code de catégorie', () => {
     expect(searchable('Œufs à couver', null, 'Thiès')).toBe('oeufs a couver thies');
-    expect(marketSlug('Bergerie d’Élimane & fils')).toBe('bergerie-d-elimane-fils');
-    expect(marketSlug('***')).toBe('ferme');
+    expect(categoryCode('Œufs à couver')).toBe('OEUFS_A_COUVER');
+    expect(categoryCode('***')).toBe('');
   });
 });

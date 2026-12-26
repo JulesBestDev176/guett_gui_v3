@@ -8,6 +8,7 @@ import { Session } from '../../core/auth/session';
 import { Outbox } from '../../core/offline/outbox';
 import { initials } from './bits';
 import { Icon } from './icon';
+import { tr } from '../../core/i18n/i18n';
 
 /** Indicateur d'envoi : nuage coché (tout est envoyé), barré (hors ligne) ou compteur en attente. */
 @Component({
@@ -18,7 +19,7 @@ import { Icon } from './icon';
     <a routerLink="/synchronisation" class="relative flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" [attr.aria-label]="label()">
       <gg-icon [name]="!outbox.online() ? 'cloudOff' : outbox.pending().length ? 'cloud' : 'cloudOk'" [size]="22" [stroke]="1.9" />
       @if (outbox.pending().length) {
-        <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-canvas bg-deep px-0.5 text-[11px] font-bold leading-none text-white">{{ outbox.pending().length }}</span>
+        <span class="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-canvas bg-deep px-0.5 text-[11px] font-bold leading-none text-white">{{ outbox.pending().length }}</span>
       }
     </a>
   `,
@@ -26,7 +27,7 @@ import { Icon } from './icon';
 export class SyncIndicator {
   protected readonly outbox = inject(Outbox);
   protected readonly label = computed(() =>
-    !this.outbox.online() ? 'Hors ligne : vérifiez les saisies en attente dans Synchronisation' : this.outbox.pending().length ? `${this.outbox.pending().length} saisies en attente d’envoi` : 'Tout est envoyé',
+    !this.outbox.online() ? tr('pages.pageHeader.offline') : this.outbox.pending().length ? tr('pages.pageHeader.pending', { pending: this.outbox.pending().length }) : tr('common.allSent'),
   );
 }
 
@@ -35,15 +36,16 @@ export class SyncIndicator {
   imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a routerLink="/alertes" class="relative flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" [attr.aria-label]="'Alertes : ' + count()">
+    <a routerLink="/alertes" class="relative flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" [attr.aria-label]="tr('pages.pageHeader.alertsCount', { count: count() })">
       <gg-icon name="bell" [size]="22" [stroke]="1.9" />
       @if (count()) {
-        <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-canvas bg-deep px-0.5 text-[11px] font-bold leading-none text-white">{{ count() }}</span>
+        <span class="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-canvas bg-deep px-0.5 text-[11px] font-bold leading-none text-white">{{ count() }}</span>
       }
     </a>
   `,
 })
 export class Bell {
+  protected readonly tr = tr;
   private readonly api = inject(Api);
   private readonly q = injectQuery(() => ({ queryKey: ['alerts'], queryFn: () => this.api.get<Alert[]>('/alerts'), refetchInterval: 60_000 }));
   protected readonly count = computed(() => this.q.data()?.length ?? 0);
@@ -54,9 +56,10 @@ export class Bell {
   selector: 'gg-menu-link',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<a routerLink="/plus" class="flex size-[46px] shrink-0 items-center justify-center rounded-full bg-deep text-[15px] font-bold text-white no-underline hover:bg-action-hover" aria-label="Menu et compte"><span aria-hidden="true">{{ initial() }}</span></a>`,
+  template: `<a routerLink="/plus" class="flex size-[46px] shrink-0 items-center justify-center rounded-full bg-deep text-[15px] font-bold text-white no-underline hover:bg-action-hover" [attr.aria-label]="tr('pages.pageHeader.menu')"><span aria-hidden="true">{{ initial() }}</span></a>`,
 })
 export class MenuLink {
+  protected readonly tr = tr;
   private readonly session = inject(Session);
   protected readonly initial = computed(() => initials(this.session.me()?.user?.fullName ?? '?'));
 }
@@ -82,7 +85,7 @@ export class MenuLink {
       </header>
     } @else {
       <header class="mx-auto flex max-w-[560px] items-center gap-3.5 px-6 pb-3 pt-[max(22px,env(safe-area-inset-top))]" [class.max-w-[960px]]="wide()">
-        <button type="button" class="flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" aria-label="Retour" (click)="back()">
+        <button type="button" class="flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" [attr.aria-label]="tr('common.back')" (click)="back()">
           <gg-icon name="back" [size]="21" [stroke]="2.1" />
         </button>
         <div class="min-w-0 flex-1">
@@ -96,6 +99,7 @@ export class MenuLink {
   `,
 })
 export class PageHeader {
+  protected readonly tr = tr;
   protected readonly outbox = inject(Outbox);
   private readonly location = inject(Location);
   private readonly router = inject(Router);

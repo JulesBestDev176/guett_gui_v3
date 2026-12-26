@@ -7,6 +7,7 @@ import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Art, Icon, PageHeader, RateView, Segmented, StateView } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
+import { tr } from '../../../core/i18n/i18n';
 
 interface Overview {
   from: string;
@@ -21,31 +22,31 @@ interface Overview {
   imports: [Art, Icon, PageHeader, Pager, RateView, RouterLink, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Œufs" backTo="/elevage" />
+    <gg-page-header [title]="tr('common.eggs')" backTo="/elevage" />
     <div class="page">
       @if (stock.isPending()) {
         <gg-state kind="loading" />
       } @else if (stock.data(); as s) {
         <section class="hero">
-          @if (s.expired > 0) { <span class="hero-tag hero-tag-late">{{ s.expired }} trop vieux pour couver</span> }
-          @else if (s.soon > 0) { <span class="hero-tag hero-tag-soon">{{ s.soon }} à couver vite</span> }
+          @if (s.expired > 0) { <span class="hero-tag hero-tag-late">{{ tr('pages.eggs.expired', { expired: s.expired }) }}</span> }
+          @else if (s.soon > 0) { <span class="hero-tag hero-tag-soon">{{ tr('pages.eggs.soon', { soon: s.soon }) }}</span> }
           <gg-art name="eggs" [size]="76" class="hero-art" />
-          <p class="hero-value">{{ fmt.number(s.total) }} <small>œuf{{ s.total > 1 ? 's' : '' }}</small></p>
-          <p class="hero-sub">{{ fmt.number(s.hatchable) }} à couver, {{ fmt.number(s.table) }} à vendre ou à manger</p>
+          <p class="hero-value">{{ fmt.number(s.total) }} <small>{{ tr('common.eggsWord', { count: s.total }) }}</small></p>
+          <p class="hero-sub">{{ tr('pages.eggs.split', { hatchable: fmt.number(s.hatchable), table: fmt.number(s.table) }) }}</p>
         </section>
         @if (session.canWrite()) {
           <div class="actions">
-            <a routerLink="/oeufs/ponte" class="action"><span class="tile"><gg-icon name="plus" [size]="21" /></span>Noter la ponte</a>
-            <a routerLink="/oeufs/sortie" class="action"><span class="tile"><gg-icon name="minus" [size]="21" /></span>Sortir des œufs</a>
-            <a routerLink="/couveuses" class="action"><span class="tile"><gg-icon name="incubator" [size]="21" /></span>Mettre à couver</a>
+            <a routerLink="/oeufs/ponte" class="action"><span class="tile"><gg-icon name="plus" [size]="21" /></span>{{ tr('common.recordLaying') }}</a>
+            <a routerLink="/oeufs/sortie" class="action"><span class="tile"><gg-icon name="minus" [size]="21" /></span>{{ tr('common.takeEggsOut') }}</a>
+            <a routerLink="/couveuses" class="action"><span class="tile"><gg-icon name="incubator" [size]="21" /></span>{{ tr('pages.eggs.incubate') }}</a>
           </div>
         }
         @if (s.expired > 0 && s.soon > 0) {
-          <p class="alert alert-soon mt-3 items-center"><gg-icon name="clock" [size]="20" /><span>{{ s.soon }} autres œufs seront bientôt trop vieux pour couver.</span></p>
+          <p class="alert alert-soon mt-3 items-center"><gg-icon name="clock" [size]="20" /><span>{{ tr('pages.eggs.soonHint', { soon: s.soon }) }}</span></p>
         }
       }
 
-      <h2 class="section-title">Aujourd’hui</h2>
+      <h2 class="section-title">{{ tr('common.today') }}</h2>
       @if (todayCollections.isPending()) {
         <gg-state kind="loading" />
       } @else if (todayCollections.data()?.length) {
@@ -54,10 +55,10 @@ interface Overview {
             <div class="row">
               <span class="tile"><gg-art name="egg" [size]="26" /></span>
               <span class="row-main">
-                <span class="row-title block">{{ c.collected }} œufs · {{ c.poolCode }}</span>
+                <span class="row-title block">{{ tr('pages.eggs.poolEggs', { collected: c.collected, poolCode: c.poolCode }) }}</span>
                 <span class="row-sub block">
-                  {{ c.fertility === 'NON_FERTILE' ? 'Sans coq, à manger ou à vendre' : 'Lot ' + c.lotCode }}
-                  @if (c.damaged > 0) {&nbsp;· {{ c.damaged }} abîmés}
+                  {{ c.fertility === 'NON_FERTILE' ? tr('pages.eggs.infertile') : tr('pages.eggs.lot', { lotCode: c.lotCode }) }}
+                  @if (c.damaged > 0) {{{ tr('pages.eggs.damagedPart', { damaged: c.damaged }) }}}
                 </span>
               </span>
               <span class="text-[12px] text-detail">{{ fmt.time(c.meta.createdAt) }}</span>
@@ -65,10 +66,10 @@ interface Overview {
           }
         </div>
       } @else {
-        <gg-state title="Pas encore de ponte aujourd’hui" icon="egg" />
+        <gg-state [title]="tr('pages.eggs.notYetToday')" icon="egg" />
       }
 
-      <h2 class="section-title">Lots d’œufs</h2>
+      <h2 class="section-title">{{ tr('pages.eggs.lots') }}</h2>
       @if (lots.isPending()) {
         <gg-state kind="loading" />
       } @else if (lots.data()?.length) {
@@ -83,43 +84,43 @@ interface Overview {
               @if (l.available > 0) {
                 <span class="badge" [class.badge-good]="l.hatchable > 0" [class.badge-bad]="l.hatchable === 0">{{ l.available }} / {{ l.collected }}</span>
               } @else {
-                <span class="text-[12px] text-detail">Épuisé</span>
+                <span class="text-[12px] text-detail">{{ tr('common.empty') }}</span>
               }
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
             </a>
           }
         </div>
       } @else {
-        <gg-state title="Aucun lot" icon="egg" />
+        <gg-state [title]="tr('common.noLot')" icon="egg" />
       }
       <gg-pager [page]="lots.page" [hasNext]="lots.hasNext()" [busy]="lots.isPending()" />
 
-      <h2 class="section-title">Statistiques de ponte <small>{{ layingPeriodLabel() }}</small></h2>
-      <div class="mb-3"><gg-segmented [options]="periods" [value]="layingDays()" (valueChange)="layingDays.set($event ?? 14)" label="Période de ponte" /></div>
+      <h2 class="section-title">{{ tr('pages.eggs.stats') }} <small>{{ layingPeriodLabel() }}</small></h2>
+      <div class="mb-3"><gg-segmented [options]="periods" [value]="layingDays()" (valueChange)="layingDays.set($event ?? 14)" [label]="tr('pages.eggs.period')" /></div>
 
       @if (laying.isPending()) {
         <div class="skeleton h-[180px]"></div>
       } @else if (dailyTotals().length) {
         <div class="grid grid-cols-3 gap-3">
           <div class="kpi">
-            <span class="kpi-label">Total</span>
+            <span class="kpi-label">{{ tr('common.total') }}</span>
             <span class="kpi-value">{{ fmt.number(layingTotal()) }}</span>
           </div>
           <div class="kpi">
-            <span class="kpi-label">Moy / jour</span>
+            <span class="kpi-label">{{ tr('pages.eggs.average') }}</span>
             <span class="kpi-value">{{ layingAvg() }}</span>
           </div>
           <div class="kpi">
-            <span class="kpi-label">Meilleur jour</span>
+            <span class="kpi-label">{{ tr('pages.eggs.bestDay') }}</span>
             <span class="kpi-value">{{ layingMax() }}</span>
           </div>
         </div>
 
         <div class="card mt-3">
-          <div class="flex items-end gap-[3px]" style="height: 100px" aria-label="Ponte par jour">
+          <div class="flex items-end gap-[3px]" style="height: 100px" [attr.aria-label]="tr('pages.eggs.perDay')">
             @for (d of dailyTotals(); track d.date) {
               <div class="group relative flex flex-1 flex-col items-center justify-end" style="height: 100%">
-                <div class="w-full rounded-t-[4px] bg-[#93d9ac] transition-all group-hover:bg-deep" [style.height.%]="layingMax() ? (d.total / layingMax()) * 100 : 0" [title]="d.date + ' : ' + d.total + ' œufs'"></div>
+                <div class="w-full rounded-t-[4px] bg-[#93d9ac] transition-all group-hover:bg-deep" [style.height.%]="layingMax() ? (d.total / layingMax()) * 100 : 0" [title]="tr('pages.eggs.dayTotal', { date: d.date, total: d.total })"></div>
               </div>
             }
           </div>
@@ -140,20 +141,20 @@ interface Overview {
           </div>
         }
       } @else {
-        <gg-state title="Pas encore de ponte enregistrée" icon="egg" />
+        <gg-state [title]="tr('pages.eggs.noLaying')" icon="egg" />
       }
 
       @if (overview.data(); as o) {
         @if (o.byBreed.length) {
-          <h2 class="section-title">Taux d’incubation</h2>
+          <h2 class="section-title">{{ tr('pages.eggs.incubationRate') }}</h2>
           <div class="grid gap-3">
             @for (b of o.byBreed; track b.breedId) {
               <div class="card">
                 @if (o.byBreed.length > 1) { <p class="mb-2 text-[15px] font-semibold">{{ b.name }}</p> }
                 <dl class="dl">
-                  <dt>Œufs ramassés</dt><dd>{{ fmt.number(b.eggs) }}</dd>
-                  <dt>Fécondité</dt><dd><gg-rate [rate]="b.fertility" /></dd>
-                  <dt>Éclosion</dt><dd><gg-rate [rate]="b.hatch" /></dd>
+                  <dt>{{ tr('common.collectedEggs') }}</dt><dd>{{ fmt.number(b.eggs) }}</dd>
+                  <dt>{{ tr('common.fertility') }}</dt><dd><gg-rate [rate]="b.fertility" /></dd>
+                  <dt>{{ tr('common.hatching') }}</dt><dd><gg-rate [rate]="b.hatch" /></dd>
                 </dl>
               </div>
             }
@@ -164,6 +165,7 @@ interface Overview {
   `,
 })
 export class EggsPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   protected readonly stock = query<EggStockSummary>(() => ['eggs', 'stock'], () => '/eggs/stock');
@@ -191,7 +193,7 @@ export class EggsPage {
     () => ({ from: '0001-01-01', to: this.fmt.today() }),
   );
 
-  protected readonly layingPeriodLabel = computed(() => `${this.layingDays()} derniers jours`);
+  protected readonly layingPeriodLabel = computed(() => tr('pages.eggs.lastDays', { layingDays: this.layingDays() }));
 
   protected readonly dailyTotals = computed(() => {
     const rows = this.laying.data() ?? [];

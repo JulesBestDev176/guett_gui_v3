@@ -18,7 +18,7 @@ export interface SelectOption {
   template: `
     <div class="fieldbox">
       @if (icon(); as i) { <span class="tile"><gg-icon [name]="i" [size]="21" /></span> }
-      <span class="fieldzone" [class.ml-2]="!icon()">
+      <span class="fieldzone" [class.ms-2]="!icon()">
         <select #box [id]="fieldId()" [disabled]="disabled()" (change)="value.set(box.value)">
           @if (placeholder(); as p) { <option value="">{{ p }}</option> }
           @for (o of options(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
@@ -26,7 +26,7 @@ export interface SelectOption {
         </select>
         <label [attr.for]="fieldId()">{{ label() }}</label>
       </span>
-      <gg-icon name="chevronDown" [size]="18" class="pointer-events-none mr-2" color="var(--color-dash)" />
+      <gg-icon name="chevronDown" [size]="18" class="pointer-events-none me-2" color="var(--color-dash)" />
     </div>
   `,
 })

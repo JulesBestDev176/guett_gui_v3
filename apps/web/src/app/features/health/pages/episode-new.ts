@@ -5,6 +5,8 @@ import type { LocalDate } from '@guettgui/domain';
 import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { DateField, Icon, PageHeader, SelectField, TextField } from '../../../shared/ui';
+import { tr } from '../../../core/i18n/i18n';
+import { serverText } from '../../../core/i18n/server-text';
 
 const COMMON_SIGNS = ['Diarrhée', 'Abattement', 'Mange peu', 'Tousse', 'Boite', 'Perd ses plumes'];
 
@@ -13,31 +15,33 @@ const COMMON_SIGNS = ['Diarrhée', 'Abattement', 'Mange peu', 'Tousse', 'Boite',
   imports: [DateField, Icon, PageHeader, SelectField, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Signaler un problème" />
+    <gg-page-header [title]="tr('common.reportProblem')" />
     <div class="page !pb-40">
-      <gg-select-field fieldId="lot" label="Lot ou groupe concerné" icon="hen" [options]="targets()" [(value)]="selection" />
+      <gg-select-field fieldId="lot" [label]="tr('pages.episodeNew.target')" icon="hen" [options]="targets()" [(value)]="selection" />
 
-      <span class="label mt-4">Ce que vous voyez</span>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Signes vus">
-        @for (s of signs(); track s) { <button type="button" class="chip" [attr.aria-pressed]="selected().includes(s)" (click)="toggle(s)">{{ s }}</button> }
+      <span class="label mt-4">{{ tr('pages.episodeNew.whatYouSee') }}</span>
+      <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="tr('common.signs')">
+        @for (s of signs(); track s) { <button type="button" class="chip" [attr.aria-pressed]="selected().includes(s)" (click)="toggle(s)">{{ serverText(s) }}</button> }
       </div>
       <form class="mt-3 flex items-center gap-2" (submit)="$event.preventDefault(); add()">
-        <gg-text-field class="flex-1" label="Autre signe" [(value)]="customInput" />
-        <button class="flex size-[52px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text disabled:opacity-40" aria-label="Ajouter ce signe" [disabled]="!customInput.trim()"><gg-icon name="plus" [size]="22" /></button>
+        <gg-text-field class="flex-1" [label]="tr('pages.episodeNew.otherSign')" [(value)]="customInput" />
+        <button class="flex size-[52px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text disabled:opacity-40" [attr.aria-label]="tr('pages.episodeNew.addSign')" [disabled]="!customInput.trim()"><gg-icon name="plus" [size]="22" /></button>
       </form>
-      <gg-text-field class="mt-3" fieldId="sus" label="Vous pensez à" hint="Facultatif, par exemple : coccidiose" [(value)]="suspicion" />
-      <gg-date-field class="mt-3" label="Depuis quand" [(value)]="startedOn" [max]="fmt.today()" />
-      <label class="label mt-3" for="note">Note</label>
+      <gg-text-field class="mt-3" fieldId="sus" [label]="tr('pages.episodeNew.suspicion')" [hint]="tr('pages.episodeNew.suspicionExample')" [(value)]="suspicion" />
+      <gg-date-field class="mt-3" [label]="tr('pages.episodeNew.since')" [(value)]="startedOn" [max]="fmt.today()" />
+      <label class="label mt-3" for="note">{{ tr('pages.episodeNew.note') }}</label>
       <textarea id="note" class="field" rows="2" [value]="note" (input)="note = $any($event.target).value"></textarea>
     </div>
     <div class="bottom-bar">
       <button class="btn btn-primary" [disabled]="!target() || !selected().length || save.isPending()" (click)="submit()">
-        {{ save.isPending() ? 'Envoi…' : 'Signaler' }}
+        {{ save.isPending() ? tr('common.sending') : tr('pages.episodeNew.submit') }}
       </button>
     </div>
   `,
 })
 export class EpisodeNewPage {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   readonly lot = input<string>('');
@@ -54,14 +58,14 @@ export class EpisodeNewPage {
   /** Signes courants à toucher, puis ceux que la personne a ajoutés. */
   protected readonly signs = computed(() => [...COMMON_SIGNS, ...this.selected().filter((s) => !COMMON_SIGNS.includes(s))]);
   protected readonly targets = computed(() => [
-    ...(this.lots.data() ?? []).map((l) => ({ value: 'LOT:' + l.id, label: `${l.code}, ${l.current} sujets` })),
-    ...(this.pools.data() ?? []).map((g) => ({ value: 'BREEDER_POOL:' + g.id, label: `Reproducteurs ${this.breedName(g.breedId)}` })),
+    ...(this.lots.data() ?? []).map((l) => ({ value: 'LOT:' + l.id, label: tr('pages.episodeNew.lot', { code: l.code, n: l.current }) })),
+    ...(this.pools.data() ?? []).map((g) => ({ value: 'BREEDER_POOL:' + g.id, label: tr('pages.episodeNew.breeders', { breedId: this.breedName(g.breedId) }) })),
   ]);
   protected readonly startedOn = signal<LocalDate>(this.fmt.today());
   protected customInput = '';
   protected suspicion = '';
   protected note = '';
-  protected readonly save = command((api, body: unknown) => api.post<HealthEpisode>('/health/episodes', body), { success: () => 'Problème signalé' });
+  protected readonly save = command((api, body: unknown) => api.post<HealthEpisode>('/health/episodes', body), { success: () => tr('pages.episodeNew.done') });
 
   constructor() {
     effect(() => {
@@ -78,7 +82,7 @@ export class EpisodeNewPage {
   }
 
   protected breedName(id: string) {
-    return this.breeds.data()?.find((breed) => breed.id === id)?.name ?? 'Reproducteurs';
+    return this.breeds.data()?.find((breed) => breed.id === id)?.name ?? tr('common.breeders');
   }
 
   add() {

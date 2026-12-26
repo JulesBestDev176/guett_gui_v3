@@ -7,6 +7,7 @@ import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { DateField, Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
 import { breedsQuery } from '../data-access/hatchery';
+import { tr } from '../../../core/i18n/i18n';
 
 /** Maquette « Sortie » : nombre de poussins, nouveau lot ou lot existant, poussinière, vaccin. */
 @Component({
@@ -14,61 +15,62 @@ import { breedsQuery } from '../data-access/hatchery';
   imports: [DateField, Icon, PageHeader, Segmented, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Sortir les poussins" />
+    <gg-page-header [title]="tr('pages.transfer.transferChicks')" />
     <div class="page !pb-40">
       @if (batches.data(); as list) {
-        @if (!ready().length) { <gg-state title="Aucun poussin à sortir" message="Notez d’abord les éclosions d’un chargement." icon="chick" /> }
+        @if (!ready().length) { <gg-state [title]="tr('pages.transfer.none')" [message]="tr('pages.transfer.noneHint')" icon="chick" /> }
         @else {
           @if (ready().length > 1) {
-            <span class="label">Chargement</span>
+            <span class="label">{{ tr('common.batch') }}</span>
             <div class="flex flex-col gap-2">
               @for (b of ready(); track b.id) {
                 <button type="button" role="radio" class="choice" [attr.aria-checked]="batchId() === b.id" (click)="batchId.set(b.id)">
-                  <b>N° {{ b.number }}, {{ breed(b.breedId) }}</b><span class="hint">{{ b.readyToTransfer }} poussins prêts, {{ b.incubatorName }}</span>
+                  <b>{{ tr('common.batchBreed', { n: b.number, breedId: breed(b.breedId) }) }}</b><span class="hint">{{ tr('pages.transfer.ready', { readyToTransfer: b.readyToTransfer, incubatorName: b.incubatorName }) }}</span>
                 </button>
               }
             </div>
           }
           <div class="mt-6">
-            <gg-stepper size="lg" [(value)]="qty" [max]="current()?.readyToTransfer ?? 0" label="Poussins sortis" />
+            <gg-stepper size="lg" [(value)]="qty" [max]="current()?.readyToTransfer ?? 0" [label]="tr('pages.transfer.out')" />
           </div>
 
-          <h2 class="section-title">Lot</h2>
-          <gg-segmented [options]="[{ value: 'NEW', label: 'Nouveau ' + nextCode() }, { value: 'EXISTING', label: 'Existant', disabled: !sameAge().length }]" [(value)]="target" label="Lot" />
+          <h2 class="section-title">{{ tr('common.lot') }}</h2>
+          <gg-segmented [options]="[{ value: 'NEW', label: tr('pages.transfer.newLot', { nextCode: nextCode() }) }, { value: 'EXISTING', label: tr('pages.transfer.existing'), disabled: !sameAge().length }]" [(value)]="target" [label]="tr('common.lot')" />
 
           @if (target() === 'NEW') {
-            <h2 class="section-title">Où vont-ils ?</h2>
+            <h2 class="section-title">{{ tr('pages.transfer.where') }}</h2>
             <div class="grid grid-cols-2 gap-3">
               @for (h of brooders(); track h.id) {
                 <button type="button" role="radio" class="choice" [attr.aria-checked]="housingId() === h.id" [disabled]="h.free < qty()" (click)="housingId.set(h.id)">
-                  <b>{{ h.name }}</b><span class="hint">{{ h.free }} places libres</span>
+                  <b>{{ h.name }}</b><span class="hint">{{ tr('common.freePlaces', { free: h.free }) }}</span>
                 </button>
               }
             </div>
           } @else {
             <div class="mt-3 flex flex-col gap-2">
               @for (l of sameAge(); track l.id) {
-                <button type="button" role="radio" class="choice" [attr.aria-checked]="lotId() === l.id" (click)="lotId.set(l.id)"><b>{{ l.code }}</b><span class="hint">{{ l.current }} sujets · {{ l.housingName }}</span></button>
+                <button type="button" role="radio" class="choice" [attr.aria-checked]="lotId() === l.id" (click)="lotId.set(l.id)"><b>{{ l.code }}</b><span class="hint">{{ tr('pages.transfer.lotRow', { current: l.current, housingName: l.housingName }) }}</span></button>
               }
             </div>
           }
 
-          <gg-date-field class="mt-3" label="Date de la sortie" [(value)]="date" [min]="hatchedOn()" [max]="fmt.today()" />
+          <gg-date-field class="mt-3" [label]="tr('pages.transfer.date')" [(value)]="date" [min]="hatchedOn()" [max]="fmt.today()" />
           <label class="card mt-3 flex min-h-14 items-center gap-3">
             <input type="checkbox" class="size-6 accent-action" [checked]="vaccinate()" (change)="vaccinate.set($any($event.target).checked)" />
-            <span class="tile"><gg-icon name="syringe" [size]="21" /></span><span class="flex-1 font-medium">Vaccin fait à la sortie</span>
+            <span class="tile"><gg-icon name="syringe" [size]="21" /></span><span class="flex-1 font-medium">{{ tr('pages.transfer.vaccinated') }}</span>
           </label>
           @if (vaccinate()) {
-            <label class="label mt-3" for="vac">Vaccin</label>
-            <input id="vac" class="field" [value]="vaccineName()" (input)="vaccineName.set($any($event.target).value)" placeholder="Nom du vaccin" />
+            <label class="label mt-3" for="vac">{{ tr('pages.transfer.vaccine') }}</label>
+            <input id="vac" class="field" [value]="vaccineName()" (input)="vaccineName.set($any($event.target).value)" [placeholder]="tr('common.vaccineName')" />
           }
         }
       } @else { <gg-state kind="loading" /> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !valid() || (vaccinate() && !vaccineName().trim()) || save.isPending()" (click)="submit()">Sortir {{ qty() }} poussin{{ qty() > 1 ? 's' : '' }}</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!qty() || !valid() || (vaccinate() && !vaccineName().trim()) || save.isPending()" (click)="submit()">{{ tr('pages.transfer.submit', { count: qty() }) }}</button></div>
   `,
 })
 export class TransferPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
   readonly batch = input<string>('');
@@ -103,7 +105,7 @@ export class TransferPage {
     return code ? `P-${code}` : '';
   });
   protected readonly valid = computed(() => (this.target() === 'NEW' ? !!this.housingId() : !!this.lotId()));
-  protected readonly save = command((api, body: unknown) => api.post<RearingLot>('/transfers', body), { success: (l) => `${this.qty()} poussins dans ${l.code}` });
+  protected readonly save = command((api, body: unknown) => api.post<RearingLot>('/transfers', body), { success: (l) => tr('pages.transfer.done', { qty: this.qty(), code: l.code }) });
 
   constructor() {
     effect(() => {

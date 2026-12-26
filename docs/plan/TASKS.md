@@ -244,4 +244,6 @@
 - [ ] **T6.5** Relevés de couveuse (température, humidité) et incidents. F-08-7
 - [x] **T6.7** Assistant vocal et écrit, français et wolof : actions avec confirmation, réponses, service vocal Python. F-21-6, ADR 0013
 - [ ] **T6.8** Relecture des phrases wolof par un locuteur et mesure de l'écoute sur le terrain. F-21-6, ADR 0013
+- [x] **T6.9** Application en arabe : écrans, sens de lecture, textes du serveur, assistant. F-21-6, F-21-7, R-T-13
+- [ ] **T6.10** Textes arabes de l'application relus par une personne qui lit l'arabe.
 - [ ] **T6.6** Langues supplémentaires (anglais, wolof) et multi-devise si un usage le justifie.

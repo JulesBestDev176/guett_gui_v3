@@ -16,6 +16,8 @@ import { understand } from '../data-access/understand';
 import { NO, YES, numbers, plain } from '../data-access/words';
 import type { GlobeMode } from '../ui/globe';
 import { Globe } from '../ui/globe-view';
+import { tr } from '../../../core/i18n/i18n';
+import { LANGUAGE_NAMES } from '../../../core/i18n/language';
 
 /** Ce que l'assistant montre sous le globe. */
 type Shown =
@@ -27,7 +29,7 @@ type Shown =
 const THINK_MS = 450;
 const STOP = /^(annule|annuler|stop|laisse|laisse tomber|bayyil|bayil|bayyi)\b/;
 
-/** Assistant vocal en français et en wolof : il répond avec les chiffres de l'élevage et fait les saisies, toujours après accord. */
+/** Assistant vocal en français, en wolof et en arabe : il répond avec les chiffres de l'élevage et fait les saisies, toujours après accord. */
 @Component({
   selector: 'gg-assistant',
   imports: [Globe, Icon],
@@ -38,7 +40,7 @@ const STOP = /^(annule|annuler|stop|laisse|laisse tomber|bayyil|bayil|bayyi)\b/;
     .round { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.12); color: #fff; }
     .round:hover { background: rgb(255 255 255 / 0.2); }
     .langs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.12); }
-    .langs button { min-width: 84px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #cdefd8; font-weight: 700; font-size: 15px; }
+    .langs button { min-width: 62px; min-height: 40px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; color: #cdefd8; font-weight: 700; font-size: 15px; }
     .langs button[aria-pressed='true'] { background: #cdefd8; color: var(--color-deep); }
     .pick { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.14); color: #fff; font-weight: 700; font-size: 15.5px; }
     .pick:hover { background: rgb(255 255 255 / 0.24); }
@@ -55,12 +57,12 @@ const STOP = /^(annule|annuler|stop|laisse|laisse tomber|bayyil|bayil|bayyi)\b/;
   template: `
     <div class="mx-auto flex h-full max-w-[560px] flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-[max(34px,env(safe-area-inset-top))]">
       <header class="relative z-10 flex items-center justify-between">
-        <button type="button" class="round" aria-label="Fermer l’assistant" (click)="close()"><gg-icon name="close" [size]="21" [stroke]="2.1" /></button>
-        <h1 class="sr-only">Assistant</h1>
-        <div class="langs" role="group" aria-label="Langue de l’assistant">
+        <button type="button" class="round" [attr.aria-label]="tr('pages.assistant.close')" (click)="close()"><gg-icon name="close" [size]="21" [stroke]="2.1" /></button>
+        <h1 class="sr-only">{{ tr('common.title') }}</h1>
+        <div class="langs" role="group" [attr.aria-label]="tr('pages.assistant.language')">
           @for (l of langs; track l.value) { <button type="button" [attr.aria-pressed]="farm.lang() === l.value" (click)="setLang(l.value)">{{ l.label }}</button> }
         </div>
-        <button type="button" class="round" aria-label="Lire les réponses à voix haute" [attr.aria-pressed]="!speech.muted()" (click)="speech.setMuted(!speech.muted())"><gg-icon [name]="speech.muted() ? 'mute' : 'sound'" [size]="22" /></button>
+        <button type="button" class="round" [attr.aria-label]="tr('pages.assistant.readAloud')" [attr.aria-pressed]="!speech.muted()" (click)="speech.setMuted(!speech.muted())"><gg-icon [name]="speech.muted() ? 'mute' : 'sound'" [size]="22" /></button>
       </header>
       <div class="flex min-h-0 flex-1 items-center justify-center"><gg-globe class="-mx-5 h-full max-h-[390px] max-w-[390px]" [mode]="mode()" [speaking]="speech.speaking()" /></div>
       <div class="flex min-h-[150px] shrink-0 flex-col items-center justify-start text-center" aria-live="polite">
@@ -69,7 +71,7 @@ const STOP = /^(annule|annuler|stop|laisse|laisse tomber|bayyil|bayil|bayyi)\b/;
           <div class="rise w-full">
             @switch (x.kind) {
               @case ('confirm') {
-                <div class="rounded-[24px] bg-white/12 p-4 text-left">
+                <div class="rounded-[24px] bg-white/12 p-4 text-start">
                   <p class="text-[20px] font-bold leading-snug">{{ x.ready.title }}</p>
                   @for (line of x.ready.lines; track $index) { <p class="mt-0.5 text-[14.5px] text-[#bfe8cf]">{{ line }}</p> }
                   <div class="mt-3 flex gap-2.5">
@@ -96,19 +98,20 @@ const STOP = /^(annule|annuler|stop|laisse|laisse tomber|bayyil|bayil|bayyi)\b/;
         }
       </div>
       <form class="relative z-10 mt-3 flex shrink-0 items-center gap-3" (submit)="$event.preventDefault(); send()">
-        <input #box class="write" aria-label="Écrire à l’assistant" [placeholder]="farm.say('write')" autocomplete="off" enterkeyhint="send" [value]="text()" (input)="text.set(box.value)" (focus)="stopListening()" />
+        <input #box class="write" [attr.aria-label]="tr('pages.assistant.writeTo')" [placeholder]="farm.say('write')" autocomplete="off" enterkeyhint="send" [value]="text()" (input)="text.set(box.value)" (focus)="stopListening()" />
         @if (mode() === 'listen') {
-          <button type="button" class="mic on" aria-label="J’ai fini de parler" (click)="speech.finish()"><span class="size-[22px] rounded-md bg-deep"></span></button>
+          <button type="button" class="mic on" [attr.aria-label]="tr('pages.assistant.doneTalking')" (click)="speech.finish()"><span class="size-[22px] rounded-md bg-deep"></span></button>
         } @else if (text().trim() || !speech.canListen()) {
-          <button type="submit" class="mic" aria-label="Envoyer" [disabled]="busy()"><gg-icon [name]="sendIcon" [size]="27" [stroke]="2.2" /></button>
+          <button type="submit" class="mic" [attr.aria-label]="tr('pages.assistant.send')" [disabled]="busy()"><gg-icon [name]="sendIcon" [size]="27" [stroke]="2.2" /></button>
         } @else {
-          <button type="button" class="mic" aria-label="Parler à l’assistant" [disabled]="busy()" (click)="listen()"><gg-icon name="mic" [size]="30" [stroke]="2" /></button>
+          <button type="button" class="mic" [attr.aria-label]="tr('pages.assistant.talkTo')" [disabled]="busy()" (click)="listen()"><gg-icon name="mic" [size]="30" [stroke]="2" /></button>
         }
       </form>
     </div>
   `,
 })
 export class AssistantPage {
+  protected readonly tr = tr;
   protected readonly speech = inject(Speech);
   protected readonly farm = inject(FarmReader);
   private readonly fmt = inject(Format);
@@ -119,7 +122,7 @@ export class AssistantPage {
   private readonly location = inject(Location);
   private readonly qc = inject(QueryClient);
   protected readonly sendIcon: IconName = 'send';
-  protected readonly langs: Array<{ value: SpokenLang; label: string }> = [{ value: 'fr', label: 'Français' }, { value: 'wo', label: 'Wolof' }];
+  protected readonly langs: Array<{ value: SpokenLang; label: string }> = [{ value: 'fr', label: LANGUAGE_NAMES.fr }, { value: 'wo', label: 'Wolof' }, { value: 'ar', label: LANGUAGE_NAMES.ar }];
 
   protected readonly mode = signal<GlobeMode>('rest');
   protected readonly heard = signal('');
@@ -163,7 +166,7 @@ export class AssistantPage {
     this.heard.set('');
     this.byVoice = true;
     this.mode.set('listen');
-    const { text, error } = await this.speech.listen(this.fmt.locale(), (t) => this.heard.set(t), () => this.mode.set('think'));
+    const { text, error } = await this.speech.listen(this.voice(), (t) => this.heard.set(t), () => this.mode.set('think'));
     if (!this.alive || (this.mode() !== 'listen' && this.mode() !== 'think')) return;
     if (text) return this.handle(text);
     this.byVoice = false;
@@ -268,7 +271,12 @@ export class AssistantPage {
   }
 
   private speak(text: string) {
-    return this.speech.say(text.replace(/ · /g, ', ').replace(/ × /g, this.farm.lang() === 'wo' ? ', ' : ' fois ').slice(0, 400), this.fmt.locale());
+    return this.speech.say(text.replace(/ · /g, ', ').replace(/ × /g, this.farm.lang() === 'fr' ? ' fois ' : ', ').slice(0, 400), this.voice());
+  }
+
+  /** Les téléphones nomment leur voix arabe « ar-SA », quel que soit le pays. */
+  private voice(): string {
+    return this.farm.lang() === 'ar' ? 'ar-SA' : this.fmt.locale();
   }
 
   private reason(e: unknown): string {

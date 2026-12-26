@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import type { Housing, UpdateHousingInput } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
-import { LabelPipe } from '../../../core/i18n/i18n';
+import { LabelPipe, tr } from '../../../core/i18n/i18n';
 import { Chips, Icon, PageHeader, Sheet, StateView, Stepper, TextField, type Option } from '../../../shared/ui';
 
 @Component({
@@ -10,7 +10,7 @@ import { Chips, Icon, PageHeader, Sheet, StateView, Stepper, TextField, type Opt
   imports: [Chips, Icon, LabelPipe, PageHeader, Sheet, StateView, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Bâtiments" />
+    <gg-page-header [title]="tr('common.housings')" />
     <div class="page" [class.!pb-40]="session.canWrite()">
       @if (q.data(); as list) {
         <div class="card-flush">
@@ -19,42 +19,43 @@ import { Chips, Icon, PageHeader, Sheet, StateView, Stepper, TextField, type Opt
               <span class="tile"><gg-icon name="house" [size]="21" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ h.name }}</span>
-                <span class="row-sub block tnum">{{ 'housing' | label: h.kind }}, {{ h.occupied }} sur {{ h.capacity }}</span>
+                <span class="row-sub block tnum">{{ tr('pages.housings.line', { kind: 'housing' | label: h.kind, occupied: h.occupied, capacity: h.capacity }) }}</span>
                 <span class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-tile-2" aria-hidden="true"><span class="block h-full rounded-full bg-brand" [style.width.%]="h.capacity ? (h.occupied / h.capacity) * 100 : 0"></span></span>
               </span>
-              @if (h.inMaintenance) { <span class="badge badge-warn">Maintenance</span> }
+              @if (h.inMaintenance) { <span class="badge badge-warn">{{ tr('pages.housings.maintenance') }}</span> }
               @if (session.canWrite()) { <gg-icon name="chevron" [size]="18" color="var(--color-dash)" /> }
             </button>
-          } @empty { <p class="p-4 text-detail">Aucun bâtiment</p> }
+          } @empty { <p class="p-4 text-detail">{{ tr('pages.housings.none') }}</p> }
         </div>
       } @else { <gg-state kind="loading" /> }
     </div>
-    @if (session.canWrite()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="startAdd()">Ajouter un bâtiment</button></div> }
+    @if (session.canWrite()) { <div class="bottom-bar"><button class="btn btn-primary" (click)="startAdd()">{{ tr('pages.housings.add') }}</button></div> }
 
-    <gg-sheet [(open)]="open" [title]="editing()?.name ?? 'Nouveau bâtiment'">
-      <gg-text-field label="Nom" icon="house" [(value)]="name" [maxlength]="80" />
-      <h3 class="label mt-4">Pour quoi</h3>
-      <gg-chips [options]="kinds" [value]="kind()" (valueChange)="kind.set($event ?? 'BROODER')" label="Usage" />
-      <div class="card-flush mt-4"><div class="row"><span class="row-main row-title">Places</span><gg-stepper [(value)]="capacity" [min]="editing()?.occupied || 1" [max]="100000" label="Places" /></div></div>
+    <gg-sheet [(open)]="open" [title]="editing()?.name ?? tr('pages.housings.new')">
+      <gg-text-field [label]="tr('common.name')" icon="house" [(value)]="name" [maxlength]="80" />
+      <h3 class="label mt-4">{{ tr('common.whatFor') }}</h3>
+      <gg-chips [options]="kinds" [value]="kind()" (valueChange)="kind.set($event ?? 'BROODER')" [label]="tr('pages.housings.use')" />
+      <div class="card-flush mt-4"><div class="row"><span class="row-main row-title">{{ tr('pages.load.places') }}</span><gg-stepper [(value)]="capacity" [min]="editing()?.occupied || 1" [max]="100000" [label]="tr('pages.load.places')" /></div></div>
       @if (editing(); as h) {
-        <button class="btn btn-outline mt-3 w-full" [disabled]="update.isPending()" (click)="toggleMaintenance(h)">{{ h.inMaintenance ? 'Remettre en service' : 'Mettre en maintenance' }}</button>
-        <button class="btn btn-primary mt-3 w-full" [disabled]="!name().trim() || update.isPending()" (click)="submitEdit(h)">{{ update.isPending() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+        <button class="btn btn-outline mt-3 w-full" [disabled]="update.isPending()" (click)="toggleMaintenance(h)">{{ h.inMaintenance ? tr('common.backInService') : tr('common.toMaintenance') }}</button>
+        <button class="btn btn-primary mt-3 w-full" [disabled]="!name().trim() || update.isPending()" (click)="submitEdit(h)">{{ update.isPending() ? tr('common.saving') : tr('common.save') }}</button>
         @if (h.occupied === 0) {
           @if (confirmingDelete()) {
-            <p class="error-text mt-4 text-center">Supprimer définitivement ce bâtiment ?</p>
+            <p class="error-text mt-4 text-center">{{ tr('pages.housings.deleteConfirm') }}</p>
             <div class="mt-2 flex gap-2">
-              <button class="btn btn-outline flex-1" (click)="confirmingDelete.set(false)">Annuler</button>
-              <button class="btn btn-danger flex-1" [disabled]="del.isPending()" (click)="submitDelete(h)">{{ del.isPending() ? 'Suppression…' : 'Confirmer' }}</button>
+              <button class="btn btn-outline flex-1" (click)="confirmingDelete.set(false)">{{ tr('common.cancel') }}</button>
+              <button class="btn btn-danger flex-1" [disabled]="del.isPending()" (click)="submitDelete(h)">{{ del.isPending() ? tr('pages.housings.deleting') : tr('common.confirm') }}</button>
             </div>
-          } @else { <button class="btn btn-danger mt-3 w-full" (click)="confirmingDelete.set(true)">Supprimer ce bâtiment</button> }
-        } @else { <p class="hint mt-3 text-center">Il y a {{ h.occupied }} {{ h.occupied > 1 ? 'sujets' : 'sujet' }} dedans : on ne peut pas le supprimer.</p> }
+          } @else { <button class="btn btn-danger mt-3 w-full" (click)="confirmingDelete.set(true)">{{ tr('pages.housings.delete') }}</button> }
+        } @else { <p class="hint mt-3 text-center">{{ tr('pages.housings.occupied', { count: h.occupied }) }}</p> }
       } @else {
-        <button class="btn btn-primary mt-4 w-full" [disabled]="!name().trim() || save.isPending()" (click)="submit()">Ajouter</button>
+        <button class="btn btn-primary mt-4 w-full" [disabled]="!name().trim() || save.isPending()" (click)="submit()">{{ tr('common.add') }}</button>
       }
     </gg-sheet>
   `,
 })
 export class HousingsPage {
+  protected readonly tr = tr;
   protected readonly session = inject(Session);
   protected readonly q = query<Housing[]>(() => ['housings'], () => '/housings');
   protected readonly open = signal(false);
@@ -64,25 +65,25 @@ export class HousingsPage {
   protected readonly name = signal('');
   protected readonly kind = signal<Housing['kind']>('BROODER');
   protected readonly kinds: Option<Housing['kind']>[] = [
-    { value: 'BROODER', label: 'Poussinière' },
-    { value: 'GROWER', label: 'Croissance' },
-    { value: 'BREEDERS', label: 'Reproducteurs' },
-    { value: 'ISOLATION', label: 'Isolement' },
+    { value: 'BROODER', label: tr('pages.housings.brooder') },
+    { value: 'GROWER', label: tr('pages.housings.grower') },
+    { value: 'BREEDERS', label: tr('common.breeders') },
+    { value: 'ISOLATION', label: tr('pages.housings.isolation') },
   ];
 
   protected readonly save = command(
     (api, body: unknown) => api.post('/housings', body),
-    { success: () => 'Bâtiment ajouté' },
+    { success: () => tr('pages.housings.added') },
   );
 
   protected readonly update = command(
     (api, { id, ...body }: UpdateHousingInput & { id: string }) => api.patch(`/housings/${id}`, body),
-    { success: () => 'Bâtiment mis à jour' },
+    { success: () => tr('pages.housings.updated') },
   );
 
   protected readonly del = command(
     (api, id: string) => api.delete(`/housings/${id}`),
-    { success: () => 'Bâtiment supprimé' },
+    { success: () => tr('pages.housings.deleted') },
   );
 
   startAdd() {

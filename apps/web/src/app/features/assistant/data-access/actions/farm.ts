@@ -5,6 +5,7 @@ import {
   BATCH, INCUBATOR, LOT, SAID, batchChoices, breedChoices, breedName, coded, dayField, fixed, housingChoices, incubatorChoices, lotChoices, lots, notFuture, oneBatch, poolChoices, pools,
 } from './common';
 import { numbers } from '../words';
+import { serverText } from '../../../../core/i18n/server-text';
 
 const n = (v: Values, key: string) => Number(v[key] ?? 0);
 const has = (said: string, ...all: RegExp[]) => all.every((r) => r.test(said));
@@ -292,7 +293,7 @@ const death: Action = {
     { key: 'where', kind: 'choice', ask: 'ask.deathWhere', none: 'none.lot', noun: LOT, from: (_v, farm) => animalChoices(farm) },
     { key: 'quantity', kind: 'count', ask: 'ask.dead' },
     { key: 'sex', kind: 'choice', ask: 'ask.sex', none: 'none.lot', when: (v) => isPool(v, 'where'), from: async (_v, farm) => sexChoices(farm) },
-    { key: 'cause', kind: 'choice', ask: 'ask.why', none: 'none.lot', when: (v) => !isPool(v, 'where'), otherwise: () => null, from: async () => CAUSES.map(([value, said]) => ({ value, label: value, said })) },
+    { key: 'cause', kind: 'choice', ask: 'ask.why', none: 'none.lot', when: (v) => !isPool(v, 'where'), otherwise: () => null, from: async () => CAUSES.map(([value, said]) => ({ value, label: serverText(value), said })) },
     dayField,
   ],
   async prepare(v, farm) {
@@ -434,7 +435,7 @@ const sick: Action = {
   heard: (s) => /\b(malades?|maladie|feebar|febar|tousse[a-z]*|diarrhee|boite[a-z]*|tawat)\b/.test(s),
   fields: [
     { key: 'where', kind: 'choice', ask: 'ask.deathWhere', none: 'none.lot', noun: LOT, from: (_v, farm) => animalChoices(farm) },
-    { key: 'sign', kind: 'choice', free: true, ask: 'ask.sign', none: 'none.lot', from: async () => SIGNS.map(([value, said]) => ({ value, label: value, said })) },
+    { key: 'sign', kind: 'choice', free: true, ask: 'ask.sign', none: 'none.lot', from: async () => SIGNS.map(([value, said]) => ({ value, label: serverText(value), said })) },
     dayField,
   ],
   async prepare(v, farm) {
@@ -442,12 +443,12 @@ const sick: Action = {
     if (late) return late;
     const label = (await animalChoices(farm)).find((c) => c.value === v['where'])?.label.split(' · ')[0] ?? '';
     const sign = String(v['sign']).replace(/^new:/, '').slice(0, 80);
-    return { title: farm.say('sick.title', { name: label }), lines: [sign, farm.day(String(v['date']))], path: '/health/episodes', body: { target: { kind: isPool(v, 'where') ? 'BREEDER_POOL' : 'LOT', ref: refOf(v, 'where') }, startedOn: v['date'], symptoms: [sign] }, done: farm.say('sick.done') };
+    return { title: farm.say('sick.title', { name: label }), lines: [serverText(sign), farm.day(String(v['date']))], path: '/health/episodes', body: { target: { kind: isPool(v, 'where') ? 'BREEDER_POOL' : 'LOT', ref: refOf(v, 'where') }, startedOn: v['date'], symptoms: [sign] }, done: farm.say('sick.done') };
   },
 };
 
 const episodes = (farm: Farm) => farm.get<HealthEpisode[]>('/health/episodes', { state: 'open' });
-const episodeField = { key: 'episode', kind: 'choice' as const, ask: 'ask.episode', none: 'none.episode', from: async (_v: Values, farm: Farm) => (await episodes(farm)).map((e) => ({ value: e.id, label: `${e.target.label} · ${e.symptoms[0] ?? ''}`, names: [e.target.label] })) };
+const episodeField = { key: 'episode', kind: 'choice' as const, ask: 'ask.episode', none: 'none.episode', from: async (_v: Values, farm: Farm) => (await episodes(farm)).map((e) => ({ value: e.id, label: `${serverText(e.target.label)} · ${e.symptoms[0] ?? ''}`, names: [e.target.label] })) };
 
 /** Le produit et la dose sont ceux que la personne dit : l'assistant n'en propose jamais (ADR 0008). */
 const treat: Action = {
@@ -473,7 +474,7 @@ const healed: Action = {
   fields: [episodeField, dayField],
   async prepare(v, farm) {
     const e = (await episodes(farm)).find((x) => x.id === v['episode'])!;
-    return { title: farm.say('healed.title', { name: e.target.label }), lines: [e.symptoms.join(', '), farm.day(String(v['date']))], path: `/health/episodes/${e.id}/close`, body: { date: v['date'] }, done: farm.say('healed.done') };
+    return { title: farm.say('healed.title', { name: serverText(e.target.label) }), lines: [e.symptoms.map(serverText).join(', '), farm.day(String(v['date']))], path: `/health/episodes/${e.id}/close`, body: { date: v['date'] }, done: farm.say('healed.done') };
   },
 };
 

@@ -85,7 +85,7 @@ Règles **obligatoires** pour tout le code de Ngunu gui. Chaque règle a un iden
 
 | ID | Règle |
 | -- | ----- |
-| C-L-1 | Aucune chaîne d'interface en dur : clés Transloco `feature.ecran.element` (ex. `laying.form.collected`), pluriels ICU. |
+| C-L-1 | Aucune chaîne d'interface en dur : `tr('pages.ecran.element')`, jamais dans une constante de module ; un pluriel passe `count`. Chaque clé existe en français et en arabe, chaque texte du serveur affiché passe par `serverText`. Classes logiques (`ms-`, `pe-`, `start-`, `text-start`) plutôt que gauche/droite. |
 | C-L-2 | Aucune devise, fuseau, indicatif, format de date ou moyen de paiement en dur (architecture/09). |
 | C-L-3 | Formatage par `Intl` avec la locale de l'élevage ; dates métier via `Clock`/`libs/domain/time`. |
 | C-L-4 | Téléphones : E.164 en base, `libphonenumber-js` pour la saisie et l'affichage. |

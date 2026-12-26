@@ -28,6 +28,7 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Numéro bloqué                 | `BlockedPhone`          | `blocked_phones`       | —                   | Numéro qui ne peut plus publier |
 | Réglages des annonces         | `AdSettings`            | `ad_settings`          | —                   | Prix du mois, durées, paiement, photos, rappel |
 | Catégorie                     | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons, matériel avicole (`EQUIPMENT`)… |
+| Langue de l’application       | `Language`              | —                      | `fr`, `ar`          | Langue des écrans, choisie sur l’appareil ; `SpokenLang` pour l’assistant (`fr`, `wo`, `ar`) |
 | Langue du site d’annonces     | `MarketLanguage`        | `classified_ads.language` | `fr`, `ar`       | Langue choisie par le lecteur ; sur une annonce, celle des messages au vendeur. Nom arabe d’une catégorie : `labelAr` |
 | Journée du site               | `MarketDay`             | `market_days`          | —                   | Vues et numéros demandés, par jour et par catégorie |
 | Message reçu                  | `MarketMessage`         | `market_messages`      | —                   | Message envoyé à la plateforme depuis la page d’aide |

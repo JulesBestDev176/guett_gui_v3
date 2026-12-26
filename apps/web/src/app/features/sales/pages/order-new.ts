@@ -6,52 +6,54 @@ import { command, query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Art, Chips, DateField, ForecastChip, MoneyField, PageHeader, Stepper, TextField, type Option } from '../../../shared/ui';
 import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery, methodsQuery } from '../data-access/sales';
+import { tr } from '../../../core/i18n/i18n';
+import { serverText } from '../../../core/i18n/server-text';
 
 @Component({
   selector: 'gg-order-new',
   imports: [RouterLink, Art, Chips, DateField, ForecastChip, MoneyField, PageHeader, Stepper, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Nouvelle commande" />
+    <gg-page-header [title]="tr('common.newOrder')" />
     <div class="page !pb-40">
-      <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Produit">
-        <button type="button" role="radio" class="choice !items-center !py-3 !text-center" [attr.aria-checked]="kind() === 'eggs'" (click)="setKind('eggs')"><gg-art name="eggs" [size]="58" /><b>Œufs</b></button>
-        <button type="button" role="radio" class="choice !items-center !py-3 !text-center" [attr.aria-checked]="kind() === 'birds'" (click)="setKind('birds')"><gg-art name="chicks" [size]="58" /><b>Poussins et poulets</b></button>
+      <div class="grid grid-cols-2 gap-2.5" role="radiogroup" [attr.aria-label]="tr('common.product')">
+        <button type="button" role="radio" class="choice !items-center !py-3 !text-center" [attr.aria-checked]="kind() === 'eggs'" (click)="setKind('eggs')"><gg-art name="eggs" [size]="58" /><b>{{ tr('common.eggs') }}</b></button>
+        <button type="button" role="radio" class="choice !items-center !py-3 !text-center" [attr.aria-checked]="kind() === 'birds'" (click)="setKind('birds')"><gg-art name="chicks" [size]="58" /><b>{{ tr('common.chicksAndChickens') }}</b></button>
       </div>
 
-      <h2 class="label mt-5">Race</h2>
-      <gg-chips [options]="breedOptions()" [(value)]="breedId" label="Race" />
+      <h2 class="label mt-5">{{ tr('common.breed') }}</h2>
+      <gg-chips [options]="breedOptions()" [(value)]="breedId" [label]="tr('common.breed')" />
 
-      <h2 class="label mt-5">Lequel</h2>
+      <h2 class="label mt-5">{{ tr('pages.orderNew.which') }}</h2>
       @if (enrichedArticles().length) {
-        <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Article">
+        <div class="grid grid-cols-2 gap-2.5" role="radiogroup" [attr.aria-label]="tr('common.item')">
           @for (a of enrichedArticles(); track a.key) {
-            <button type="button" role="radio" class="choice" [attr.aria-checked]="articleKey() === a.key" (click)="articleKey.set(a.key)"><b>{{ a.product === 'HATCHING_EGG' ? 'À couver' : a.product === 'TABLE_EGG' ? 'À manger' : a.label }}</b><span class="hint tnum">{{ fmt.money(a.unitPriceMinor) }}</span></button>
+            <button type="button" role="radio" class="choice" [attr.aria-checked]="articleKey() === a.key" (click)="articleKey.set(a.key)"><b>{{ a.product === 'HATCHING_EGG' ? tr('common.toHatch') : a.product === 'TABLE_EGG' ? tr('common.toEat') : a.label }}</b><span class="hint tnum">{{ fmt.money(a.unitPriceMinor) }}</span></button>
           }
         </div>
-      } @else { <p class="hint">Aucun prix pour cette race. <a routerLink="/ventes/prix" class="font-semibold text-brand-text underline">Fixer un prix</a></p> }
+      } @else { <p class="hint">{{ tr('pages.orderNew.noPrice') }} <a routerLink="/ventes/prix" class="font-semibold text-brand-text underline">{{ tr('pages.orderNew.setPrice') }}</a></p> }
 
       @if (kind() === 'birds') {
         @if (lotSources().length) {
-          <h2 class="label mt-5">Dans les lots</h2>
+          <h2 class="label mt-5">{{ tr('pages.orderNew.inLots') }}</h2>
           <div class="card-flush">
             @for (s of lotSources(); track s.id) {
               <div class="row">
                 <span class="tile"><gg-art name="chick" [size]="30" /></span>
-                <span class="row-main"><span class="row-title block">{{ s.label }}</span><span class="row-sub block tnum">{{ s.available }} disponibles</span></span>
+                <span class="row-main"><span class="row-title block">{{ s.label }}</span><span class="row-sub block tnum">{{ tr('pages.orderNew.available', { available: s.available }) }}</span></span>
                 <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.available" [label]="s.label" />
               </div>
             }
           </div>
         }
         @if (batchSources().length) {
-          <h2 class="label mt-5">Éclosions à venir</h2>
+          <h2 class="label mt-5">{{ tr('pages.orderNew.comingHatches') }}</h2>
           <div class="card-flush !border-dashed !border-dash">
             @for (s of batchSources(); track s.id) {
               <div class="row" [class.opacity-50]="s.locked">
                 <span class="row-main">
                   <span class="row-title block">{{ s.label }}</span>
-                  <span class="row-sub block">{{ s.locked ? 'Prenez d’abord tout le chargement précédent' : '≈ ' + s.available + ' vers le ' + fmt.day(s.date, { relative: false }) }}</span>
+                  <span class="row-sub block">{{ s.locked ? tr('pages.orderNew.takePrevious') : tr('pages.orderNew.around', { available: s.available, date: fmt.day(s.date, { relative: false }) }) }}</span>
                   @if (!s.locked) { <gg-forecast /> }
                 </span>
                 <gg-stepper [value]="sel(s.id)" (valueChange)="setSel(s.id, $event)" [min]="0" [max]="s.locked ? 0 : s.available" [label]="s.label" />
@@ -59,57 +61,59 @@ import { articlesFrom, bracketsQuery, breedsQuery, channelsQuery, customersQuery
             }
           </div>
         }
-        @if (!lotSources().length && !batchSources().length && article()) { <p class="hint mt-4">Aucun lot ni éclosion disponible pour cet article.</p> }
+        @if (!lotSources().length && !batchSources().length && article()) { <p class="hint mt-4">{{ tr('pages.orderNew.nothing') }}</p> }
         @if (showSex() && totalQty() > 0) {
-          <h2 class="label mt-5">Sexe</h2>
-          <gg-chips [options]="sexes" [value]="sex()" (valueChange)="sex.set($event ?? 'MIXED')" label="Sexe" />
+          <h2 class="label mt-5">{{ tr('common.sex') }}</h2>
+          <gg-chips [options]="sexes" [value]="sex()" (valueChange)="sex.set($event ?? 'MIXED')" [label]="tr('common.sex')" />
         }
       } @else {
-        <div class="mt-5"><gg-stepper size="lg" [(value)]="qty" [min]="1" label="Quantité" /></div>
+        <div class="mt-5"><gg-stepper size="lg" [(value)]="qty" [min]="1" [label]="tr('common.quantity')" /></div>
       }
 
       @if (hasBatchSelection()) {
-        <div class="card mt-4 flex items-center justify-between gap-3 !border-dashed !border-dash"><span class="font-semibold">Livraison le {{ fmt.day(derivedDate(), { relative: false }) }}</span><gg-forecast /></div>
+        <div class="card mt-4 flex items-center justify-between gap-3 !border-dashed !border-dash"><span class="font-semibold">{{ tr('pages.orderNew.deliveryOn', { date: fmt.day(derivedDate(), { relative: false }) }) }}</span><gg-forecast /></div>
       } @else {
-        <gg-date-field class="mt-4" label="Le client les veut pour le" [value]="wantedOn()" (valueChange)="wantedOn.set($any($event))" [min]="fmt.today()" />
+        <gg-date-field class="mt-4" [label]="tr('common.wantedFor')" [value]="wantedOn()" (valueChange)="wantedOn.set($any($event))" [min]="fmt.today()" />
       }
 
-      <h2 class="section-title">Client</h2>
-      <gg-chips [options]="whoOptions" [value]="who()" (valueChange)="who.set($event ?? 'known')" label="Client" />
+      <h2 class="section-title">{{ tr('common.customer') }}</h2>
+      <gg-chips [options]="whoOptions" [value]="who()" (valueChange)="who.set($event ?? 'known')" [label]="tr('common.customer')" />
       @if (who() === 'known') {
-        <gg-text-field class="mt-3" label="Nom ou téléphone" icon="search" [(value)]="search" />
-        <div class="mt-2.5 flex flex-col gap-2.5" role="radiogroup" aria-label="Clients">
+        <gg-text-field class="mt-3" [label]="tr('common.nameOrPhone')" icon="search" [(value)]="search" />
+        <div class="mt-2.5 flex flex-col gap-2.5" role="radiogroup" [attr.aria-label]="tr('common.customers')">
           @for (c of shownCustomers(); track c.id) {
             <button type="button" role="radio" class="choice !flex-row !items-center gap-3" [attr.aria-checked]="customerId() === c.id" (click)="customerId.set(c.id)">
-              <span class="min-w-0 flex-1"><b class="block truncate">{{ c.name }}</b><span class="hint block">{{ c.phone ?? 'Sans téléphone' }}</span></span>
-              @if (c.balanceMinor > 0) { <span class="hint tnum shrink-0">doit {{ fmt.amount(c.balanceMinor) }}</span> }
+              <span class="min-w-0 flex-1"><b class="block truncate">{{ serverText(c.name) }}</b><span class="hint block">{{ c.phone ? fmt.ltr(c.phone) : tr('common.noPhone') }}</span></span>
+              @if (c.balanceMinor > 0) { <span class="hint tnum shrink-0">{{ tr('pages.orderNew.owes', { amount: fmt.amount(c.balanceMinor) }) }}</span> }
             </button>
-          } @empty { <p class="hint">Aucun client trouvé.</p> }
+          } @empty { <p class="hint">{{ tr('pages.orderNew.notFound') }}</p> }
         </div>
       } @else {
-        <gg-text-field class="mt-3" label="Nom" icon="user" [(value)]="newName" />
-        <gg-text-field class="mt-3" label="Téléphone, facultatif" icon="phone" type="tel" inputmode="tel" [(value)]="newPhone" />
-        <h3 class="label mt-4">Comment vous a-t-il connu</h3>
-        <gg-chips [options]="channelOptions()" [(value)]="channelId" label="Comment vous a-t-il connu" />
+        <gg-text-field class="mt-3" [label]="tr('common.name')" icon="user" [(value)]="newName" />
+        <gg-text-field class="mt-3" [label]="tr('common.phoneOptional')" icon="phone" type="tel" inputmode="tel" [(value)]="newPhone" />
+        <h3 class="label mt-4">{{ tr('common.howKnown') }}</h3>
+        <gg-chips [options]="channelOptions()" [(value)]="channelId" [label]="tr('common.howKnown')" />
       }
 
-      <h2 class="section-title">Avance</h2>
-      <gg-chips [options]="depositOptions" [(value)]="deposit" label="Avance" />
-      @if (deposit() === -1) { <gg-money-field class="mt-3" label="Avance reçue" [(value)]="otherDeposit" /> }
+      <h2 class="section-title">{{ tr('pages.orderNew.advance') }}</h2>
+      <gg-chips [options]="depositOptions" [(value)]="deposit" [label]="tr('pages.orderNew.advance')" />
+      @if (deposit() === -1) { <gg-money-field class="mt-3" [label]="tr('pages.orderNew.advanceReceived')" [(value)]="otherDeposit" /> }
       @if (depositMinor()) {
-        <h3 class="label mt-4">Payée avec</h3>
-        <gg-chips [options]="methodOptions()" [(value)]="methodId" label="Payée avec" />
+        <h3 class="label mt-4">{{ tr('pages.orderNew.paidWith') }}</h3>
+        <gg-chips [options]="methodOptions()" [(value)]="methodId" [label]="tr('pages.orderNew.paidWith')" />
       }
       <div class="card mt-4">
         <div class="flex items-baseline justify-between"><span>{{ effectiveQty() }} × {{ unit() !== null ? fmt.money(unit()) : '—' }}</span><b class="tnum text-[17px]">{{ fmt.money(total()) }}</b></div>
-        <div class="mt-2.5 flex items-baseline justify-between border-t border-line pt-2.5"><span>Reste à payer</span><b class="tnum text-[20px] text-brand-text">{{ depositMinor() && total() === depositMinor() ? 'Rien' : fmt.money(total() - depositMinor()) }}</b></div>
+        <div class="mt-2.5 flex items-baseline justify-between border-t border-line pt-2.5"><span>{{ tr('common.leftToPay') }}</span><b class="tnum text-[20px] text-brand-text">{{ depositMinor() && total() === depositMinor() ? tr('common.nothingWord') : fmt.money(total() - depositMinor()) }}</b></div>
       </div>
-      @if (depositMinor() > total()) { <p class="error-text" role="alert">L’avance dépasse le total.</p> }
+      @if (depositMinor() > total()) { <p class="error-text" role="alert">{{ tr('pages.orderNew.advanceTooBig') }}</p> }
     </div>
-    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!valid() || save.isPending()" (click)="submit()">Enregistrer {{ fmt.money(total()) }}</button></div>
+    <div class="bottom-bar"><button class="btn btn-primary" [disabled]="!valid() || save.isPending()" (click)="submit()">{{ tr('common.saveAmount', { amount: fmt.money(total()) }) }}</button></div>
   `,
 })
 export class OrderNewPage {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   protected readonly fmt = inject(Format);
   private readonly router = inject(Router);
 
@@ -117,8 +121,8 @@ export class OrderNewPage {
   readonly client = input<string>();
 
   protected readonly kind = signal<'eggs' | 'birds'>('birds');
-  protected readonly whoOptions: Option<'known' | 'new'>[] = [{ value: 'known', label: 'Déjà client' }, { value: 'new', label: 'Nouveau' }];
-  protected readonly sexes: Option<'MIXED' | 'MALE' | 'FEMALE'>[] = [{ value: 'MIXED', label: 'Mixte' }, { value: 'MALE', label: 'Mâles' }, { value: 'FEMALE', label: 'Femelles' }];
+  protected readonly whoOptions: Option<'known' | 'new'>[] = [{ value: 'known', label: tr('pages.orderNew.existing') }, { value: 'new', label: tr('pages.orderNew.new') }];
+  protected readonly sexes: Option<'MIXED' | 'MALE' | 'FEMALE'>[] = [{ value: 'MIXED', label: tr('pages.orderNew.mixed') }, { value: 'MALE', label: tr('pages.orderNew.males') }, { value: 'FEMALE', label: tr('pages.orderNew.females') }];
   protected readonly who = signal<'known' | 'new'>('known');
   protected readonly search = signal('');
   protected readonly customerId = linkedSignal<string | null>(() => this.client() ?? null);
@@ -189,7 +193,7 @@ export class OrderNewPage {
     const sel = this.selections();
     const sorted = (this.batchesQuery.data() ?? [])
       .filter((b) => b.breedId === this.breedId() && b.status === 'INCUBATING')
-      .map((b) => ({ id: b.id, label: `Chargement ${b.code}`, available: Math.max(0, (b.expectedChicks?.value ?? 0) - b.reservedChicks), date: b.calendar.transferOn as LocalDate }))
+      .map((b) => ({ id: b.id, label: tr('pages.orderNew.batch', { code: b.code }), available: Math.max(0, (b.expectedChicks?.value ?? 0) - b.reservedChicks), date: b.calendar.transferOn as LocalDate }))
       .filter((b) => b.available > 0)
       .sort((a, b) => (a.date < b.date ? -1 : 1));
     // FIFO : le chargement i est disponible seulement si les i-1 précédents sont entièrement alloués.
@@ -227,7 +231,7 @@ export class OrderNewPage {
   protected readonly effectiveQty = computed(() => this.kind() === 'birds' ? this.totalQty() : this.qty());
   protected readonly unit = computed(() => this.price.data()?.unitPriceMinor ?? null);
   protected readonly total = computed(() => (this.unit() ?? 0) * this.effectiveQty());
-  protected readonly depositOptions: Option<number | null>[] = [{ value: 0, label: 'Aucune' }, { value: 1, label: 'Tout payé' }, { value: -1, label: 'Une partie' }];
+  protected readonly depositOptions: Option<number | null>[] = [{ value: 0, label: tr('pages.orderNew.noneAdvance') }, { value: 1, label: tr('pages.orderNew.allPaid') }, { value: -1, label: tr('pages.orderNew.part') }];
   protected readonly depositMinor = computed(() => (this.deposit() === 1 ? this.total() : this.deposit() === -1 ? (this.fmt.parseMoney(this.otherDeposit()) ?? 0) : 0));
   private readonly picked = query<Customer>(() => ['customer', this.client()], () => (this.client() ? `/customers/${this.client()}` : null), () => ({ includeOrders: false }));
   /** Le client venu de sa fiche reste visible, même hors des premiers résultats. */
@@ -242,8 +246,8 @@ export class OrderNewPage {
     return (bracket?.minDays ?? 0) >= 60;
   });
   protected readonly breedOptions = computed<Option<string | null>[]>(() => (this.breeds.data() ?? []).map((b) => ({ value: b.id, label: b.name })));
-  protected readonly channelOptions = computed<Option<string | null>[]>(() => (this.channels.data() ?? []).filter((c) => c.active).map((c) => ({ value: c.id, label: c.label })));
-  protected readonly methodOptions = computed<Option<string | null>[]>(() => (this.methods.data() ?? []).filter((m) => m.active).map((m) => ({ value: m.id, label: m.label })));
+  protected readonly channelOptions = computed<Option<string | null>[]>(() => (this.channels.data() ?? []).filter((c) => c.active).map((c) => ({ value: c.id, label: serverText(c.label) })));
+  protected readonly methodOptions = computed<Option<string | null>[]>(() => (this.methods.data() ?? []).filter((m) => m.active).map((m) => ({ value: m.id, label: serverText(m.label) })));
   protected readonly valid = computed(() => {
     const clientOk = this.who() === 'known' ? !!this.customerId() : !!this.newName().trim();
     const qtyOk = this.effectiveQty() > 0;
@@ -251,7 +255,7 @@ export class OrderNewPage {
       && this.depositMinor() <= this.total() && (this.deposit() !== -1 || this.depositMinor() > 0);
   });
 
-  protected readonly save = command((api, body: unknown) => api.post<Order>('/orders', body), { success: (o) => `Commande ${o.code} enregistrée` });
+  protected readonly save = command((api, body: unknown) => api.post<Order>('/orders', body), { success: (o) => tr('pages.orderNew.done', { code: o.code }) });
 
   /** Quantité choisie pour une source. */
   sel(id: string): number { return this.selections()[id] ?? 0; }

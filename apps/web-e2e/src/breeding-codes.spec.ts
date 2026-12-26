@@ -22,7 +22,7 @@ test.describe('Races et groupe de reproducteurs', () => {
     await expect(page.getByText('Race enregistrée')).toBeVisible();
 
     await page.goto('/reproducteurs');
-    await expect(page.getByRole('link', { name: /Sussex.*0 coqs · 0 poules/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Sussex.*0 coq · 0 poule/ })).toBeVisible();
   });
 
   test('sans race, l’ajout de reproducteurs ne peut pas être validé', async ({ page }) => {

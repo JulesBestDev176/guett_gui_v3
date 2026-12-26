@@ -11,6 +11,9 @@ const ARTWORK: Partial<Record<IconName, string>> = {
   chick: 'icons/gg/chick.png',
 };
 
+/** Pictogrammes qui montrent une direction de lecture. */
+const POINTING: IconName[] = ['back', 'chevron', 'send', 'logout', 'truck'];
+
 /**
  * Pictogramme à trait. `badge` ajoute la pastille « + » verte ou « − » rouge
  * (convention de la maquette : ajouter / retirer ou perdre).
@@ -18,7 +21,7 @@ const ARTWORK: Partial<Record<IconName, string>> = {
 @Component({
   selector: 'gg-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'relative inline-flex shrink-0', '[attr.aria-hidden]': 'label() ? null : "true"', '[attr.role]': 'label() ? "img" : null', '[attr.aria-label]': 'label()' },
+  host: { class: 'relative inline-flex shrink-0', '[class.flip]': 'pointing()', '[attr.aria-hidden]': 'label() ? null : "true"', '[attr.role]': 'label() ? "img" : null', '[attr.aria-label]': 'label()' },
   template: `
     @if (artwork(); as src) {
       <span class="gg-art" [style.width.px]="size()" [style.height.px]="size()" [style.background]="color()" [style.--gg-art]="'url(' + src + ')'" aria-hidden="true"></span>
@@ -30,7 +33,7 @@ const ARTWORK: Partial<Record<IconName, string>> = {
     }
     @if (badge(); as b) {
       <span class="absolute flex items-center justify-center rounded-full border-[2.5px] border-white"
-        [style.width.px]="badgeSize()" [style.height.px]="badgeSize()" [style.right.px]="-badgeSize() / 3" [style.bottom.px]="-badgeSize() / 4"
+        [style.width.px]="badgeSize()" [style.height.px]="badgeSize()" [style.inset-inline-end.px]="-badgeSize() / 3" [style.bottom.px]="-badgeSize() / 4"
         [style.background]="b === 'plus' || b === 'ok' ? 'var(--color-good)' : b === 'warn' ? 'var(--color-soon)' : 'var(--color-bad)'">
         <svg [attr.width]="badgeSize() * 0.66" [attr.height]="badgeSize() * 0.66" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path [attr.d]="badgePath()" />
@@ -47,6 +50,8 @@ export class Icon {
   readonly badge = input<'plus' | 'minus' | 'ok' | 'warn' | 'bad' | null>(null);
   readonly label = input<string | null>(null);
 
+  /** Se retourne quand l'écran se lit de droite à gauche. */
+  protected readonly pointing = computed(() => POINTING.includes(this.name()));
   protected readonly d = computed(() => ICONS[this.name()]);
   protected readonly artwork = computed(() => (this.size() >= 32 ? (ARTWORK[this.name()] ?? null) : null));
   protected readonly badgeSize = computed(() => Math.round(this.size() * 0.6));

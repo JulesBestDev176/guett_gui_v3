@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model, viewChild } from '@angular/core';
 import { Format } from '../../core/format/format';
+import { tr } from '../../core/i18n/i18n';
 
 let nextId = 0;
 
@@ -21,14 +22,15 @@ let nextId = 0;
         <span class="text-[17px] font-bold" aria-hidden="true">{{ fmt.currency().displaySymbol }}</span>
       </div>
     </div>
-    @if (value() && fmt.parseMoney(value()) === null) { <p class="error-text" role="alert">Écrivez un montant en chiffres.</p> }
+    @if (value() && fmt.parseMoney(value()) === null) { <p class="error-text" role="alert">{{ tr('pages.moneyField.digits') }}</p> }
     @else if (hint()) { <p class="hint mt-2 text-center">{{ hint() }}</p> }
   `,
 })
 export class MoneyField {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   readonly value = model('');
-  readonly label = input('Montant');
+  readonly label = input(tr('common.amount'));
   readonly hint = input<string | null>(null);
   readonly fieldId = input(`money-${++nextId}`);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');

@@ -7,6 +7,8 @@ import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
 import { Art, AuditMeta, Chips, DateField, Icon, PageHeader, SelectField, Sheet, StateView, Stepper, TextField, type Option } from '../../../shared/ui';
+import { tr } from '../../../core/i18n/i18n';
+import { serverText } from '../../../core/i18n/server-text';
 
 type ExitSex = 'MALE' | 'FEMALE' | 'MIXED';
 type ExitType = 'DEATH' | 'SALE' | 'CULLED';
@@ -20,23 +22,23 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
     <div class="page">
       @if (q.data(); as p) {
         <section class="hero">
-          @if (p.noMale) { <span class="hero-tag hero-tag-soon">Sans coq</span> }
+          @if (p.noMale) { <span class="hero-tag hero-tag-soon">{{ tr('common.noRooster') }}</span> }
           @else if (p.ratioStatus && p.ratioStatus !== 'OK') { <span class="hero-tag hero-tag-soon">{{ ratioLabel(p) }}</span> }
           <gg-art name="hens" [size]="84" class="hero-art" />
-          <p class="hero-value">{{ p.total }} <small>sujet{{ p.total > 1 ? 's' : '' }}</small></p>
-          <p class="hero-sub">{{ p.males }} coq{{ p.males > 1 ? 's' : '' }} et {{ p.females }} poule{{ p.females > 1 ? 's' : '' }}</p>
+          <p class="hero-value">{{ p.total }} <small>{{ tr('common.birdsWord', { count: p.total }) }}</small></p>
+          <p class="hero-sub">{{ tr('common.both', { males: tr('count.rooster', { count: p.males }), females: tr('count.hen', { count: p.females }) }) }}</p>
         </section>
         @if (session.canWrite()) {
           <div class="actions">
-            <a routerLink="/oeufs/ponte" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="egg" [size]="21" /></span>Ponte</a>
-            <button type="button" class="action" (click)="openAdd()"><span class="tile"><gg-icon name="plus" [size]="21" /></span>Ajouter</button>
-            <button type="button" class="action" (click)="openExit()"><span class="tile"><gg-icon name="minus" [size]="21" /></span>Sortie</button>
-            <a routerLink="/sante/episodes/nouveau" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="heart" [size]="21" /></span>Problème</a>
+            <a routerLink="/oeufs/ponte" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="egg" [size]="21" /></span>{{ tr('common.laying') }}</a>
+            <button type="button" class="action" (click)="openAdd()"><span class="tile"><gg-icon name="plus" [size]="21" /></span>{{ tr('common.add') }}</button>
+            <button type="button" class="action" (click)="openExit()"><span class="tile"><gg-icon name="minus" [size]="21" /></span>{{ tr('pages.pool.exit') }}</button>
+            <a routerLink="/sante/episodes/nouveau" [queryParams]="{ groupe: p.id }" class="action"><span class="tile"><gg-icon name="heart" [size]="21" /></span>{{ tr('common.problem') }}</a>
           </div>
         }
-        @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />Pas de coq : les œufs ne donneront pas de poussins.</p> }
+        @if (p.noMale) { <p class="alert alert-info mt-3"><gg-icon name="info" [size]="20" />{{ tr('pages.pool.noRooster') }}</p> }
 
-        <h2 class="section-title">Ponte de la semaine</h2>
+        <h2 class="section-title">{{ tr('common.weekLaying') }}</h2>
         <div class="card !px-0 !pb-0">
           <ul class="week">
             @for (d of week(); track d.date) {
@@ -46,94 +48,96 @@ type ExitType = 'DEATH' | 'SALE' | 'CULLED';
         </div>
 
         @if (p.males) {
-          <h2 class="section-title">Équilibre</h2>
+          <h2 class="section-title">{{ tr('pages.pool.balance') }}</h2>
           <dl class="facts !mt-0">
-            <div><dt>Poules par coq</dt><dd>{{ fmt.number(p.females / p.males, 1) }}</dd></div>
-            @if (ratioLabel(p); as r) { <div><dt>Avis</dt><dd>{{ r }}</dd></div> }
+            <div><dt>{{ tr('common.hensPerRooster') }}</dt><dd>{{ fmt.number(p.females / p.males, 1) }}</dd></div>
+            @if (ratioLabel(p); as r) { <div><dt>{{ tr('pages.pool.advice') }}</dt><dd>{{ r }}</dd></div> }
           </dl>
         }
 
-        <h2 class="section-title">Historique</h2>
+        <h2 class="section-title">{{ tr('common.history') }}</h2>
         <div class="card-flush">
           @for (e of p.events; track e.id) {
-            <button type="button" class="row w-full text-left" [disabled]="!session.canWrite()" (click)="openEdit(e)">
+            <button type="button" class="row w-full text-start" [disabled]="!session.canWrite()" (click)="openEdit(e)">
               <span class="tile"><gg-icon [name]="['DEATH', 'SALE', 'CULLED'].includes(e.type) ? 'minus' : 'hen'" [size]="21" /></span>
               <span class="row-main">
-                <span class="row-title block">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ', ' + (e.sex === 'MALE' ? 'coqs' : 'poules') : '' }}{{ e.subGroup ? ', ' + e.subGroup : '' }}{{ e.reason ? ', ' + e.reason : '' }}</span>
-                <span class="row-sub block">{{ fmt.day(e.date) }}, par {{ e.by.name }}</span>
+                <span class="row-title block">{{ eventLabel(e.type) }}{{ e.sex !== 'MIXED' ? ', ' + (e.sex === 'MALE' ? tr('common.roostersWord') : tr('common.hensWord')) : '' }}{{ e.subGroup ? ', ' + e.subGroup : '' }}{{ e.reason ? ', ' + serverText(e.reason) : '' }}</span>
+                <span class="row-sub block">{{ tr('common.dateBy', { date: fmt.day(e.date), name: e.by.name }) }}</span>
                 @if (e.hatchedOn; as birth) {
-                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? 'Âge estimé' : 'Âge' }} : {{ ageLabel(birth) }}</span>
+                  <span class="row-sub block">{{ e.type === 'PURCHASE' ? tr('pages.pool.estimatedAge') : tr('common.age') }} : {{ ageLabel(birth) }}</span>
                 } @else if (e.type === 'PURCHASE' || e.type === 'BORN') {
-                  <span class="row-sub block">Âge non renseigné</span>
+                  <span class="row-sub block">{{ tr('pages.pool.unknownAge') }}</span>
                 }
               </span>
               <b class="tnum" [class.text-bad]="['DEATH', 'SALE', 'CULLED'].includes(e.type)" [class.text-good]="['PURCHASE', 'BORN'].includes(e.type)">
                 {{ ['DEATH', 'SALE', 'CULLED'].includes(e.type) ? '−' : '+' }}{{ e.quantity }}
               </b>
-              <gg-icon name="edit" [size]="16" color="var(--color-dash)" class="ml-1 shrink-0" />
+              <gg-icon name="edit" [size]="16" color="var(--color-dash)" class="ms-1 shrink-0" />
             </button>
           }
-          @empty { <p class="p-4 text-detail">Aucun événement</p> }
+          @empty { <p class="p-4 text-detail">{{ tr('pages.pool.noEvent') }}</p> }
         </div>
         <gg-audit-meta [meta]="p.meta" />
       } @else { <gg-state kind="loading" /> }
     </div>
 
-    <gg-sheet [(open)]="addOpen" title="Ajouter des reproducteurs">
-      <gg-chips [options]="origins" [value]="addType" (valueChange)="addType = $event ?? addType" label="Origine" />
-      <gg-date-field class="mt-3" [label]="addType === 'PURCHASE' ? 'Date d’achat' : 'Date d’éclosion'" [(value)]="addDate" [max]="fmt.today()" />
+    <gg-sheet [(open)]="addOpen" [title]="tr('common.addBreeders')">
+      <gg-chips [options]="origins" [value]="addType" (valueChange)="addType = $event ?? addType" [label]="tr('common.origin')" />
+      <gg-date-field class="mt-3" [label]="addType === 'PURCHASE' ? tr('common.boughtOn') : tr('common.hatchedOn')" [(value)]="addDate" [max]="fmt.today()" />
       @if (addType === 'PURCHASE') {
         <div class="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] gap-2">
-          <gg-text-field label="Âge à l’achat" inputmode="numeric" [value]="purchaseAge === null ? '' : '' + purchaseAge" (valueChange)="purchaseAge = $event.trim() === '' ? null : +$event" [error]="estimatedHatchDate() === null ? 'Un nombre entier' : null" [hint]="purchaseAge === null ? 'Facultatif' : null" />
-          <gg-select-field label="Unité" [options]="ageUnits" [value]="purchaseAgeUnit" (valueChange)="purchaseAgeUnit = $any($event)" />
+          <gg-text-field [label]="tr('common.ageAtPurchase')" inputmode="numeric" [value]="purchaseAge === null ? '' : '' + purchaseAge" (valueChange)="purchaseAge = $event.trim() === '' ? null : +$event" [error]="estimatedHatchDate() === null ? tr('common.wholeNumber') : null" [hint]="purchaseAge === null ? tr('common.optional') : null" />
+          <gg-select-field [label]="tr('common.unit')" [options]="ageUnits" [value]="purchaseAgeUnit" (valueChange)="purchaseAgeUnit = $any($event)" />
         </div>
       }
       <div class="card-flush mt-3">
-        <div class="row"><span class="row-main row-title">Coqs</span><gg-stepper [(value)]="malesToAdd" label="Coqs" /></div>
-        <div class="row"><span class="row-main row-title">Poules</span><gg-stepper [(value)]="femalesToAdd" label="Poules" /></div>
+        <div class="row"><span class="row-main row-title">{{ tr('common.roosters') }}</span><gg-stepper [(value)]="malesToAdd" [label]="tr('common.roosters')" /></div>
+        <div class="row"><span class="row-main row-title">{{ tr('common.hens') }}</span><gg-stepper [(value)]="femalesToAdd" [label]="tr('common.hens')" /></div>
       </div>
       <button class="btn btn-primary mt-4" [disabled]="malesToAdd() + femalesToAdd() < 1 || !addDate || addDate > fmt.today() || (addType === 'PURCHASE' && estimatedHatchDate() === null) || addCmd.isPending()" (click)="add()">
-        {{ addCmd.isPending() ? 'Enregistrement…' : 'Ajouter' }}
+        {{ addCmd.isPending() ? tr('common.saving') : tr('common.add') }}
       </button>
     </gg-sheet>
 
-    <gg-sheet [(open)]="exitOpen" title="Enregistrer une sortie">
-      <gg-chips [options]="exitTypes" [value]="exitType" (valueChange)="exitType = $event ?? exitType" label="Type de sortie" />
+    <gg-sheet [(open)]="exitOpen" [title]="tr('pages.pool.recordExit')">
+      <gg-chips [options]="exitTypes" [value]="exitType" (valueChange)="exitType = $event ?? exitType" [label]="tr('pages.pool.exitType')" />
       <div class="card-flush mt-3">
-        <div class="row"><span class="row-main row-title">Nombre</span><gg-stepper [(value)]="exitQty" [min]="1" label="Nombre" /></div>
+        <div class="row"><span class="row-main row-title">{{ tr('pages.pool.count') }}</span><gg-stepper [(value)]="exitQty" [min]="1" [label]="tr('pages.pool.count')" /></div>
       </div>
-      <gg-select-field class="mt-3" label="Sexe" [options]="sexes" [value]="exitSex" (valueChange)="exitSex = $any($event)" />
-      <gg-date-field class="mt-3" label="Date" [(value)]="exitDate" [max]="fmt.today()" />
-      <gg-text-field class="mt-3" label="Motif" hint="Par exemple : vieillesse, maladie, accident" [maxlength]="500" [(value)]="exitReason" />
+      <gg-select-field class="mt-3" [label]="tr('common.sex')" [options]="sexes" [value]="exitSex" (valueChange)="exitSex = $any($event)" />
+      <gg-date-field class="mt-3" [label]="tr('common.date')" [(value)]="exitDate" [max]="fmt.today()" />
+      <gg-text-field class="mt-3" [label]="tr('common.reason')" [hint]="tr('pages.pool.reasonExample')" [maxlength]="500" [(value)]="exitReason" />
       <button class="btn btn-primary mt-4" [disabled]="!exitDate || exitCmd.isPending()" (click)="exit()">
-        {{ exitCmd.isPending() ? 'Enregistrement…' : 'Enregistrer' }}
+        {{ exitCmd.isPending() ? tr('common.saving') : tr('common.save') }}
       </button>
     </gg-sheet>
 
-    <gg-sheet [(open)]="editOpen" [title]="'Corriger : ' + eventLabel(editEvent()?.type ?? '')">
+    <gg-sheet [(open)]="editOpen" [title]="tr('pages.pool.correctTitle', { type: eventLabel(editEvent()?.type ?? '') })">
       @if (editEvent(); as e) {
-        <p class="hint mb-3">Au départ : {{ e.quantity }} {{ e.sex === 'MALE' ? 'coqs' : e.sex === 'FEMALE' ? 'poules' : 'sujets' }}, {{ fmt.day(e.date) }}{{ e.reason ? ', ' + e.reason : '' }}</p>
-        <gg-date-field label="Date" [(value)]="editDate" [max]="fmt.today()" />
-        <gg-text-field class="mt-3" label="Nombre" inputmode="numeric" [value]="'' + editQty" (valueChange)="editQty = +$event" />
-        <gg-select-field class="mt-3" label="Sexe" [options]="['DEATH', 'SALE', 'CULLED'].includes(e.type) ? sexes : sexes.slice(0, 2)" [value]="editSex" (valueChange)="editSex = $any($event)" />
-        <gg-text-field class="mt-3" label="Motif de la correction" hint="Facultatif" [maxlength]="500" [(value)]="editReason" />
+        <p class="hint mb-3">{{ tr('pages.pool.initially', { quantity: e.quantity, sex: e.sex === 'MALE' ? tr('common.roostersWord') : e.sex === 'FEMALE' ? tr('common.hensWord') : tr('common.birds'), date: fmt.day(e.date), reason: e.reason ? ', ' + serverText(e.reason) : '' }) }}</p>
+        <gg-date-field [label]="tr('common.date')" [(value)]="editDate" [max]="fmt.today()" />
+        <gg-text-field class="mt-3" [label]="tr('pages.pool.count')" inputmode="numeric" [value]="'' + editQty" (valueChange)="editQty = +$event" />
+        <gg-select-field class="mt-3" [label]="tr('common.sex')" [options]="['DEATH', 'SALE', 'CULLED'].includes(e.type) ? sexes : sexes.slice(0, 2)" [value]="editSex" (valueChange)="editSex = $any($event)" />
+        <gg-text-field class="mt-3" [label]="tr('pages.pool.correctionReason')" [hint]="tr('common.optional')" [maxlength]="500" [(value)]="editReason" />
         <button class="btn btn-primary mt-4" [disabled]="!canSaveEdit() || editCmd.isPending()" (click)="saveEdit()">
-          {{ editCmd.isPending() ? 'Enregistrement…' : 'Corriger' }}
+          {{ editCmd.isPending() ? tr('common.saving') : tr('common.correct') }}
         </button>
       }
     </gg-sheet>
   `,
 })
 export class PoolPage {
+  protected readonly tr = tr;
+  protected readonly serverText = serverText;
   protected readonly session = inject(Session);
   protected readonly fmt = inject(Format);
   readonly id = input.required<string>();
   protected readonly q = query<BreederPool>(() => ['breeder-pool', this.id()], () => `/breeder-pools/${this.id()}`);
   private readonly breedsQ = query<Breed[]>(() => ['breeds'], () => '/breeds');
-  protected readonly origins: Option<'PURCHASE' | 'BORN'>[] = [{ value: 'PURCHASE', label: 'Achat' }, { value: 'BORN', label: 'Nés ici' }];
-  protected readonly ageUnits = [{ value: 'days', label: 'Jours' }, { value: 'months', label: 'Mois' }];
-  protected readonly exitTypes: Option<ExitType>[] = [{ value: 'DEATH', label: 'Décès' }, { value: 'SALE', label: 'Vente' }, { value: 'CULLED', label: 'Réforme' }];
-  protected readonly sexes = [{ value: 'MALE', label: 'Coqs' }, { value: 'FEMALE', label: 'Poules' }, { value: 'MIXED', label: 'Les deux' }];
+  protected readonly origins: Option<'PURCHASE' | 'BORN'>[] = [{ value: 'PURCHASE', label: tr('common.purchase') }, { value: 'BORN', label: tr('common.bornHere') }];
+  protected readonly ageUnits = [{ value: 'days', label: tr('common.days') }, { value: 'months', label: tr('common.months') }];
+  protected readonly exitTypes: Option<ExitType>[] = [{ value: 'DEATH', label: tr('common.death') }, { value: 'SALE', label: tr('pages.pool.sale') }, { value: 'CULLED', label: tr('pages.pool.cull') }];
+  protected readonly sexes = [{ value: 'MALE', label: tr('common.roosters') }, { value: 'FEMALE', label: tr('common.hens') }, { value: 'MIXED', label: tr('pages.pool.both') }];
   private readonly laying = query<LayingDay[]>(() => ['eggs', 'laying', 7], () => '/eggs/laying', () => ({ days: 7 }));
   /** Sept derniers jours pour la race du groupe ; un jour sans saisie n'est pas un zéro. */
   protected readonly week = computed(() => {
@@ -144,7 +148,7 @@ export class PoolPage {
     return Array.from({ length: 7 }, (_, i) => {
       const date = addDays(today, i - 6);
       const count = rows.find((d) => d.date === date)?.collected ?? null;
-      const letter = new Intl.DateTimeFormat(this.fmt.locale(), { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+      const letter = new Intl.DateTimeFormat(this.fmt.dateLocale(), { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
       return { date, count, letter, today: date === today, height: count === null ? 2 : Math.max(4, Math.round((count / max) * 62)) };
     });
   });
@@ -170,32 +174,32 @@ export class PoolPage {
 
   protected readonly addCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/add`, body),
-    { success: () => 'Ajouté' },
+    { success: () => tr('common.added') },
   );
   protected readonly exitCmd = command(
     (api, body: object) => api.post(`/breeder-pools/${this.id()}/exits`, body),
-    { success: () => 'Sortie enregistrée' },
+    { success: () => tr('pages.pool.exitSaved') },
   );
   protected readonly editCmd = command(
     (api, body: object) => api.patch(`/breeder-pools/${this.id()}/events/${this.editEvent()?.id}`, body),
-    { success: () => 'Événement corrigé' },
+    { success: () => tr('pages.pool.eventCorrected') },
   );
 
   ratioLabel(p: BreederPool): string {
     if (p.ratioStatus === null) return '';
-    if (p.ratioStatus === 'TOO_MANY_MALES') return 'Trop de coqs';
-    if (p.ratioStatus === 'TOO_FEW_MALES') return 'Peu de coqs';
-    return 'Bon';
+    if (p.ratioStatus === 'TOO_MANY_MALES') return tr('common.tooManyRoosters');
+    if (p.ratioStatus === 'TOO_FEW_MALES') return tr('common.fewRoosters');
+    return tr('common.good');
   }
 
   breedName(): string {
     const p = this.q.data();
-    if (!p) return 'Reproducteurs';
-    return this.breedsQ.data()?.find((b) => b.id === p.breedId)?.name ?? 'Reproducteurs';
+    if (!p) return tr('common.breeders');
+    return this.breedsQ.data()?.find((b) => b.id === p.breedId)?.name ?? tr('common.breeders');
   }
 
   eventLabel(type: string): string {
-    const labels: Record<string, string> = { PURCHASE: 'Achat', BORN: 'Nés ici', DEATH: 'Décès', SALE: 'Vente', CULLED: 'Réforme' };
+    const labels: Record<string, string> = { PURCHASE: tr('common.purchase'), BORN: tr('common.bornHere'), DEATH: tr('common.death'), SALE: tr('pages.pool.sale'), CULLED: tr('pages.pool.cull') };
     return labels[type] ?? type;
   }
 
@@ -212,10 +216,10 @@ export class PoolPage {
 
   protected ageLabel(birth: string) {
     const days = diffDays(this.fmt.today(), birth);
-    if (days <= 30) return `${days} j`;
-    if (days <= 360) return `${Math.floor(days / 30)} mois`;
+    if (days <= 30) return tr('age.days', { n: days });
+    if (days <= 360) return tr('age.months', { n: Math.floor(days / 30) });
     const years = Math.floor(days / 360);
-    return `${years} ${years === 1 ? 'an' : 'ans'}`;
+    return tr('age.years', { count: years });
   }
 
   protected estimatedHatchDate() {

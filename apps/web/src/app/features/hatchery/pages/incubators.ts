@@ -10,6 +10,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { query } from '../../../core/api/queries';
 import { Art, ForecastChip, Icon, PageHeader, RateView, StateView } from '../../../shared/ui';
 import { eventLabel, incubatorsQuery } from '../data-access/hatchery';
+import { tr } from '../../../core/i18n/i18n';
 
 interface Overview {
   from: string;
@@ -24,19 +25,19 @@ interface Overview {
   imports: [Art, ForecastChip, Icon, PageHeader, RateView, RouterLink, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <gg-page-header title="Couveuses" backTo="/elevage" />
+    <gg-page-header [title]="tr('common.incubators')" backTo="/elevage" />
     <div class="page">
       @if (q.data()?.length) {
         <section class="hero mb-3">
           <gg-art name="incubator" [size]="86" class="hero-art" />
-          <p class="hero-value">{{ fmt.number(totalFree()) }} <small>place{{ totalFree() > 1 ? 's' : '' }} libre{{ totalFree() > 1 ? 's' : '' }}</small></p>
-          <p class="hero-sub">{{ fmt.number(totalOccupied()) }} œufs sur {{ fmt.number(totalCapacity()) }} places</p>
+          <p class="hero-value">{{ fmt.number(totalFree()) }} <small>{{ tr('pages.incubators.freePlaces', { count: totalFree() }) }}</small></p>
+          <p class="hero-sub">{{ tr('pages.incubators.occupied', { totalOccupied: fmt.number(totalOccupied()), totalCapacity: fmt.number(totalCapacity()) }) }}</p>
         </section>
       }
 
       @if (q.isPending()) { <gg-state kind="loading" /> }
       @else if (!q.data()?.length) {
-        <gg-state title="Aucune couveuse" message="Ajoutez vos couveuses dans les paramètres pour commencer." icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">Ajouter une couveuse</a></gg-state>
+        <gg-state [title]="tr('pages.incubators.none')" [message]="tr('pages.incubators.noneHint')" icon="incubator"><a routerLink="/parametres/couveuses" class="btn btn-outline mt-2">{{ tr('pages.incubators.addOne') }}</a></gg-state>
       } @else {
         <div class="flex flex-col gap-3">
           @for (i of q.data(); track i.id) {
@@ -44,23 +45,23 @@ interface Overview {
               <a [routerLink]="['/couveuses', i.id]" class="flex items-start gap-3">
                 <div class="flex-1">
                   <h2 class="text-[18px] font-bold">{{ i.name }}</h2>
-                  <p class="mt-0.5 flex items-center gap-1.5 text-[14px] text-text"><gg-icon [name]="i.type === 'MANUAL' ? 'hand' : 'bolt'" [size]="16" />{{ i.type === 'MANUAL' ? 'Manuelle' : 'Automatique' }}@if (i.status !== 'ACTIVE') { · <span class="text-soon">en maintenance</span> }</p>
+                  <p class="mt-0.5 flex items-center gap-1.5 text-[14px] text-text"><gg-icon [name]="i.type === 'MANUAL' ? 'hand' : 'bolt'" [size]="16" />{{ i.type === 'MANUAL' ? tr('common.manual') : tr('common.automatic') }}@if (i.status !== 'ACTIVE') { · <span class="text-soon">{{ tr('pages.incubators.inMaintenance') }}</span> }</p>
                 </div>
-                <p class="text-right"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="ml-1 text-[15px] text-text">libres / {{ i.capacity }}</span></p>
+                <p class="text-end"><span class="tnum text-[22px] font-semibold">{{ i.free }}</span> <span class="ms-1 text-[15px] text-text">{{ tr('common.freeOf', { capacity: i.capacity }) }}</span></p>
               </a>
-              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="i.occupied + ' œufs sur ' + i.capacity">
+              <div class="gauge mt-3" [class.gauge-soon]="i.free > 0 && i.free <= 5" [class.gauge-bad]="i.free === 0" role="meter" [attr.aria-valuenow]="i.occupied" aria-valuemin="0" [attr.aria-valuemax]="i.capacity" [attr.aria-label]="tr('pages.incubators.gauge', { occupied: i.occupied, capacity: i.capacity })">
                 <span [style.width.%]="(i.occupied / i.capacity) * 100"></span>
               </div>
 
               @if (i.turningToday.length) {
                 <div class="mt-4 flex items-center gap-2">
-                  <span class="mr-1 text-[14px] text-text">Retourner</span>
+                  <span class="me-1 text-[14px] text-text">{{ tr('pages.incubators.turn') }}</span>
                   @for (t of i.turningToday; track t.time) {
                     @if (t.done) {
-                      <span class="flex size-11 flex-col items-center justify-center rounded-full bg-good-tint text-good" [title]="'Fait par ' + t.doneBy?.name"><gg-icon name="check" [size]="16" [stroke]="2.5" /><span class="text-[10px] font-semibold leading-none">{{ t.time.slice(0, 2) }}h</span></span>
+                      <span class="flex size-11 flex-col items-center justify-center rounded-full bg-good-tint text-good" [title]="tr('pages.incubators.doneBy', { name: t.doneBy?.name })"><gg-icon name="check" [size]="16" [stroke]="2.5" /><span class="text-[10px] font-semibold leading-none">{{ tr('pages.incubators.hour', { time: t.time.slice(0, 2) }) }}</span></span>
                     } @else {
                       <button type="button" class="flex size-11 items-center justify-center rounded-full border-[1.5px] border-dashed border-dash text-[13px] font-semibold text-ink-2 disabled:opacity-50" [disabled]="!session.canWrite()"
-                        [attr.aria-label]="'Marquer le retournement de ' + t.time + ' comme fait'" (click)="turn(i, t.time)">{{ t.time.slice(0, 2) }}h</button>
+                        [attr.aria-label]="tr('common.markTurn', { time: t.time })" (click)="turn(i, t.time)">{{ tr('pages.incubators.hour', { time: t.time.slice(0, 2) }) }}</button>
                     }
                   }
                 </div>
@@ -70,11 +71,11 @@ interface Overview {
                 @if (i.nextEvent; as e) {
                   <a [routerLink]="['/chargements', e.batchId]" class="flex flex-1 items-center gap-2 text-[15px]" [class.text-soon]="e.isToday" [class.text-bad]="e.isLate" [class.font-semibold]="e.isToday || e.isLate">
                     <gg-icon [name]="e.kind === 'CANDLING' ? 'candle' : e.kind === 'HATCH' ? 'eggCracked' : e.kind === 'TRANSFER' ? 'chick' : 'flag'" [size]="20" />
-                    {{ label(e.kind) }} n{{ '\u00b0' }} {{ e.batchNumber }} · {{ e.isLate ? 'En retard' : fmt.day(e.date) }}
+                    {{ tr('pages.incubators.eventLine', { kind: label(e.kind), n: '\u00b0', batchNumber: e.batchNumber, date: e.isLate ? tr('common.late') : fmt.day(e.date) }) }}
                   </a>
-                } @else { <span class="flex-1 text-[15px] text-detail">Vide</span> }
+                } @else { <span class="flex-1 text-[15px] text-detail">{{ tr('pages.incubators.empty') }}</span> }
                 @if (session.canWrite() && i.status === 'ACTIVE' && i.free > 0) {
-                  <a [routerLink]="['/couveuses', i.id, 'charger']" class="btn btn-outline !min-h-11">Charger</a>
+                  <a [routerLink]="['/couveuses', i.id, 'charger']" class="btn btn-outline !min-h-11">{{ tr('common.load') }}</a>
                 }
               </div>
             </article>
@@ -86,22 +87,22 @@ interface Overview {
         @if (o.expectedNextMonth && q.data()?.length) {
           <div class="card mt-3 flex items-center gap-3 !border-dashed !border-dash">
             <span class="tile"><gg-art name="chick" [size]="30" /></span>
-            <span class="flex min-w-0 flex-1 flex-col items-start gap-1"><span class="text-[15px] text-text">Poussins attendus ce mois</span><gg-forecast /></span>
+            <span class="flex min-w-0 flex-1 flex-col items-start gap-1"><span class="text-[15px] text-text">{{ tr('pages.incubators.expectedMonth') }}</span><gg-forecast /></span>
             <b class="tnum text-[22px]">≈ {{ o.expectedNextMonth.value }}</b>
           </div>
         }
         @if (o.capacity; as c) {
           @if (c.value.eggsLostPerDay > 0.5) {
-            <p class="alert alert-info mt-3 items-center"><gg-icon name="info" [size]="20" /><span>≈ {{ fmt.number(c.value.eggsLostPerDay, 0) }} œufs par jour ne trouvent pas de place. Il faudrait {{ c.value.placesMissing }} places de plus.</span></p>
+            <p class="alert alert-info mt-3 items-center"><gg-icon name="info" [size]="20" /><span>{{ tr('pages.incubators.missingPlaces', { eggsLostPerDay: fmt.number(c.value.eggsLostPerDay, 0), placesMissing: c.value.placesMissing }) }}</span></p>
           }
         }
         @if (o.byBreed.length) {
-          <h2 class="section-title">Résultats</h2>
+          <h2 class="section-title">{{ tr('pages.incubators.results') }}</h2>
           @for (b of o.byBreed; track b.breedId) {
             <p class="mt-3 px-1 text-[14px] text-text first-of-type:mt-0">{{ b.name }}</p>
             <dl class="facts !mt-1.5">
-              <div><dt>Œufs fécondés</dt><dd><gg-rate [rate]="b.fertility" /></dd></div>
-              <div><dt>Éclosion</dt><dd><gg-rate [rate]="b.hatch" /></dd></div>
+              <div><dt>{{ tr('common.fertile') }}</dt><dd><gg-rate [rate]="b.fertility" /></dd></div>
+              <div><dt>{{ tr('common.hatching') }}</dt><dd><gg-rate [rate]="b.hatch" /></dd></div>
             </dl>
           }
         }
@@ -110,6 +111,7 @@ interface Overview {
   `,
 })
 export class IncubatorsPage {
+  protected readonly tr = tr;
   protected readonly fmt = inject(Format);
   protected readonly session = inject(Session);
   private readonly outbox = inject(Outbox);
@@ -130,11 +132,11 @@ export class IncubatorsPage {
 
   async turn(i: Incubator, time: string) {
     try {
-      const r = await this.outbox.send(`/incubators/${i.id}/turnings`, { date: this.fmt.today(), time }, `Retournement ${i.name} ${time}`);
+      const r = await this.outbox.send(`/incubators/${i.id}/turnings`, { date: this.fmt.today(), time }, tr('common.turnWrite', { name: i.name, time }));
       void this.qc.invalidateQueries();
-      this.toasts.show(r.queued ? 'Retournement gardé, envoi au retour du réseau' : `Retournement de ${time} noté`, r.queued ? 'info' : 'ok');
+      this.toasts.show(r.queued ? tr('common.turnQueued') : tr('common.turnDone', { time }), r.queued ? 'info' : 'ok');
     } catch (e) {
-      this.toasts.error(e instanceof ApiError ? e.message : 'Erreur inattendue');
+      this.toasts.error(e instanceof ApiError ? e.message : tr('common.unexpected'));
     }
   }
 }

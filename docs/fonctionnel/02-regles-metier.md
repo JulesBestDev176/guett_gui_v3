@@ -20,6 +20,7 @@ Les valeurs entre crochets `[7 j]` sont des paramètres de l'élevage.
 | R-T-9   | Les paramètres utilisés par un calcul daté (calendrier d'un chargement, prix d'une ligne) sont **copiés** au moment de l'opération.          |
 | R-T-10  | Toute donnée métier expose **qui l'a créée et quand, qui l'a modifiée en dernier et quand** ; les actions clés enregistrent leur acteur (chargé par, miré par, sorti par, vendu/commande prise par, livré par, encaissé par, dépense saisie et payée par). Ces informations sont renvoyées par l'API et **affichées** sur les listes et fiches ; l'historique d'un objet est consultable par tous les membres. |
 | R-T-11  | Aucune race, durée, ratio ou origine de reproducteur n'est codé en dur : ce sont des paramètres de l'élevage ou de la race (P10).          |
+| R-T-13  | L'application se lit en français ou en arabe, écrit de droite à gauche : écrans, erreurs, journal, tâches, alertes et assistant. Le choix reste sur l'appareil ; sans choix, un téléphone en arabe ouvre l'application en arabe. Les données restent telles que saisies, et le serveur garde ses textes en français : deux associés d'un même élevage peuvent lire deux langues. |
 
 ## Membres et droits
 

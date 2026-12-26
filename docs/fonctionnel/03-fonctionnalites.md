@@ -177,7 +177,8 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | F-21-2 | Assistant symptômes (hypothèses, épisodes similaires, alerte vétérinaire)               | S6  |
 | F-21-3 | Météo locale et conseils de vigilance                                                    | S6  |
 | F-21-4 | Prévisions statistiques (ventes saisonnières, éclosions) avec confiance                  | S6  |
-| F-21-6 | Assistant vocal et écrit, en français et en wolof : actions de l'application avec confirmation, réponses sur l'élevage | S6 |
+| F-21-6 | Assistant vocal et écrit, en français, en wolof et en arabe : actions de l'application avec confirmation, réponses sur l'élevage | S6 |
+| F-21-7 | Application en français et en arabe, avec un bouton de langue dès la connexion, dans « Mon compte » et dans le menu | S6 |
 | F-21-5 | Sauvegarde/export complet de l'élevage, restauration                                     | S5  |
 
 ## M22 — Abonnements et plateforme

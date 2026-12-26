@@ -4,10 +4,12 @@ import type { Problem } from '@guettgui/contracts';
 import { firstValueFrom } from 'rxjs';
 import { SKIP_AUTH_REFRESH, TokenStore } from '../auth/token.store';
 import { environment } from '../../../environments/environment';
+import { tr } from '../i18n/i18n';
+import { serverText } from '../i18n/server-text';
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly problem: Problem | null) {
-    super(problem?.detail ?? (status === 0 ? 'Pas de connexion' : 'Erreur inattendue'));
+    super(problem?.detail ? serverText(problem.detail) : (status === 0 ? tr('common.noConnection') : tr('common.unexpected')));
   }
   get code() {
     return this.problem?.code ?? (this.status === 0 ? 'OFFLINE' : 'UNKNOWN');

@@ -4,6 +4,8 @@ import type { AgeBracketDto, AvailabilityRow, Breed, Customer, Order, PaymentMet
 import { Api } from '../../../core/api/api';
 import { query } from '../../../core/api/queries';
 import type { ArtName } from '../../../shared/ui';
+import { tr } from '../../../core/i18n/i18n';
+import { serverText } from '../../../core/i18n/server-text';
 
 export const breedsQuery = () => query<Breed[]>(() => ['breeds'], () => '/breeds');
 export const bracketsQuery = () => query<AgeBracketDto[]>(() => ['age-brackets'], () => '/age-brackets');
@@ -35,9 +37,9 @@ export interface Article {
 export function articlesFrom(brackets: AgeBracketDto[]): Article[] {
   const sorted = [...brackets].sort((a, b) => a.minDays - b.minDays);
   return [
-    ...sorted.map((b) => ({ key: b.id, label: b.label, product: 'BIRD' as const, ageBracketId: b.id })),
-    { key: 'HATCHING_EGG', label: 'Œufs à couver', product: 'HATCHING_EGG' as const, ageBracketId: null },
-    { key: 'TABLE_EGG', label: 'Œufs à manger', product: 'TABLE_EGG' as const, ageBracketId: null },
+    ...sorted.map((b) => ({ key: b.id, label: serverText(b.label), product: 'BIRD' as const, ageBracketId: b.id })),
+    { key: 'HATCHING_EGG', label: tr('common.hatchingEggs'), product: 'HATCHING_EGG' as const, ageBracketId: null },
+    { key: 'TABLE_EGG', label: tr('common.tableEggs'), product: 'TABLE_EGG' as const, ageBracketId: null },
   ];
 }
 
@@ -54,5 +56,5 @@ export function productArt(product: 'BIRD' | 'HATCHING_EGG' | 'TABLE_EGG' | unde
 
 /** « 12 œufs à couver, 5 Goliath 1 jour ». */
 export function orderSummary(o: Order): string {
-  return o.lines.map((l) => `${l.quantity} ${l.label}`).join(', ');
+  return o.lines.map((l) => `${l.quantity} ${serverText(l.label)}`).join(', ');
 }

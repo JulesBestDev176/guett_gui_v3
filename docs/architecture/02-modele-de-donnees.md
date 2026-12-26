@@ -180,7 +180,7 @@ Contraintes : `unique(farm_id, recurring_expense_id, period)` (R-D-2) ; `stock_i
 ### Site d'annonces (ADR 0016)
 
 - `classified_ads` : un numéro WhatsApp, un contenu, un choix (`decision`), un dernier jour payé (`ends_on`), des compteurs. `number` : référence donnée au vendeur. `(phone, request_key)` unique : un envoi répété ne crée rien.
-- `ad_photos` : octets de la photo, déjà réduite ; sans annonce tant que l'envoi n'est pas fini.
+- `ad_photos` : photo déjà réduite, dans le stockage de fichiers (`storage_key`) ou, en attendant, dans la base (`data`), jamais nulle part (R-PA-14) ; sans annonce tant que l'envoi n'est pas fini.
 - `ad_payments` : durée, somme figée, décision et auteur. `ad_events` : historique. `ad_reports` : signalements.
 - `ad_messages` : messages WhatsApp à envoyer, avec leur heure. `blocked_phones` : numéros bloqués, levés sans être effacés.
 - `ad_settings` (une ligne) : paiement allumé ou non (`paid`), prix du mois, durées et remises, numéro et lien de paiement, photos, rappel, adresse du site.

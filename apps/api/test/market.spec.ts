@@ -420,6 +420,33 @@ describe('Site d’annonces', () => {
     expect((await guest.post('/auth/market/login', { identifier: tel, password: 'nouveaupasse1' })).status).toBe(200);
   });
 
+  it('R-PA-14 une photo va dans le stockage de fichiers, et une panne ne la perd pas', async () => {
+    const s3 = inject('s3Url');
+    const row = (id: string) => database.prisma.adPhoto.findUniqueOrThrow({ where: { id }, select: { data: true, storageKey: true } });
+    const shown = async (id: string) => { const r = await fetch(`${guest.base}/market/photos/${id}`); return { status: r.status, type: r.headers.get('content-type'), data: Buffer.from(await r.arrayBuffer()).toString('base64') }; };
+    const seller = await new Advertiser().enter();
+    const send = async () => (await seller.send('POST', '/photos', { mime: 'image/png', data: PNG })).body.id as string;
+
+    const stored = await send();
+    expect(await row(stored)).toEqual({ data: null, storageKey: `ad-photos/${stored}` });
+    expect(await (await fetch(`${s3}/keys`)).json()).toContain(`/photos/ad-photos/${stored}`);
+    expect(await shown(stored)).toEqual({ status: 200, type: 'image/png', data: PNG });
+
+    await fetch(`${s3}/down`, { method: 'POST' });
+    let late: string;
+    try {
+      late = await send();
+      expect((await row(late)).storageKey).toBeNull();
+      expect(await shown(late)).toMatchObject({ status: 200, data: PNG });
+      expect((await shown(stored)).status).toBe(503);
+    } finally {
+      await fetch(`${s3}/up`, { method: 'POST' });
+    }
+    // Au retour, elle part d'elle-même, comme une photo d'avant le stockage.
+    await expect.poll(async () => (await row(late)).storageKey, { timeout: 10_000 }).toBe(`ad-photos/${late}`);
+    expect(await shown(late)).toMatchObject({ status: 200, data: PNG });
+  });
+
   it('R-PA-13 en arabe : catégories, erreurs et messages WhatsApp', async () => {
     const arabic = { 'x-language': 'ar' };
     const { categories } = await guest.ok<MarketConfig>('GET', '/market/config');

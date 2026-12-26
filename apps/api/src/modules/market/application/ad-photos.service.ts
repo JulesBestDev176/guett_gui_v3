@@ -1,0 +1,82 @@
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { loadConfig } from '../../../config';
+import { DomainError, notFound } from '../../../core/errors';
+import { FileStorage } from '../../../core/file-storage';
+import { PrismaService } from '../../../core/prisma.service';
+
+const POLL_MS = 60_000;
+const BATCH = 20;
+
+interface NewPhoto {
+  phone: string;
+  mime: string;
+  data: Buffer<ArrayBuffer>;
+  createdAt: Date;
+}
+
+/**
+ * Photos des annonces (R-PA-14). Une photo reçue est d'abord écrite dans la base, puis déplacée vers le stockage :
+ * s'il ne répond pas, rien n'est perdu et le déplacement est repris. Les anciennes photos suivent le même chemin.
+ */
+@Injectable()
+export class AdPhotosService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger('AdPhotos');
+  private timer: NodeJS.Timeout | undefined;
+  private running = false;
+
+  constructor(private readonly prisma: PrismaService, private readonly storage: FileStorage) {}
+
+  onModuleInit(): void {
+    if (!this.storage.enabled) return;
+    void this.moveWaiting();
+    this.timer = setInterval(() => void this.moveWaiting(), loadConfig().NODE_ENV === 'test' ? 300 : POLL_MS);
+  }
+  onModuleDestroy(): void {
+    clearInterval(this.timer);
+  }
+
+  async add(photo: NewPhoto): Promise<{ id: string }> {
+    const { id } = await this.prisma.adPhoto.create({ data: photo, select: { id: true } });
+    if (this.storage.enabled) await this.move({ id, ...photo }).catch((e: unknown) => this.warn(e));
+    return { id };
+  }
+
+  async read(id: string): Promise<{ mime: string; data: Uint8Array }> {
+    const { mime, data, storageKey } = (await this.prisma.adPhoto.findUnique({ where: { id }, select: { mime: true, data: true, storageKey: true } })) ?? notFound('Photo');
+    if (data) return { mime, data };
+    try {
+      return { mime, data: await this.storage.get(storageKey ?? '') };
+    } catch (e) {
+      this.warn(e);
+      throw new DomainError(503, 'SERVICE_UNAVAILABLE', 'La photo ne s’affiche pas pour le moment : réessayez');
+    }
+  }
+
+  /** La base ne lâche la photo qu'une fois relue à l'identique dans le stockage. */
+  private async move({ id, mime, data }: { id: string; mime: string; data: Uint8Array }): Promise<void> {
+    const storageKey = `ad-photos/${id}`;
+    await this.storage.put(storageKey, data, mime);
+    if (!(await this.storage.get(storageKey)).equals(data)) throw new Error('Photo relue différente');
+    await this.prisma.adPhoto.updateMany({ where: { id, storageKey: null }, data: { storageKey, data: null } });
+  }
+
+  private async moveWaiting(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      for (;;) {
+        const rows = await this.prisma.adPhoto.findMany({ where: { storageKey: null }, select: { id: true, mime: true, data: true }, orderBy: { id: 'asc' }, take: BATCH });
+        for (const { data, ...photo } of rows) if (data) await this.move({ ...photo, data });
+        if (rows.length < BATCH) return;
+      }
+    } catch (e) {
+      this.warn(e);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private warn(e: unknown): void {
+    this.log.warn(`Photo gardée dans la base ou illisible : ${e instanceof Error ? e.message : 'erreur'}`);
+  }
+}

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Public } from '../../../core/policies';
 import { ZodPipe } from '../../../core/zod.pipe';
 import { authLimit } from '../../identity/api/auth.controller';
+import { AdPhotosService } from '../application/ad-photos.service';
 import { type AdQuery, CatalogService } from '../application/catalog.service';
 
 const word = z.string().max(120).optional();
@@ -15,7 +16,7 @@ const adQuery = z.object({ q: word, category: word, region: word, max: word, sor
 @Public()
 @Controller('market')
 export class MarketPublicController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(private readonly catalog: CatalogService, private readonly photos: AdPhotosService) {}
 
   @Get('config')
   config() {
@@ -48,7 +49,7 @@ export class MarketPublicController {
   @SkipThrottle({ default: true, auth: true })
   @Get('photos/:id')
   async photo(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const { mime, data } = await this.catalog.photo(id);
+    const { mime, data } = await this.photos.read(id);
     // Une photo ne change jamais : une nouvelle version a un nouvel identifiant.
     res.set({ 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(data));
   }

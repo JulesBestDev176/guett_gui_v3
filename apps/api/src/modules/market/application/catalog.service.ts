@@ -117,10 +117,6 @@ export class CatalogService {
     return { sent: true };
   }
 
-  async photo(id: string): Promise<{ mime: string; data: Uint8Array }> {
-    return (await this.prisma.adPhoto.findUnique({ where: { id }, select: { mime: true, data: true } })) ?? notFound('Photo');
-  }
-
   async message(input: ContactInput): Promise<{ sent: true }> {
     await this.prisma.marketMessage.create({ data: { ...input, phone: this.settings.phone(input.phone) } });
     return { sent: true };

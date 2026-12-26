@@ -1804,15 +1804,18 @@ model ClassifiedAd {
 }
 
 model AdPhoto {
-  id        String        @id @default(uuid(7)) @db.Uuid
+  id         String        @id @default(uuid(7)) @db.Uuid
   /// Numéro qui l'a envoyée : personne d'autre ne peut la mettre dans son annonce.
-  phone     String
-  adId      String?       @map("ad_id") @db.Uuid
-  ad        ClassifiedAd? @relation(fields: [adId], references: [id], onDelete: Restrict)
-  mime      String
-  data      Bytes
-  sort      Int           @default(0)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  phone      String
+  adId       String?       @map("ad_id") @db.Uuid
+  ad         ClassifiedAd? @relation(fields: [adId], references: [id], onDelete: Restrict)
+  mime       String
+  /// Présente tant que la photo n'est pas dans le stockage de fichiers.
+  data       Bytes?
+  /// Place de la photo dans le stockage de fichiers (MinIO).
+  storageKey String?       @map("storage_key")
+  sort       Int           @default(0)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([adId])
   @@index([phone, createdAt])

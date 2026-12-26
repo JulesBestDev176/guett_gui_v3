@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import type { TestProject } from 'vitest/node';
 import { fakeRelayio } from './fakes/relayio';
+import { fakeS3 } from './fakes/s3';
 import { fakeVoice } from './fakes/voice';
 
 /**
@@ -19,6 +20,7 @@ let pg: StartedPostgreSqlContainer | undefined;
 let api: ChildProcess | undefined;
 let voice: Server | undefined;
 let relayio: Server | undefined;
+let s3: Server | undefined;
 
 const freePort = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
 
@@ -40,9 +42,11 @@ export async function setup(project: TestProject) {
   voice = await fakeVoice(voicePort);
   const relayioPort = await freePort();
   relayio = await fakeRelayio(relayioPort);
+  const s3Port = await freePort();
+  s3 = await fakeS3(s3Port);
   api = spawn(process.execPath, [MAIN], {
     cwd: API_DIR,
-    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}`, RELAYIO_URL: `http://127.0.0.1:${relayioPort}`, RELAYIO_API_KEY: 'relayio_test', RELAYIO_INSTANCE_ID: 'ses_test' },
+    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', PLATFORM_ADMINS: 'plateforme@test.sn, +221770000001', VOICE_URL: `http://127.0.0.1:${voicePort}`, RELAYIO_URL: `http://127.0.0.1:${relayioPort}`, RELAYIO_API_KEY: 'relayio_test', RELAYIO_INSTANCE_ID: 'ses_test', S3_ENDPOINT: `http://127.0.0.1:${s3Port}`, S3_BUCKET: 'photos', S3_ACCESS_KEY_ID: 's3_test', S3_SECRET_ACCESS_KEY: 'secret_test' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';
@@ -57,6 +61,7 @@ export async function setup(project: TestProject) {
   }
   project.provide('apiBase', base);
   project.provide('relayioUrl', `http://127.0.0.1:${relayioPort}`);
+  project.provide('s3Url', `http://127.0.0.1:${s3Port}`);
   project.provide('databaseUrl', pg.getConnectionUri());
 }
 
@@ -64,9 +69,10 @@ export async function teardown() {
   api?.kill();
   voice?.close();
   relayio?.close();
+  s3?.close();
   await pg?.stop();
 }
 
 declare module 'vitest' {
-  export interface ProvidedContext { apiBase: string; databaseUrl: string; relayioUrl: string }
+  export interface ProvidedContext { apiBase: string; databaseUrl: string; relayioUrl: string; s3Url: string }
 }

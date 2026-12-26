@@ -30,6 +30,7 @@ const ARABIC: Record<string, string> = {
   'Erreur inattendue': 'حدث خطأ غير متوقع',
   'Filtre invalide': 'التصفية غير صالحة',
   'Identifiant ou mot de passe incorrect': 'المعرّف أو كلمة المرور غير صحيحة',
+  'La photo ne s’affiche pas pour le moment : réessayez': 'تعذّر عرض الصورة حاليًا: أعد المحاولة',
   'Le lien a expiré ou a déjà été utilisé': 'انتهت صلاحية الرابط أو استُعمل من قبل',
   'Le prix a changé : vérifiez le montant avant d’envoyer': 'تغيّر السعر: تحقّق من المبلغ قبل الإرسال',
   'Les catégories ont changé : rechargez la page': 'تغيّرت الفئات: أعد تحميل الصفحة',

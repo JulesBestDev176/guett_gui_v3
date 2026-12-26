@@ -43,6 +43,14 @@ const schema = z.object({
   RELAYIO_API_KEY: z.string().optional().transform((v) => v || undefined),
   /** Numéro WhatsApp d'envoi, sous l'identifiant de session que Relayio lui donne (`ses_…`). */
   RELAYIO_INSTANCE_ID: z.string().optional().transform((v) => v || undefined),
+  /** Stockage objet compatible S3 (MinIO) des photos d'annonces. Sans adresse, seau et clés, elles restent dans la base. */
+  S3_ENDPOINT: z.string().optional().transform((v) => v || undefined).pipe(z.string().url().optional()),
+  S3_BUCKET: z.string().optional().transform((v) => v || undefined),
+  S3_REGION: z.string().default('us-east-1').transform((v) => v || 'us-east-1'),
+  S3_ACCESS_KEY_ID: z.string().optional().transform((v) => v || undefined),
+  S3_SECRET_ACCESS_KEY: z.string().optional().transform((v) => v || undefined),
+  /** `true` : le seau est dans le chemin (MinIO) ; `false` : dans le nom d'hôte. */
+  S3_FORCE_PATH_STYLE: z.string().default('true').transform((v) => v !== 'false'),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

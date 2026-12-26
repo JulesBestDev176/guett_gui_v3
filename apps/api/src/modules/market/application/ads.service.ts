@@ -8,6 +8,7 @@ import { checkVersion } from '../../../core/meta.service';
 import { type Db, PrismaService } from '../../../core/prisma.service';
 import { AdAccessService, type Advertiser } from './ad-access.service';
 import { AdMessagesService } from './ad-messages.service';
+import { AdPhotosService } from './ad-photos.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
 import { AD_INCLUDE, type AdRow, AdView, online, stateOf } from './ad.view';
 
@@ -40,7 +41,7 @@ export const changedBy = (userId: string | null, now: Date) => ({ updatedBy: use
 /** Publier et gérer ses annonces, sans compte (ADR 0016). */
 @Injectable()
 export class AdsService {
-  constructor(private readonly prisma: PrismaService, private readonly access: AdAccessService, private readonly settings: AdSettingsService, private readonly view: AdView, private readonly messages: AdMessagesService) {}
+  constructor(private readonly prisma: PrismaService, private readonly access: AdAccessService, private readonly settings: AdSettingsService, private readonly view: AdView, private readonly messages: AdMessagesService, private readonly photos: AdPhotosService) {}
 
   async mine({ phone }: Advertiser): Promise<MyAdsPage> {
     const [{ today, settings }, rows] = await Promise.all([this.settings.moment(), this.prisma.classifiedAd.findMany({ where: { phone }, include: AD_INCLUDE, orderBy: { id: 'desc' }, take: 200 })]);
@@ -54,7 +55,7 @@ export class AdsService {
     const { now } = await this.settings.moment();
     const loose = await this.prisma.adPhoto.count({ where: { phone, adId: null, createdAt: { gt: new Date(now.getTime() - 86_400_000) } } });
     if (loose >= MAX_LOOSE_PHOTOS) throw new DomainError(429, 'RATE_LIMITED', 'Trop de photos envoyées aujourd’hui : réessayez demain');
-    return this.prisma.adPhoto.create({ data: { phone, mime: input.mime, data, createdAt: now }, select: { id: true } });
+    return this.photos.add({ phone, mime: input.mime, data, createdAt: now });
   }
 
   async create(who: Advertiser, input: AdInput, requestKey: string): Promise<MyAdResult> {

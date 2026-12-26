@@ -188,7 +188,7 @@ export class EditorPage extends Page {
       if (!this.advertiser.covers(phone)) await this.advertiser.ask(phone);
       if (this.advertiser.asked()) this.checking.set(true);
       else await this.publish();
-    }, true).then(() => scrollTo({ top: 0 }));
+    }, true).then((ok) => { if (ok) scrollTo({ top: 0 }); });
   }
   /** Le code est juste : l'annonce part aussitôt. */
   protected finish() {

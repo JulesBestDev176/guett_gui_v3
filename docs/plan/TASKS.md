@@ -227,6 +227,7 @@
 - [x] **B.11** Site d'annonces en arabe : textes, sens de lecture, catégories, erreurs, messages WhatsApp. F-23-8, R-PA-13
 - [ ] **B.12** Textes arabes relus par une personne qui lit l'arabe.
 - [x] **B.13** Photos des annonces dans MinIO, reprise des anciennes photos. F-23-2, R-PA-14
+- [x] **B.15** Publication refusée ou coupée : la raison s'affiche à l'écran du téléphone, la saisie reste. UC-29
 - [ ] **B.14** Clés MinIO posées sur le serveur et première photo vue dans le seau.
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.

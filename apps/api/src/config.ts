@@ -31,6 +31,11 @@ const schema = z.object({
   VOICE_URL: z.string().optional().transform((v) => v || undefined).pipe(z.string().url().optional()),
   /** Jeton partagé avec le service vocal, nécessaire s'il a une adresse publique. */
   VOICE_TOKEN: z.string().optional().transform((v) => v || undefined),
+  /**
+   * Administrateurs de la plateforme (ADR 0014) : e-mails ou téléphones E.164 de comptes déjà inscrits, séparés par des virgules.
+   * Vide : personne n'accède aux routes /platform. Ne se donne jamais depuis l'application.
+   */
+  PLATFORM_ADMINS: z.string().default('').transform((v) => v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

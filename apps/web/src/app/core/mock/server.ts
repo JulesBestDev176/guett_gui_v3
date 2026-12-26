@@ -121,6 +121,9 @@ export class MockServer {
       if ((route.access === 'write' && role === 'VIEWER') || (route.access === 'admin' && role !== 'ADMIN')) {
         return this.problem(new ApiProblem(403, 'FORBIDDEN', 'Action non autorisée pour votre rôle'));
       }
+      if (route.access !== 'read' && !this.v.subscription().writable && !/^\/(demo\/reset|members\/[^/]+\/disable)$/.test(req.path)) {
+        return this.problem(new ApiProblem(402, 'SUBSCRIPTION_INACTIVE', 'Votre abonnement est terminé : renouvelez-le pour continuer à saisir'));
+      }
     }
 
     const idemKey = req.method === 'POST' ? req.headers['idempotency-key'] : null;

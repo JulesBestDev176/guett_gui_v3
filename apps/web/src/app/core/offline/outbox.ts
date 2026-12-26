@@ -89,14 +89,15 @@ export class Outbox {
       const queue = (await db.writes.orderBy('createdAt').toArray()).filter((write) => write.owner === owner);
       if (!queue.length) return;
       const me = await this.api.get<Me>('/me', undefined, true).catch(() => null);
-      if (!me || JSON.stringify([me.user.id, me.farm.id]) !== owner) return;
+      if (!me || JSON.stringify([me.user.id, me.farm.id]) !== owner || me.subscription?.writable === false) return;
       for (const w of queue) {
         if (this.owner() !== owner || this.api.accessToken !== token) break;
         try {
           await this.api.post(w.path, w.body, w.key, true);
           await db.writes.delete(w.key);
         } catch (e) {
-          if (e instanceof ApiError && (e.offline || e.status === 401)) break;
+          // Abonnement terminé : la saisie attend le renouvellement, elle n'est pas en erreur (R-AB-2).
+          if (e instanceof ApiError && (e.offline || e.status === 401 || e.code === 'SUBSCRIPTION_INACTIVE')) break;
           await db.writes.update(w.key, { error: e instanceof Error ? e.message : 'Refusé' });
         }
       }

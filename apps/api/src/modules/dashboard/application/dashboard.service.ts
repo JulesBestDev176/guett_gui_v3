@@ -19,7 +19,7 @@ import { InventoryFacade } from '../../inventory/facade';
 import { SalesFacade } from '../../sales/facade';
 
 /** Entrées du journal masquées aux lecteurs (administration de l'élevage). */
-const ADMIN_ENTITIES = ['Membership', 'Invitation', 'FarmSettings'];
+const ADMIN_ENTITIES = ['Membership', 'Invitation', 'FarmSettings', 'Subscription'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Effectif minimal pour afficher une mortalité de lots dans les bilans. */

@@ -1,4 +1,4 @@
-# API Guett Gui (NestJS + Prisma + PostgreSQL)
+# API Ngunu gui (NestJS + Prisma + PostgreSQL)
 
 Monolithe modulaire : un module par contexte métier dans `src/modules/<ctx>/`. Les règles pures sont dans
 `libs/domain`, les schémas d'entrée (Zod `.strict()`) et les types de réponse dans `libs/contracts`.

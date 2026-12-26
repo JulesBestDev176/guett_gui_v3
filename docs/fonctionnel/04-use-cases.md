@@ -189,3 +189,9 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 - **Acteur :** tout membre.
 - **Scénario :** 1. Sur n'importe quelle liste, chaque ligne affiche l'auteur (avatar + prénom) et la date ; filtre « par membre ». 2. Sur une fiche (collecte, chargement, lot, commande, paiement, dépense…), l'en-tête affiche « Ajouté par … le … · Modifié par … le … » et les acteurs clés (vendu, livré, encaissé par). 3. Onglet **Historique** : toutes les opérations avec auteur, avant/après, motif. 4. Accueil › Activité : ce que les associés ont fait récemment. 5. Rapports › Par membre : ventes, encaissements (argent détenu), dépenses payées.
 - **Règles :** R-T-2, R-T-10.
+
+## UC-28 — Renouveler l'abonnement d'un élevage
+- **Acteurs :** responsable de l'élevage, administrateur de la plateforme.
+- **Scénario :** 1. Un rappel s'affiche avant la fin ; la page Abonnement montre le prix selon le nombre de collaborateurs et comment payer. 2. Le responsable paie, puis écrit sur WhatsApp. 3. L'administrateur ouvre l'élevage dans le tableau de bord, choisit la durée et les places, vérifie le montant proposé et valide. 4. L'élevage voit sa nouvelle date de fin.
+- **Variantes :** délai dépassé → consultation seulement jusqu'au renouvellement ; erreur → annulation motivée ; élevage partenaire → abonnement offert.
+- **Règles :** R-AB-1 à R-AB-8.

@@ -77,6 +77,10 @@ export const ERROR_CODES = [
   'HOUSING_OCCUPIED',
   'DUPLICATE_BRACKET',
   'GROUP_HAS_HISTORY',
+  /** Abonnement terminé ou suspendu : consultation seule (R-AB-2). */
+  'SUBSCRIPTION_INACTIVE',
+  /** Toutes les places de l'abonnement sont prises (R-AB-5). */
+  'SEATS_FULL',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

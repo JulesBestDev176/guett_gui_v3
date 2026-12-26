@@ -129,7 +129,7 @@ describe('boîte d’envoi e-mail', () => {
     expect(provider.messages).toHaveLength(1);
     expect(provider.messages[0]).toMatchObject({
       to: email,
-      subject: 'Invitation à rejoindre Ferme de test sur GuetteGui',
+      subject: 'Invitation à rejoindre Ferme de test sur Ngunu gui',
     });
     expect(provider.messages[0]!.text).toContain('https://example.test/invitations/secret-token');
     expect(provider.idempotencyKeys).toEqual([id]);

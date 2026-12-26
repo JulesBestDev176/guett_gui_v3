@@ -17,7 +17,7 @@ function walk(dir, out = []) {
   return out;
 }
 const rel = (p) => relative(ROOT, p).split(sep).join('/');
-const files = ['apps/api/src', 'apps/api/test', 'apps/web/src', 'apps/web-e2e/src', 'apps/web-e2e/src-api', 'libs'].flatMap((d) => walk(join(ROOT, d)));
+const files = ['apps/api/src', 'apps/api/test', 'apps/web/src', 'apps/admin/src', 'apps/web-e2e/src', 'apps/web-e2e/src-api', 'libs'].flatMap((d) => walk(join(ROOT, d)));
 const report = (name, problems, debt = false) => {
   if (!problems.length) return console.log(`✔ ${name}`);
   const fatal = !debt || strict;

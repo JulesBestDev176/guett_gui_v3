@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { changeRoleInput, inviteInput, updateFarmInput, type ChangeRoleInput, type InviteInput, type UpdateFarmInput } from '@guettgui/contracts';
-import { CheckPolicies, Public } from '../../../core/policies';
+import { AllowWhenInactive, CheckPolicies, Public } from '../../../core/policies';
 import { PrismaService } from '../../../core/prisma.service';
 import { Context } from '../../../core/context';
 import { ZodPipe } from '../../../core/zod.pipe';
@@ -41,6 +41,7 @@ export class FarmController {
   }
 
   @CheckPolicies('manage', 'Membership')
+  @AllowWhenInactive()
   @Post('members/:id/disable')
   toggle(@Param('id', ParseUUIDPipe) id: string) {
     return this.farm.toggle(id);

@@ -131,6 +131,7 @@ describe('Identité et membres', () => {
     const database = await connectTestDatabase();
     try {
       const { c, email } = await newFarm();
+      const resetsBefore = await database.prisma.passwordReset.count();
       const unknownEmail = 'absent@example.com';
       const known = await c.post<{ sent: true }>('/auth/forgot-password', { email: `  ${email.toUpperCase()}  ` });
       const unknown = await c.post<{ sent: true }>('/auth/forgot-password', { email: '  ABSENT@EXAMPLE.COM  ' });
@@ -143,7 +144,7 @@ describe('Identité et membres', () => {
       });
       expect(outboxRows).toHaveLength(2);
       expect(outboxRows.every((row) => row.status === 'PENDING')).toBe(true);
-      expect(await database.prisma.passwordReset.count()).toBe(0);
+      expect(await database.prisma.passwordReset.count()).toBe(resetsBefore);
       const recipients = outboxRows.map((outbox) => {
         if (!outbox.encryptedPayload || !outbox.payloadIv || !outbox.payloadAuthTag) {
           throw new Error('La demande doit être chiffrée');

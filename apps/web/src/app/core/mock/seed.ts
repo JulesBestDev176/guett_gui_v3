@@ -38,7 +38,7 @@ export function seedDb(today: LocalDate): Db {
     farm: {
       id: newId(),
       ...audit(M, start),
-      name: 'Ferme Guett Gui',
+      name: 'Ferme Ngunu gui',
       countryCode: 'SN',
       currencyCode: 'XOF',
       locale: 'fr-SN',

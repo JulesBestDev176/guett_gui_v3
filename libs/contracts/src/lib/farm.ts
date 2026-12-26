@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { localDate, nonNegInt, phoneE164, posInt, shortText, type ActorRef, type Role, type WithMeta } from './common';
+import type { SubscriptionView } from './subscription';
 
 export interface CurrencyInfo {
   code: string;
@@ -71,6 +72,7 @@ export interface Me {
   farm: Farm;
   role: Role;
   today: string;
+  subscription: SubscriptionView;
 }
 
 export interface Member extends WithMeta {

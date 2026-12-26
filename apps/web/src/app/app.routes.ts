@@ -4,18 +4,18 @@ import { adminGuard, authGuard, guestGuard, writeGuard } from './core/auth/guard
 const form = { chrome: false };
 
 export const appRoutes: Route[] = [
-  { path: 'bienvenue', canActivate: [guestGuard], title: 'Bienvenue · Guett Gui', loadComponent: () => import('./features/auth/pages/welcome').then((m) => m.WelcomePage) },
-  { path: 'connexion', canActivate: [guestGuard], title: 'Connexion · Guett Gui', loadComponent: () => import('./features/auth/pages/login').then((m) => m.LoginPage) },
-  { path: 'inscription', canActivate: [guestGuard], title: 'Créer mon élevage · Guett Gui', loadComponent: () => import('./features/auth/pages/register').then((m) => m.RegisterPage) },
-  { path: 'mot-de-passe-oublie', title: 'Mot de passe oublié · Guett Gui', loadComponent: () => import('./features/auth/pages/forgot').then((m) => m.ForgotPage) },
-  { path: 'reinitialiser-mot-de-passe', title: 'Nouveau mot de passe · Guett Gui', loadComponent: () => import('./features/auth/pages/reset-password').then((m) => m.ResetPasswordPage) },
-  { path: 'invitation/:token', title: 'Invitation · Guett Gui', loadComponent: () => import('./features/auth/pages/invitation').then((m) => m.InvitationPage) },
+  { path: 'bienvenue', canActivate: [guestGuard], title: 'Bienvenue · Ngunu gui', loadComponent: () => import('./features/auth/pages/welcome').then((m) => m.WelcomePage) },
+  { path: 'connexion', canActivate: [guestGuard], title: 'Connexion · Ngunu gui', loadComponent: () => import('./features/auth/pages/login').then((m) => m.LoginPage) },
+  { path: 'inscription', canActivate: [guestGuard], title: 'Créer mon élevage · Ngunu gui', loadComponent: () => import('./features/auth/pages/register').then((m) => m.RegisterPage) },
+  { path: 'mot-de-passe-oublie', title: 'Mot de passe oublié · Ngunu gui', loadComponent: () => import('./features/auth/pages/forgot').then((m) => m.ForgotPage) },
+  { path: 'reinitialiser-mot-de-passe', title: 'Nouveau mot de passe · Ngunu gui', loadComponent: () => import('./features/auth/pages/reset-password').then((m) => m.ResetPasswordPage) },
+  { path: 'invitation/:token', title: 'Invitation · Ngunu gui', loadComponent: () => import('./features/auth/pages/invitation').then((m) => m.InvitationPage) },
   {
     path: '',
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
     children: [
-      { path: '', title: 'Accueil · Guett Gui', loadComponent: () => import('./features/today/pages/today').then((m) => m.TodayPage) },
+      { path: '', title: 'Accueil · Ngunu gui', loadComponent: () => import('./features/today/pages/today').then((m) => m.TodayPage) },
       { path: 'alertes', title: 'Alertes', loadComponent: () => import('./features/today/pages/alerts').then((m) => m.AlertsPage) },
       { path: 'activite', title: 'Activité', loadComponent: () => import('./features/today/pages/activity').then((m) => m.ActivityPage) },
       { path: 'synchronisation', title: 'Envoi des saisies', loadComponent: () => import('./features/today/pages/sync').then((m) => m.SyncPage) },
@@ -75,6 +75,7 @@ export const appRoutes: Route[] = [
       { path: 'parametres', title: 'Paramètres', loadComponent: () => import('./features/settings/pages/settings').then((m) => m.SettingsPage) },
       { path: 'parametres/elevage', title: 'Élevage', canActivate: [adminGuard], loadComponent: () => import('./features/settings/pages/farm').then((m) => m.FarmSettingsPage) },
       { path: 'parametres/membres', title: 'Associés', canActivate: [adminGuard], loadComponent: () => import('./features/settings/pages/members').then((m) => m.MembersPage) },
+      { path: 'parametres/abonnement', title: 'Abonnement', loadComponent: () => import('./features/settings/pages/subscription').then((m) => m.SubscriptionPage) },
       { path: 'parametres/races', title: 'Races', loadComponent: () => import('./features/settings/pages/breeds').then((m) => m.BreedsPage) },
       { path: 'parametres/couveuses', title: 'Couveuses', loadComponent: () => import('./features/settings/pages/incubators').then((m) => m.IncubatorSettingsPage) },
       { path: 'parametres/batiments', title: 'Bâtiments', loadComponent: () => import('./features/settings/pages/housings').then((m) => m.HousingsPage) },

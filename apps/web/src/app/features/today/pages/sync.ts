@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Session } from '../../../core/auth/session';
+import { LabelPipe } from '../../../core/i18n/i18n';
 import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Icon, PageHeader, StateView } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-sync-page',
-  imports: [Icon, PageHeader, StateView],
+  imports: [Icon, LabelPipe, PageHeader, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Envoi des saisies" />
@@ -14,7 +16,8 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
         <span class="tile"><gg-icon [name]="outbox.online() ? 'cloudOk' : 'cloudOff'" [size]="24" /></span>
         <span class="flex-1"><b class="block text-[17px]">{{ outbox.online() ? 'Connecté' : 'Hors ligne' }}</b><span class="block text-[14px] text-mint">{{ outbox.pending().length ? outbox.pending().length + (outbox.pending().length > 1 ? ' saisies en attente' : ' saisie en attente') : 'Tout est envoyé' }}</span></span>
       </section>
-      @if (outbox.pending().length && outbox.online()) { <button class="btn btn-primary mt-3.5" [disabled]="outbox.syncing()" (click)="outbox.flush()">{{ outbox.syncing() ? 'Envoi…' : 'Envoyer maintenant' }}</button> }
+      @if (session.locked() && outbox.pending().length) { <p class="alert alert-soon mt-3.5">{{ 'subscription' | label: 'syncWaits' }}</p> }
+      @else if (outbox.pending().length && outbox.online()) { <button class="btn btn-primary mt-3.5" [disabled]="outbox.syncing()" (click)="outbox.flush()">{{ outbox.syncing() ? 'Envoi…' : 'Envoyer maintenant' }}</button> }
       @if (outbox.quarantined()) {
         <p class="alert alert-info mt-3">Des saisies anciennes sont présentes sur cet appareil. Leur auteur ne peut pas être vérifié, elles sont bloquées.</p>
       }
@@ -36,6 +39,7 @@ import { Icon, PageHeader, StateView } from '../../../shared/ui';
   `,
 })
 export class SyncPage {
+  protected readonly session = inject(Session);
   protected readonly outbox = inject(Outbox);
   protected readonly fmt = inject(Format);
 }

@@ -1,4 +1,4 @@
-# Guett Gui V3 — gestion d'élevage avicole multi-races
+# Ngunu gui V3 — gestion d'élevage avicole multi-races
 
 PWA mobile-first (Angular) + API NestJS pour gérer un élevage partagé entre associés, avec les races choisies par l'éleveur (Goliath, Rainbow…) : reproducteurs, ponte, couveuses, poussins, lots, santé, clients, ventes de sujets et d'œufs, dépenses et prévisions — avec, partout, qui a fait quoi.
 

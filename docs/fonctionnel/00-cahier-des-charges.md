@@ -1,4 +1,4 @@
-# Guett Gui — Cahier des charges fonctionnel V3
+# Ngunu gui — Cahier des charges fonctionnel V3
 
 **Version :** 3.0 · **Date :** 12/12/2026 · **Statut :** référence pour la génération de l'application
 **Remplace :** cahier des charges v1.0 (copie dans [reference/v2](../reference/v2/cahier-des-charges-v1.md)), dont il garde les principes et qu'il recentre sur le fonctionnement réel de l'élevage.
@@ -287,7 +287,7 @@ Assistant d'analyse des symptômes (hypothèses, jamais diagnostic), détection 
 | Domaine        | Exigence                                                                                                       |
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | Mobile         | Chaque saisie quotidienne en moins de 30 s au pouce ; cibles tactiles ≥ 44 px ; lisible en plein soleil.       |
-| PWA            | Installable Android/iOS, icône Guett Gui, démarrage hors ligne.                                                |
+| PWA            | Installable Android/iOS, icône Ngunu gui, démarrage hors ligne.                                                |
 | Performance    | Écran « Aujourd'hui » < 2 s en 3G ; bundle initial < 300 ko gzip.                                              |
 | Sécurité       | Mots de passe hachés (argon2id), autorisations vérifiées côté serveur (CASL), limitation de débit, journal.    |
 | Données        | Sauvegarde quotidienne chiffrée, restauration testée, export complet de l'élevage.                             |

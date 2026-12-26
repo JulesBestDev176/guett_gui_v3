@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { ICONS, type IconName } from './icons';
 
 /**
- * Pictogrammes métier dessinés pour Guett Gui (plateau d'œufs, volaille, poussins), utilisés en masque :
+ * Pictogrammes métier dessinés pour Ngunu gui (plateau d'œufs, volaille, poussins), utilisés en masque :
  * ils prennent la couleur du texte comme les autres. En dessous de 20 px, le trait simple reste plus lisible.
  */
 const ARTWORK: Partial<Record<IconName, string>> = {

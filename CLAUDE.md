@@ -1,4 +1,4 @@
-# Guett Gui V3 — consignes pour générer le code
+# Ngunu gui V3 — consignes pour générer le code
 
 - **Source de vérité** : `docs/`. Avant une tâche, lire sa ligne dans `docs/plan/TASKS.md`, puis les F/UC/R/C/SEC… qu'elle cite. Règles métier `R-…` : `docs/fonctionnel/02-regles-metier.md` ; conventions `C-…` : `docs/conventions/CONVENTIONS.md` ; exigences : `docs/qualite/EXIGENCES-NON-FONCTIONNELLES.md` ; tests : `docs/qualite/STRATEGIE-DE-TESTS.md`.
 - **Nommage** : code en anglais selon `docs/fonctionnel/GLOSSAIRE.md` ; interface et docs en français. Un terme absent du glossaire y est ajouté avant d'être codé.

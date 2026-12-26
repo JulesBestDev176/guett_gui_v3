@@ -10,6 +10,12 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Utilisateur                   | `User`                  | `users`                | —                   | Personne avec un compte                                                     |
 | Membre / associé              | `Membership`            | `memberships`          | —                   | Lien utilisateur ↔ élevage avec un rôle                                     |
 | Invitation                    | `Invitation`            | `invitations`          | —                   | Lien à usage unique pour rejoindre un élevage                               |
+| Abonnement                    | `Subscription`          | `subscriptions`        | —                   | Droit de saisie d'un élevage : essai, payé ou offert, avec une date de fin (ADR 0014) |
+| Place                         | `seat`                  | colonne                | —                   | Compte actif compris dans l'abonnement                                      |
+| Opération d'abonnement        | `SubscriptionEvent`     | `subscription_events`  | —                   | Renouvellement, changement de places, offre, suspension, rétablissement     |
+| Essai / délai                 | `trial` / `grace`       | réglages               | —                   | Jours gratuits à l'inscription / jours de saisie laissés après la fin       |
+| Plateforme                    | `Platform`              | `platform_settings`    | —                   | Ce que gère l'administrateur de Ngunu gui, au-dessus des élevages           |
+| Tarif                         | `PlatformTariff`        | `platform_tariffs`     | —                   | Prix de base et prix par collaborateur, par mois et par devise              |
 | Boîte d’envoi                 | `EmailOutbox`           | `email_outbox`         | —                   | Demande d’e-mail différée ; contenu sensible chiffré jusqu’à livraison      |
 | Réinitialisation du mot de passe | `PasswordReset`       | `password_resets`      | —                   | Jeton haché, à usage unique et à durée limitée pour changer le mot de passe |
 | Assistant                     | `Assistant`             | —                      | —                   | Fait à la voix ou au texte ce qui se fait à l'écran, après confirmation ; français et wolof |

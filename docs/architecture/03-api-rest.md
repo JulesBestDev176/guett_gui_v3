@@ -24,6 +24,8 @@
 | `EGG_EXPIRED`                      | 422  | R-P-6, R-P-11 |
 | `EGG_NOT_FERTILE`                  | 422  | R-P-10 |
 | `BREED_MISMATCH`                   | 422  | R-I-10, R-L-2, R-C-1c |
+| `SUBSCRIPTION_INACTIVE`            | 402  | R-AB-2 |
+| `SEATS_FULL`                       | 409  | R-AB-5 |
 | `INSUFFICIENT_AVAILABLE`           | 409  | R-P-9, R-V-3 |
 | `INCUBATOR_CAPACITY_EXCEEDED`      | 422  | R-I-2  |
 | `INCUBATOR_NOT_ACTIVE`             | 422  | R-I-3  |
@@ -155,6 +157,18 @@
 | POST | `/files` (multipart, ≤ 5 Mo, images/PDF) · GET `/files/{id}` (URL signée) | — |
 | POST | `/sync/batch` (rejeu ordonné de N opérations, réponse par opération) | F-20-2 |
 | GET | `/health` · `/ready` | — |
+
+### Abonnements et plateforme
+
+| Méthode | Chemin | F |
+| ------- | ------ | - |
+| GET | `/subscription` (page de l'élevage) | F-22-1 |
+| GET | `/platform/overview` · `/platform/farms?q=&state=&page=` · `/platform/farms/{id}` | F-22-3 |
+| POST | `/platform/farms/{id}/renewals` · `/seats` · `/offer` · `/suspend` · `/resume` · `/events/{eventId}/cancel` | F-22-3 |
+| GET/PUT | `/platform/settings` | F-22-4 |
+| POST | `/platform/farms/{id}/members/{userId}/password-link` | F-22-5 |
+
+Une écriture d'un élevage dont l'abonnement est terminé ou suspendu répond 402.
 
 ## 3. Pourquoi un endpoint `/today` et pas GraphQL
 

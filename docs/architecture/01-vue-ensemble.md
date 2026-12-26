@@ -119,11 +119,11 @@ sequenceDiagram
 | --------------- | ---------------------------------------------------------------------------------------------- |
 | Langage         | TypeScript strict partout ; Node LTS                                                           |
 | Front           | Angular (dernière majeure stable) standalone, signals, zoneless, contrôle de flux `@if/@for`  |
-| Style           | Tailwind CSS v4 + jetons du design system Guett Gui ; Angular CDK (overlay, a11y) ; Lucide icons |
+| Style           | Tailwind CSS v4 + jetons du design system Ngunu gui ; Angular CDK (overlay, a11y) ; Lucide icons |
 | Données front   | `@tanstack/angular-query` (cache serveur, rafraîchissement, persistance) + Dexie (IndexedDB) pour l'outbox |
 | Formulaires     | Reactive Forms typés ; validation par les mêmes schémas Zod (`libs/contracts`)                 |
 | Graphiques      | ECharts (`ngx-echarts`), léger et lisible sur mobile                                          |
-| PWA             | `@angular/service-worker` (ngsw) + `SwPush` ; manifest Guett Gui                               |
+| PWA             | `@angular/service-worker` (ngsw) + `SwPush` ; manifest Ngunu gui                               |
 | Back            | NestJS (dernière majeure stable), adaptateur Fastify ou Express (Express par défaut : écosystème) |
 | Validation API  | `nestjs-zod` (schémas `libs/contracts`) → OpenAPI généré                                       |
 | ORM             | Prisma + PostgreSQL 16/17 ; migrations versionnées ; `@casl/prisma` pour les filtres          |

@@ -9,7 +9,7 @@ import { forbidden } from './errors';
 export type Action = 'manage' | 'read' | 'create' | 'update' | 'cancel' | 'force';
 export type Subject =
   | 'all' | 'Farm' | 'Membership' | 'AuditLog' | 'Referential' | 'Breeding' | 'Eggs' | 'Hatchery' | 'ForceCapacity'
-  | 'Flock' | 'Health' | 'Sales' | 'Money' | 'Report' | 'DemoData' | 'Alert';
+  | 'Flock' | 'Health' | 'Sales' | 'Money' | 'Report' | 'DemoData' | 'Alert' | 'Platform';
 export type AppAbility = MongoAbility<[Action, Subject]>;
 
 const BUSINESS: Subject[] = ['Referential', 'Breeding', 'Eggs', 'Hatchery', 'Flock', 'Health', 'Sales', 'Money', 'Alert'];
@@ -29,11 +29,14 @@ export function abilityFor(role: Role): AppAbility {
 
 export const IS_PUBLIC = 'gg:public';
 export const POLICY = 'gg:policy';
+export const ALLOW_INACTIVE = 'gg:allow-inactive';
 
 /** Route accessible sans session (connexion, inscription, invitation). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Toute route non publique déclare l'action et le sujet qu'elle exige (C-A-3). */
 export const CheckPolicies = (action: Action, subject: Subject) => SetMetadata(POLICY, { action, subject });
+/** Écriture permise même quand l'abonnement est terminé (ex. retirer un collaborateur pour payer moins de places). */
+export const AllowWhenInactive = () => SetMetadata(ALLOW_INACTIVE, true);
 
 @Injectable()
 export class PoliciesGuard implements CanActivate {
@@ -45,6 +48,8 @@ export class PoliciesGuard implements CanActivate {
     const policy = this.reflector.getAllAndOverride<{ action: Action; subject: Subject } | undefined>(POLICY, targets);
     // Une route sans politique est refusée : on ne laisse rien ouvert par oubli.
     if (!policy) forbidden('Route sans politique d’accès');
+    // La plateforme n'est pas un droit d'élevage : même un ADMIN (« all ») en est exclu.
+    if (policy.subject === 'Platform') return Context.get().platformAdmin === true || forbidden('Réservé à l’administrateur de la plateforme');
     const role = Context.get().role;
     if (!role || !abilityFor(role).can(policy.action, policy.subject)) forbidden();
     return true;

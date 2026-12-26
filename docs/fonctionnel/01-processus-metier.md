@@ -1,4 +1,4 @@
-# Processus métier — le cycle de production dans Guett Gui
+# Processus métier — le cycle de production dans Ngunu gui
 
 Les jours (J7, J21…) et durées (7 jours, 24 h) sont les **valeurs de la méthode actuelle**, paramétrables par élevage et par race (règles P7, P10). Le cycle est le même pour chaque race (Goliath, Rainbow…) : chaque race a ses propres groupes, lots, chargements et lots de poussins.
 
@@ -111,7 +111,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   actor Cl as Client (WhatsApp)
-  participant App as Guett Gui
+  participant App as Ngunu gui
   Cl->>App: « 10 poussins d'1 jour pour le 20/01 »
   App-->>App: disponibilités du 20/01 : 18 prévus − 6 réservés = 12
   App->>App: commande + réservation sur éclosion prévue

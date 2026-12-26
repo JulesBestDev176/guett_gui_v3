@@ -12,7 +12,7 @@ describe('ResendEmailProvider', () => {
       error: null,
       headers: null,
     });
-    const provider = new ResendEmailProvider(client, 'GuetteGui <hello@example.com>');
+    const provider = new ResendEmailProvider(client, 'Ngunu gui <hello@example.com>');
 
     await expect(provider.send({
       to: 'awa@example.com',
@@ -22,7 +22,7 @@ describe('ResendEmailProvider', () => {
     }, 'outbox-uuid')).resolves.toEqual({ providerId: 'email-123' });
 
     expect(send).toHaveBeenCalledWith({
-      from: 'GuetteGui <hello@example.com>',
+      from: 'Ngunu gui <hello@example.com>',
       to: 'awa@example.com',
       subject: 'Invitation',
       text: 'Texte',

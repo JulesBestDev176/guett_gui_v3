@@ -54,7 +54,7 @@
 - [ ] **T0.17 Web : shell et design system** — jetons V2, Geist, Lucide, Tailwind ; composants `shared/ui` de base (bouton, champ, sheet, toast, carte, liste, squelette, état vide/erreur/refus/hors ligne) ; `audit-meta`, `actor-chip`, `history-tab` ; layout mobile (barre basse + « + ») et bureau ; tests composants + axe. C-F-1/7/10/13, A11Y-1.
 - [ ] **T0.18 Web : localisation** — Transloco (`fr.json`), pipes `money`, `localDate`, `age`, `qty`, `phone` selon le contexte d'élevage ; garde de chaînes en dur. C-L-1→4, ADR 0012.
 - [ ] **T0.19 Web : auth et droits** — `AuthService` (signals, jeton en mémoire), intercepteurs (bearer, refresh unique concurrent, idempotency, version), `@casl/angular` + directive `*ableTo` (C-F-8), garde de routes, pages connexion/inscription/invitation/mot de passe oublié.
-- [ ] **T0.20 Web : PWA** — ngsw (stratégies de cache, `index.html` no-cache, PERF-8), manifeste et icônes Guett Gui (depuis `GuetteGui_V2/apps/frontends/farm-app/public/brand`), bannière de mise à jour sans recharger pendant une saisie, aide d'installation iOS (MOB-3), `storage.persist()`, budgets bloquants (PERF-1). F-20-1.
+- [ ] **T0.20 Web : PWA** — ngsw (stratégies de cache, `index.html` no-cache, PERF-8), manifeste et icônes Ngunu gui (depuis `GuetteGui_V2/apps/frontends/farm-app/public/brand`), bannière de mise à jour sans recharger pendant une saisie, aide d'installation iOS (MOB-3), `storage.persist()`, budgets bloquants (PERF-1). F-20-1.
 - [ ] **T0.21 Web : OutboxService et TanStack Query** — toutes les mutations passent par l'outbox (en ligne seulement à ce stade), clés de requêtes centralisées (C-F-3), avertissement avant déconnexion si opérations en attente (REL-4). ADR 0007.
 - [ ] **T0.22 Web : paramètres et profil** — écrans élevage (pays, devise, fuseau, paiements…), membres, invitations, profil (langue, mot de passe, TOTP), À propos (version). UC-01, UC-02.
 
@@ -200,6 +200,18 @@
 - [ ] **R.4 Trimestriel** — rotation des secrets, versions LTS (Node, Angular, Nest, PostgreSQL), revue des performances, revue des retours des associés.
 - [ ] **R.5 Incidents** — procédure de la [checklist incident](../qualite/CHECKLISTS.md#5-incident), post-mortem écrit.
 - [ ] **R.6 Ouverture à un autre pays (si demandé)** — profil pays vérifié (devise, fuseau, paiements, unités), textes légaux du pays, traduction éventuelle (`en`, `wo`…), E24 adapté ; aucun changement de code attendu (ADR 0012).
+
+---
+
+## A — Abonnements et ouverture à tous
+
+- [x] **A.1** Nom « Ngunu gui » et nouveau logo ; les noms techniques gardent `guettgui`. Q28
+- [x] **A.2** Abonnement par élevage : essai, places, renouvellement, délai, consultation seulement. F-22-2, R-AB-1 à R-AB-6, ADR 0014
+- [x] **A.3** Tableau de bord Angular de la plateforme, lancé en local. F-22-3 à F-22-5, R-AB-7, R-AB-8
+- [x] **A.4** Page « Abonnement », rappels et file hors ligne. F-22-1, F-22-2, UC-28
+- [ ] **A.5** Textes légaux : conditions, confidentialité, déclaration à la CDP.
+- [ ] **A.6** Vidéos de présentation avec le nouveau nom.
+- [ ] **T-A.V** Vérification du lot : tarifs fixés, un renouvellement réel fait depuis le tableau de bord, sauvegarde restaurée.
 
 ---
 

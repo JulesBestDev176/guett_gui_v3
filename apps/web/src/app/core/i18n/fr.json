@@ -2,6 +2,7 @@
   "role": { "ADMIN": "Administrateur", "MANAGER": "Gérant", "VIEWER": "Lecture seule" },
   "members": {
     "title": "Associés",
+    "moreSeats": "Ajouter une place",
     "inviteButton": "Inviter un associé",
     "inviteTitle": "Inviter un associé",
     "invitations": "Invitations",
@@ -18,6 +19,34 @@
       "SENT": "E-mail envoyé",
       "FAILED": "Échec de l’e-mail"
     }
+  },
+  "subscription": {
+    "title": "Abonnement",
+    "state": { "TRIAL": "Essai gratuit", "ACTIVE": "Abonnement actif", "GRACE": "À renouveler", "EXPIRED": "Abonnement terminé", "FREE": "Abonnement offert", "SUSPENDED": "Accès suspendu" },
+    "until": "Jusqu’au {{date}}",
+    "endedOn": "Terminé le {{date}}",
+    "noEnd": "Sans date de fin",
+    "suspended": "Contactez-nous pour le rétablir",
+    "seats": "{{used}} places utilisées sur {{seats}}.",
+    "seatsFree": "Comptes actifs : {{used}}, sans limite",
+    "locked": "Vous pouvez tout consulter. Les saisies reprendront dès le renouvellement, rien n’est effacé.",
+    "price": "Prix pour tout l’élevage",
+    "people": "Collaborateurs",
+    "duration": "{{months}} mois",
+    "durationOff": "{{months}} mois, remise de {{percent}} %",
+    "noPrice": "Demandez-nous le prix pour votre élevage.",
+    "pay": "Comment payer",
+    "ask": "Demander le renouvellement",
+    "askMessage": "Bonjour, je veux renouveler l’abonnement Ngunu gui de « {{farm}} ». Nombre de collaborateurs : {{people}}.",
+    "payments": "Paiements reçus",
+    "paidUntil": "jusqu’au {{date}}",
+    "see": "Voir",
+    "syncWaits": "Ces saisies sont gardées sur ce téléphone. Elles partiront dès que l’abonnement sera renouvelé.",
+    "bannerTrial": "Essai gratuit : dernier jour {{date}}",
+    "bannerSoon": "Abonnement : dernier jour {{date}}",
+    "bannerGrace": "Abonnement terminé. Saisies bloquées : {{date}}",
+    "bannerExpired": "Abonnement terminé : consultation seulement.",
+    "bannerSuspended": "Accès suspendu : consultation seulement."
   },
   "common": { "retry": "Réessayer" },
   "breeding": {

@@ -4,6 +4,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from 
 import { filter, map } from 'rxjs';
 import { Session } from '../core/auth/session';
 import { PwaInstall } from '../core/pwa/install';
+import { SubscriptionBanner } from './subscription-banner';
 import { Avatar, Icon, type IconName } from '../shared/ui';
 
 /** Un onglet couvre plusieurs rubriques : « Élevage » reste allumé sur les œufs, couveuses, lots, santé et stocks. */
@@ -19,7 +20,7 @@ const TABS: Tab[] = [
 /** Cadre de l'application : barre d'onglets avec l'assistant au centre (mobile) ou colonne (grand écran), et installation PWA. */
 @Component({
   selector: 'gg-shell',
-  imports: [RouterOutlet, RouterLink, Icon, Avatar],
+  imports: [RouterOutlet, RouterLink, Icon, Avatar, SubscriptionBanner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .assistant-egg { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 62px; height: 76px; margin-bottom: 1px; padding-top: 7px; background: var(--color-deep); color: #fff; box-shadow: 0 0 0 6px #fff, var(--shadow-fab); }
@@ -34,7 +35,7 @@ const TABS: Tab[] = [
       <nav class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 border-r border-line bg-white p-3 lg:flex" aria-label="Navigation principale">
         <div class="mb-4 flex items-center gap-3 px-2 pt-2">
           <img src="brand/mark-deep.png" width="219" height="240" alt="" class="h-10 w-auto shrink-0" />
-          <div class="min-w-0"><p class="truncate font-display text-[16px] font-bold">{{ session.farm()?.name }}</p><p class="text-[13px] text-detail">Guett Gui</p></div>
+          <div class="min-w-0"><p class="truncate font-display text-[16px] font-bold">{{ session.farm()?.name }}</p><p class="text-[13px] text-detail">Ngunu gui</p></div>
         </div>
         @for (t of tabs; track t.path) {
           <a [routerLink]="t.path" [attr.aria-current]="active() === t.path ? 'page' : null"
@@ -56,6 +57,7 @@ const TABS: Tab[] = [
       </nav>
 
       <main id="main" class="min-h-dvh flex-1" [class.pb-[128px]]="chrome() && !banner()" [class.pb-[220px]]="chrome() && banner()" [class.no-chrome]="!chrome()" tabindex="-1">
+        @if (chrome()) { <gg-subscription-banner /> }
         <router-outlet />
       </main>
     </div>
@@ -66,7 +68,7 @@ const TABS: Tab[] = [
           style="bottom: calc(136px + env(safe-area-inset-bottom))" role="region" aria-label="Installer l’application">
           <img src="icons/icon-192.png" width="44" height="44" alt="" class="size-11 shrink-0 rounded-xl" />
           <div class="min-w-0 flex-1">
-            <p class="text-[14px] font-semibold">Installer Guett Gui</p>
+            <p class="text-[14px] font-semibold">Installer Ngunu gui</p>
             <p class="text-[12px] leading-4 text-detail">Sur l’écran d’accueil, même sans réseau</p>
           </div>
           <button type="button" class="btn btn-primary !min-h-10 !w-auto shrink-0 !rounded-xl !px-4 !text-[14px]" (click)="pwa.prompt()">Installer</button>

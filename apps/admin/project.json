@@ -1,0 +1,41 @@
+{
+  "name": "admin",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "ga",
+  "sourceRoot": "apps/admin/src",
+  "tags": ["type:app", "scope:admin"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/admin",
+        "browser": "apps/admin/src/main.ts",
+        "tsConfig": "apps/admin/tsconfig.app.json",
+        "assets": [{ "glob": "**/*", "input": "apps/admin/public" }],
+        "styles": ["apps/admin/src/styles.css"]
+      },
+      "configurations": {
+        "production": { "outputHashing": "all" },
+        "development": { "optimization": false, "extractLicenses": false, "sourceMap": true }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "readyWhen": { "signal": true },
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": { "port": 4300, "proxyConfig": "apps/admin/proxy.conf.mjs" },
+      "configurations": {
+        "production": { "buildTarget": "admin:build:production" },
+        "development": { "buildTarget": "admin:build:development" }
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": { "command": "tsc -p apps/admin/tsconfig.app.json --noEmit" }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# Design system Guett Gui (mobile)
+# Design system Ngunu gui (mobile)
 
 Design « ferme illustrée » de décembre 2026. Les jetons sont définis dans `apps/web/src/styles.css` (qui fait foi) et recopiés dans [tokens.css](tokens.css). Les classes sont Tailwind v4, les composants Angular sont dans `apps/web/src/app/shared/ui`, les décors dans `apps/web/src/app/shared/scene`. Navigation et écrans : [ECRANS.md](ECRANS.md).
 
@@ -57,4 +57,4 @@ Un éleveur marche dans sa ferme : il avance d'une étape à l'autre à la bienv
 
 ## Marque
 
-L'application porte la marque de l'exploitation : **Guett Gui, « L’élevage, notre passion »**. Le coq seul sert de favicon et d'icône PWA ; le logo complet va en tête des rapports et impressions. Le vert exact du logo ne porte jamais de texte blanc (contraste insuffisant) : le texte blanc se pose sur `action` ou `deep`.
+L'application porte la marque de l'exploitation : **Ngunu gui, « L’élevage, notre passion »**. Le coq seul sert de favicon et d'icône PWA ; le logo complet va en tête des rapports et impressions. Le vert exact du logo ne porte jamais de texte blanc (contraste insuffisant) : le texte blanc se pose sur `action` ou `deep`.

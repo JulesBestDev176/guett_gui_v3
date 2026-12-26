@@ -19,7 +19,7 @@ import { Icon } from '../../../shared/ui';
           <h1 class="mt-4 text-center text-[26px] font-bold leading-tight">{{ title() }}</h1>
           @if (subtitle()) { <p class="mx-auto mt-1.5 max-w-[310px] text-balance text-center text-[15.5px] text-text">{{ subtitle() }}</p> }
         } @else {
-          <p class="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em] text-deep"><img src="brand/mark-deep.png" width="30" height="33" alt="" class="h-[33px] w-[30px]" /><span>Guett <span class="text-[#0e8259]">Gui</span></span></p>
+          <p class="flex items-center gap-2.5 text-[20px] font-bold tracking-[-0.01em] text-deep"><img src="brand/mark-deep.png" width="30" height="33" alt="" class="h-[33px] w-[30px]" /><span>Ngunu <span class="text-[#0e8259]">gui</span></span></p>
           <h1 class="mt-6 text-[25px] font-bold leading-tight">{{ title() }}</h1>
           @if (subtitle()) { <p class="mt-1 text-text">{{ subtitle() }}</p> }
         }

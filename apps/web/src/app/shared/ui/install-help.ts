@@ -12,7 +12,7 @@ import { Sheet } from './sheet';
     <gg-sheet [(open)]="pwa.iosHelp" title="Installer sur l’iPhone">
       <div class="flex items-center gap-3 rounded-card bg-brand-tint p-3">
         <img src="icons/icon-192.png" width="48" height="48" alt="" class="size-12 rounded-xl" />
-        <p class="text-[14px] text-text">Guett Gui s’ouvrira comme une vraie application, en plein écran, même sans réseau.</p>
+        <p class="text-[14px] text-text">Ngunu gui s’ouvrira comme une vraie application, en plein écran, même sans réseau.</p>
       </div>
       <ol class="mt-4 flex flex-col gap-3 text-[15px]">
         <li class="flex items-center gap-3"><span class="tile !size-10 font-display font-bold">1</span><span class="flex-1">Touchez <b>Partager</b> en bas de Safari</span><gg-icon name="share" [size]="24" color="var(--color-brand-text)" /></li>

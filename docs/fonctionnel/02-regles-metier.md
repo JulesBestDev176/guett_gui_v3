@@ -144,3 +144,16 @@ Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un suje
 | R-S-4   | Un remède traditionnel affiche toujours son niveau de validation ; il n'est jamais présenté comme efficace.                    |
 | R-S-5   | Signes graves ou mortalité du jour > [3 %] d'un lot → bandeau « consulter rapidement un vétérinaire » + biosécurité.          |
 | R-S-6   | Un produit avec délai d'attente bloque l'ajout d'une ligne de vente du lot traité pendant ce délai (avertissement + confirmation). |
+
+## Abonnements
+
+| ID      | Règle |
+| ------- | ----- |
+| R-AB-1  | L'état d'un abonnement se déduit de ses dates : essai, actif, à renouveler (délai après la fin), terminé, offert (sans fin), suspendu. Un nouvel élevage commence par un essai dont la durée est un réglage. |
+| R-AB-2  | Après le délai, ou en cas de suspension, l'élevage consulte sans saisir ; rien n'est effacé et les saisies hors ligne attendent le renouvellement. Retirer l'accès d'un membre reste possible. |
+| R-AB-3  | Un renouvellement suit la période en cours, délai compris, sans perdre de jour payé ; si les saisies étaient bloquées, il commence le jour même. La même demande ne compte jamais deux fois. |
+| R-AB-4  | Prix = (base + prix par collaborateur × places) × mois − remise de durée ; le montant noté est figé, un nouveau tarif ne le change pas. |
+| R-AB-5  | Comptes actifs ≤ places de l'abonnement ; sans limite pendant l'essai ou si l'abonnement est offert. |
+| R-AB-6  | Seule la dernière opération en vigueur s'annule, avec un motif ; l'état d'avant revient et la ligne reste dans l'historique. |
+| R-AB-7  | Les routes de la plateforme sont réservées aux comptes de `PLATFORM_ADMINS` ; un administrateur d'élevage n'y a pas accès. |
+| R-AB-8  | Un lien de nouveau mot de passe créé par la plateforme sert une fois, expire en 24 h et apparaît dans le journal de l'élevage. |

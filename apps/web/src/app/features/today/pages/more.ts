@@ -54,6 +54,7 @@ export class MorePage {
   private readonly allGroups: Array<{ title: string; links: Array<{ path: string; label: string; sub: string; icon: IconName }> }> = [
     { title: 'L’équipe', links: [
       { path: '/parametres/membres', label: 'Associés', sub: 'Rôles et invitations', icon: 'users' },
+      { path: '/parametres/abonnement', label: 'Abonnement', sub: 'Date de fin, places, paiement', icon: 'calendar' },
       { path: '/activite', label: 'Qui a fait quoi', sub: 'Toutes les saisies et corrections', icon: 'activity' },
     ] },
     { title: 'L’élevage', links: [

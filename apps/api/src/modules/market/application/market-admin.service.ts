@@ -93,7 +93,7 @@ export class MarketAdminService {
   }
 
   async orders(q?: string, page?: string): Promise<AdminPage<MarketOrderView>> {
-    const text = (q ?? '').trim().slice(0, 60);
+    const text = asText(q).trim().slice(0, 60);
     const digits = text.replace(/\D/g, '');
     const where: Prisma.MarketOrderWhereInput = text
       ? { OR: [{ code: { contains: text.toUpperCase() } }, { customerName: { contains: text, mode: 'insensitive' } }, { shop: { search: { contains: searchable(text) } } }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])] }
@@ -121,4 +121,6 @@ export class MarketAdminService {
   }
 }
 
-const words = (q?: string) => searchable(q?.slice(0, 100)).split(' ').filter(Boolean).slice(0, 8);
+/** « ?q=a&q=b » arrive en tableau : seule une chaîne se cherche. */
+const asText = (q: unknown): string => (typeof q === 'string' ? q : '');
+const words = (q?: string) => searchable(asText(q).slice(0, 100)).split(' ').filter(Boolean).slice(0, 8);

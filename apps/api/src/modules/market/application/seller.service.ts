@@ -15,11 +15,11 @@ import { LISTING_INCLUDE, MarketView } from './market.view';
 
 const MONTHS = 6;
 /** Signature des formats acceptés : l'extension annoncée ne suffit pas (SEC-9). */
-const SIGNATURES: Record<PhotoInput['mime'], (b: Buffer) => boolean> = {
-  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  'image/webp': (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
-};
+const SIGNATURES = new Map<string, (b: Buffer) => boolean>([
+  ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/png', (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['image/webp', (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
+]);
 
 /** Boutique de l'élevage courant : vitrine, annonces, livraison, chiffres. */
 @Injectable()
@@ -200,7 +200,7 @@ export class SellerService {
   async addPhoto(input: PhotoInput): Promise<{ id: string }> {
     await this.mine();
     const data = Buffer.from(input.data, 'base64');
-    if (!SIGNATURES[input.mime](data)) unprocessable('VALIDATION_FAILED', 'Cette image ne s’ouvre pas : essayez en JPEG ou PNG');
+    if (!SIGNATURES.get(input.mime)?.(data)) unprocessable('VALIDATION_FAILED', 'Cette image ne s’ouvre pas : essayez en JPEG ou PNG');
     return this.prisma.listingPhoto.create({ data: { farmId: Context.farmId(), createdBy: Context.userId(), mime: input.mime, data }, select: { id: true } });
   }
 

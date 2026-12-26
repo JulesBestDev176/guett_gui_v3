@@ -133,6 +133,7 @@ describe('Boutique en ligne', () => {
     const l = await c.ok<SellerListing>('POST', '/market/shop/listings', listing());
     await boss.ok('POST', `/market/admin/shops/${opened.shop!.id}/review`, { verified: true });
     expect((await guest.ok<ShopPublic>('GET', `/market/shops/${slug}`)).verified).toBe(true);
+    for (const list of ['shops', 'listings', 'orders']) expect((await boss.get(`/market/admin/${list}?q=a&q=b`)).status, list).toBe(200);
     await boss.ok('POST', `/market/admin/shops/${opened.shop!.id}/suspend`, { reason: 'Contrôle en cours' });
     expect((await guest.get(`/market/shops/${slug}`)).status).toBe(404);
     expect((await guest.get(`/market/listings/${l.id}`)).status).toBe(404);

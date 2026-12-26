@@ -24,6 +24,7 @@ export class Client {
     return { status: r.status, body: json as T, headers: r.headers };
   }
   get<T = any>(p: string, h?: Record<string, string>) { return this.req<T>('GET', p, undefined, h); }
+  put<T = any>(p: string, b?: unknown, h?: Record<string, string>) { return this.req<T>('PUT', p, b, h); }
   post<T = any>(p: string, b?: unknown, h?: Record<string, string>) { return this.req<T>('POST', p, b ?? {}, h); }
   patch<T = any>(p: string, b?: unknown, h?: Record<string, string>) { return this.req<T>('PATCH', p, b, h); }
 

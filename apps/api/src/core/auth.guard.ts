@@ -2,6 +2,7 @@ import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/com
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { loadConfig } from '../config';
 import { Context } from './context';
 import { DomainError } from './errors';
 import { IS_PUBLIC } from './policies';
@@ -38,7 +39,7 @@ export class AuthGuard implements CanActivate {
     }
     const membership = await this.prisma.membership.findUnique({
       where: { farmId_userId: { farmId: payload.farm, userId: payload.sub } },
-      select: { role: true, status: true },
+      select: { role: true, status: true, user: { select: { email: true, phone: true } } },
     });
     if (!membership || membership.status !== 'ACTIVE') {
       if (isPublic) return true;
@@ -48,6 +49,8 @@ export class AuthGuard implements CanActivate {
     c.userId = payload.sub;
     c.farmId = payload.farm;
     c.role = membership.role;
+    const { email, phone } = membership.user;
+    c.platformAdmin = loadConfig().PLATFORM_ADMINS.some((id) => id === email?.toLowerCase() || id === phone);
     return true;
   }
 }

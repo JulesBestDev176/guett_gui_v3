@@ -9,3 +9,4 @@ export * from './lib/finance';
 export * from './lib/health';
 export * from './lib/today';
 export * from './lib/assistant';
+export * from './lib/subscription';

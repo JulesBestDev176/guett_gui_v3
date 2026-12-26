@@ -224,6 +224,22 @@ enum EmailOutboxStatus {
   COMPLETED
 }
 
+enum SubscriptionKind {
+  TRIAL
+  PAID
+  FREE
+}
+
+enum SubscriptionEventType {
+  TRIAL_STARTED
+  RENEWED
+  SEATS_CHANGED
+  OFFERED
+  SUSPENDED
+  RESUMED
+  PASSWORD_LINK
+}
+
 model User {
   id                    String          @id @default(uuid(7)) @db.Uuid
   fullName              String          @map("full_name")
@@ -354,6 +370,8 @@ model Farm {
   healthEpisodes     HealthEpisode[]
   treatments         Treatment[]
   vaccinations       Vaccination[]
+  subscription       Subscription?
+  subscriptionEvents SubscriptionEvent[]
 
   @@map("farms")
 }
@@ -1322,4 +1340,82 @@ model CashContribution {
 
   @@index([farmId, date])
   @@map("cash_contributions")
+}
+
+/// Abonnement d'un élevage : une ligne par élevage, l'état du jour se déduit des dates (ADR 0014).
+model Subscription {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  farmId        String           @unique @map("farm_id") @db.Uuid
+  farm          Farm             @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  kind          SubscriptionKind
+  endsOn        DateTime?        @map("ends_on") @db.Date
+  seats         Int?
+  suspendedAt   DateTime?        @map("suspended_at") @db.Timestamptz(3)
+  suspendReason String?          @map("suspend_reason")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?          @map("created_by") @db.Uuid
+  updatedAt     DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy     String?          @map("updated_by") @db.Uuid
+  version       Int              @default(1)
+
+  @@map("subscriptions")
+}
+
+/// Historique des abonnements : jamais effacé, une erreur s'annule avec un motif.
+model SubscriptionEvent {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  farmId        String                @map("farm_id") @db.Uuid
+  farm          Farm                  @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  type          SubscriptionEventType
+  startsOn      DateTime?             @map("starts_on") @db.Date
+  endsOn        DateTime?             @map("ends_on") @db.Date
+  months        Int?
+  seats         Int?
+  amountMinor   Int?                  @map("amount_minor")
+  computedMinor Int?                  @map("computed_minor")
+  currencyCode  String?               @map("currency_code")
+  tariff        Json?
+  methodLabel   String?               @map("method_label")
+  reference     String?
+  paidOn        DateTime?             @map("paid_on") @db.Date
+  note          String?
+  before        Json
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?               @map("created_by") @db.Uuid
+  cancelledAt   DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy   String?               @map("cancelled_by") @db.Uuid
+  cancelReason  String?               @map("cancel_reason")
+
+  @@index([farmId, createdAt])
+  @@index([paidOn])
+  @@map("subscription_events")
+}
+
+/// Réglages de la plateforme : une seule ligne (id = 1).
+model PlatformSettings {
+  id           Int      @id @default(1)
+  trialDays    Int      @map("trial_days")
+  graceDays    Int      @map("grace_days")
+  reminderDays Int      @map("reminder_days")
+  durations    Json
+  paymentInfo  String   @default("") @map("payment_info")
+  contactPhone String?  @map("contact_phone")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  version      Int      @default(1)
+
+  @@map("platform_settings")
+}
+
+/// Tarif par devise ; sans ligne, l'éleveur est invité à demander le prix.
+model PlatformTariff {
+  currencyCode String   @id @map("currency_code")
+  baseMinor    Int      @map("base_minor")
+  perSeatMinor Int      @map("per_seat_minor")
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  @@map("platform_tariffs")
 }

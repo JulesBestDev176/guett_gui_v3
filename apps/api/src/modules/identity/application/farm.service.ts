@@ -9,9 +9,10 @@ import { DomainEvents } from '../../../core/domain-events';
 import { conflict, notFound, forbidden } from '../../../core/errors';
 import { FarmTime } from '../../../core/farm-time.service';
 import { checkVersion, MetaService } from '../../../core/meta.service';
-import { PrismaService } from '../../../core/prisma.service';
+import { type Db, PrismaService } from '../../../core/prisma.service';
 import { sha256 } from './auth.service';
 import { farmSettings, FarmView } from './farm-view';
+import { SubscriptionFacade } from '../../subscription/facade';
 import { EmailOutboxService } from '../../email/application/email-outbox.service';
 
 const INVITATION_ROLE_LABELS: Record<Role, string> = {
@@ -33,16 +34,19 @@ export class FarmService {
     private readonly time: FarmTime,
     private readonly clock: Clock,
     private readonly emailOutbox: EmailOutboxService,
+    private readonly subscriptions: SubscriptionFacade,
   ) {}
 
   async me(): Promise<Me> {
     await this.meta.load();
     const { userId, farmId, role } = Context.get();
-    const [user, farm] = await Promise.all([
+    const [user, farm, seatsUsed] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId! } }),
       this.prisma.farm.findUniqueOrThrow({ where: { id: farmId! } }),
+      this.prisma.membership.count({ where: { farmId: farmId!, status: 'ACTIVE' } }),
     ]);
-    return { user: { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, language: user.language }, farm: await this.view.farm(farm), role: role!, today: await this.time.today() };
+    const today = await this.time.today();
+    return { user: { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, language: user.language }, farm: await this.view.farm(farm), role: role!, today, subscription: await this.subscriptions.view(farmId!, today, seatsUsed) };
   }
 
   async get(): Promise<Farm> {
@@ -124,6 +128,7 @@ export class FarmService {
       const m = (await db.membership.findFirst({ where: { id, farmId }, include: { user: true } })) ?? notFound('Membre');
       if (m.userId === Context.userId()) forbidden('Vous ne pouvez pas retirer votre propre accès');
       const disabling = m.status === 'ACTIVE';
+      if (!disabling) await this.subscriptions.takeSeat(db, farmId, () => this.activeMembers(db, farmId));
       if (disabling && m.role === 'ADMIN') await this.assertAnotherAdmin(db, farmId, m.id);
       const updated = await db.membership.update({ where: { id }, data: { status: disabling ? 'DISABLED' : 'ACTIVE', ...touched() }, include: { user: true } });
       if (disabling) await db.refreshToken.updateMany({ where: { userId: m.userId, revokedAt: null }, data: { revokedAt: this.clock.now() } });
@@ -160,6 +165,7 @@ export class FarmService {
     const link = `${loadConfig().PUBLIC_APP_URL}/invitation/${token}`;
     const result = await this.prisma.tx(async (db) => {
       const userId = Context.userId();
+      await this.subscriptions.takeSeat(db, Context.farmId(), () => this.activeMembers(db, Context.farmId()));
       const inv = await db.invitation.create({ data: { farmId: Context.farmId(), createdBy: userId, updatedBy: userId, tokenHash: sha256(token), role: input.role, expiresAt: new Date(this.clock.now().getTime() + loadConfig().INVITATION_TTL_HOURS * 3_600_000) } });
       let emailStatus: Invitation['emailStatus'] = 'NOT_REQUESTED';
       if (input.email) {
@@ -178,6 +184,10 @@ export class FarmService {
       return { invitation: inv, emailStatus };
     });
     return this.invitation(result.invitation, link, result.emailStatus);
+  }
+
+  private activeMembers(db: Db, farmId: string): Promise<number> {
+    return db.membership.count({ where: { farmId, status: 'ACTIVE' } });
   }
 
   private invitationEmailStatus(status: string | undefined): Invitation['emailStatus'] {

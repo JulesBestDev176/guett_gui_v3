@@ -13,6 +13,8 @@ import { PoliciesGuard } from './core/policies';
 import { ProblemFilter } from './core/problem.filter';
 import { HealthController } from './health.controller';
 import { IdentityModule } from './modules/identity/identity.module';
+import { SubscriptionGuard } from './modules/subscription/api/subscription.guard';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { FEATURE_MODULES } from './modules';
 
 /** Contexte de requête (requestId, If-Match) ouvert avant les gardes. */
@@ -41,6 +43,7 @@ function contextMiddleware(req: Request, res: Response, next: NextFunction): voi
       { name: 'auth', ttl: 60_000, limit: 1000 },
     ]),
     CoreModule,
+    SubscriptionModule,
     IdentityModule,
     ...FEATURE_MODULES,
   ],
@@ -50,6 +53,7 @@ function contextMiddleware(req: Request, res: Response, next: NextFunction): voi
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PoliciesGuard },
+    { provide: APP_GUARD, useClass: SubscriptionGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })

@@ -11,6 +11,7 @@ import { type Db, PrismaService } from '../../../core/prisma.service';
 import { STARTER_AGE_BRACKETS, STARTER_CHANNELS, STARTER_FARM_SETTINGS } from '../infrastructure/starter-values';
 import { STARTER_EGG_SETTINGS } from '@guettgui/domain';
 import { isEmail, toE164 } from './phone';
+import { SubscriptionFacade } from '../../subscription/facade';
 import { EmailOutboxService } from '../../email/application/email-outbox.service';
 
 export interface Session {
@@ -34,6 +35,7 @@ export class AuthService {
     private readonly clock: Clock,
     private readonly audit: AuditService,
     private readonly emailOutbox: EmailOutboxService,
+    private readonly subscriptions: SubscriptionFacade,
   ) {}
 
   async register(input: RegisterInput): Promise<Session> {
@@ -60,6 +62,7 @@ export class AuthService {
       await db.customerChannel.createMany({ data: (STARTER_CHANNELS[lang] ?? STARTER_CHANNELS['fr']!).map(([code, label]) => ({ ...scoped, code, label })) });
       await db.ageBracket.createMany({ data: (STARTER_AGE_BRACKETS[lang] ?? STARTER_AGE_BRACKETS['fr']!).map(([code, label, minDays, maxDays], i) => ({ ...scoped, code, label, minDays, maxDays, sort: i })) });
       await this.audit.log(db, { entityType: 'Farm', entityId: farm.id, summary: 'a créé l’élevage', route: '/parametres/elevage' }, user.id, farm.id);
+      await this.subscriptions.startTrial(db, { id: farm.id, timezone: farm.timezone }, user.id);
       return this.openSession(db, user.id, farm.id);
     });
   }
@@ -213,6 +216,7 @@ export class AuthService {
       // Usage unique garanti par une écriture conditionnelle : deux acceptations simultanées ne passent pas.
       const used = await db.invitation.updateMany({ where: { id: inv.id, usedAt: null }, data: { usedAt: this.clock.now(), usedBy: user.id } });
       if (used.count !== 1) throw new DomainError(410, 'INVITATION_INVALID', 'Lien expiré ou déjà utilisé');
+      await this.subscriptions.takeSeat(db, inv.farmId, () => db.membership.count({ where: { farmId: inv.farmId, status: 'ACTIVE' } }));
       await db.membership.create({ data: { farmId: inv.farmId, userId: user.id, role: inv.role, createdBy: user.id, updatedBy: user.id, lastSeenAt: this.clock.now() } });
       await this.audit.log(db, { entityType: 'Membership', entityId: user.id, summary: 'a rejoint l’élevage', route: '/parametres/membres' }, user.id, inv.farmId);
       return this.openSession(db, user.id, inv.farmId);

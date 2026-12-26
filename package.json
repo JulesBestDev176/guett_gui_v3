@@ -2,7 +2,9 @@
   "name": "guettgui",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "admin": "nx serve admin"
+  },
   "private": true,
   "devDependencies": {
     "@angular-devkit/core": "~22.2.0",

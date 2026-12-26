@@ -34,3 +34,9 @@ export class LabelPipe implements PipeTransform {
     return v === key ? code : v;
   }
 }
+
+/** Fabrique de choix traduits pour les listes : `options('unit', ['KG', 'L'])`. À appeler dans un contexte d'injection. */
+export function injectOptions() {
+  const t = inject(TranslocoService);
+  return <T extends string>(group: string, codes: readonly T[]) => codes.map((value) => ({ value, label: t.translate<string>(`${group}.${value}`) }));
+}

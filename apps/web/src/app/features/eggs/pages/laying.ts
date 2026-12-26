@@ -1,29 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import type { Breed, BreederPool, EggCollection, LayingDay } from '@guettgui/contracts';
-import { addDays, type LocalDate } from '@guettgui/domain';
+import type { LocalDate } from '@guettgui/domain';
 import { ApiError } from '../../../core/api/api';
 import { query } from '../../../core/api/queries';
 import { Format } from '../../../core/format/format';
 import { Outbox } from '../../../core/offline/outbox';
 import { Toasts } from '../../../core/ui/toast';
-import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
+import { DateField, Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-laying',
-  imports: [Icon, PageHeader, RouterLink, Segmented, StateView, Stepper],
+  imports: [DateField, Icon, PageHeader, RouterLink, Segmented, StateView, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Saisir la ponte" backTo="/oeufs" />
     <div class="page !pb-40">
-      <gg-segmented [options]="dates()" [value]="dateTab()" (valueChange)="chooseDate($event)" label="Date de la ponte" />
-      @if (customDate()) {
-        <label class="sr-only" for="collection-date">Choisir une date</label>
-        <input id="collection-date" class="field mt-2 !min-h-11" type="date" [value]="date()" [max]="maxDate()" (change)="setDate($event)" />
-      }
-
-      <h2 class="section-title">Groupe de reproductrices</h2>
+      <span class="label">Groupe</span>
       @if (pools.isPending()) {
         <gg-state kind="loading" />
       } @else if (pools.isError()) {
@@ -49,29 +43,26 @@ import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared
           <p class="alert alert-soon mt-3"><gg-icon name="edit" [size]="20" />Déjà saisi ({{ c.collected }} œufs). Vous allez corriger ce chiffre.</p>
         }
 
-        <div class="card mt-3 py-6">
-          <p class="mb-1 text-center text-[15px] text-text">Œufs ramassés</p>
-          @if (historyBase(); as base) {
-            <p class="mb-4 text-center text-[13px] text-detail">Moyenne 7 j : {{ base }} œufs</p>
-          } @else {
-            <p class="mb-4 text-center text-[13px] text-detail">&nbsp;</p>
-          }
+        <gg-date-field class="mt-3" label="Date de la ponte" [value]="date()" (valueChange)="changeDate($event)" [max]="fmt.today()" />
+
+        <div class="mt-5">
           <gg-stepper size="lg" [(value)]="collected" label="Œufs ramassés" [max]="10000" />
           <div class="mt-5 flex justify-center gap-2">
             @for (n of quick(); track n) {
               <button type="button" class="chip !min-w-12 !px-0 tnum" [attr.aria-pressed]="collected() === n" (click)="collected.set(n)">{{ n }}</button>
             }
           </div>
+          @if (historyBase(); as base) { <p class="hint mt-3 text-center">En moyenne {{ base }} par jour cette semaine</p> }
         </div>
 
-        <div class="card mt-3 flex items-center justify-between">
-          <div><p class="font-medium">Abîmés</p><p class="hint">Cassés, fêlés, sales</p></div>
+        <div class="card mt-5 flex items-center justify-between">
+          <div><p class="font-semibold">Abîmés</p><p class="hint">Cassés, fêlés, sales</p></div>
           <gg-stepper [(value)]="damaged" label="Œufs abîmés" [max]="collected()" />
         </div>
 
         <label class="mt-3 block text-[14px] font-medium" for="laying-notes">
           Notes <span class="font-normal text-detail">(optionnel)</span>
-          <textarea id="laying-notes" class="field mt-1 resize-none" rows="2" [value]="notes()" (input)="notes.set($any($event.target).value)" placeholder="Ex. : éclaircissement du feuillage, orage..."></textarea>
+          <textarea id="laying-notes" class="field mt-1 resize-none" rows="2" [value]="notes()" (input)="notes.set($any($event.target).value)" placeholder="Ex. : orage dans la nuit"></textarea>
         </label>
       }
     </div>
@@ -79,27 +70,31 @@ import { Icon, PageHeader, Segmented, StateView, Stepper } from '../../../shared
     @if (poolId()) {
       <div class="bottom-bar">
         <button class="btn btn-primary" [disabled]="!poolId() || waitingForDay() || saving()" (click)="save()">
-          {{ saving() ? 'Enregistrement...' : 'Enregistrer ' + collected() + ' œuf' + (collected() !== 1 ? 's' : '') + ' · ' + selectedBreedName() }}
+          {{ saving() ? 'Enregistrement…' : 'Enregistrer ' + collected() + ' œuf' + (collected() !== 1 ? 's' : '') + ' · ' + selectedBreedName() }}
         </button>
       </div>
     }
   `,
 })
 export class LayingPage {
-  private readonly fmt = inject(Format);
+  /** Nombre d'œufs déjà dit à l'assistant (`?oeufs=24`), proposé à la place de zéro. */
+  readonly oeufs = input<string>();
+  /** Groupe d'où l'on vient (`?groupe=…`). */
+  readonly groupe = input<string>();
+
+  protected readonly fmt = inject(Format);
   private readonly outbox = inject(Outbox);
   private readonly toasts = inject(Toasts);
   private readonly router = inject(Router);
   private readonly qc = inject(QueryClient);
 
   protected readonly date = signal<LocalDate>(this.fmt.today());
-  protected readonly maxDate = computed(() => this.fmt.today());
   protected readonly poolId = signal<string | null>(null);
   protected readonly collected = signal(0);
   protected readonly damaged = signal(0);
   protected readonly notes = signal('');
   protected readonly saving = signal(false);
-  private loadedSelection = "";
+  private loadedSelection = '';
 
   protected readonly pools = query<BreederPool[]>(() => ['breeder-pools'], () => '/breeder-pools');
   protected readonly breeds = query<Breed[]>(() => ['breeds'], () => '/breeds');
@@ -134,7 +129,7 @@ export class LayingPage {
     effect(() => {
       const ps = this.pools.data();
       if (ps && !this.poolId()) {
-        const next = ps.find((p) => !this.doneFor(p.id)) ?? ps[0];
+        const next = ps.find((p) => p.id === this.groupe()) ?? ps.find((p) => !this.doneFor(p.id)) ?? ps[0];
         if (next) this.pick(next.id);
       }
     });
@@ -146,40 +141,27 @@ export class LayingPage {
       if (key === this.loadedSelection) return;
       this.loadedSelection = key;
       const row = collections.find((entry) => entry.poolId === group);
-      this.collected.set(row?.collected ?? 0);
+      this.collected.set(row?.collected ?? this.asked());
       this.damaged.set(row?.damaged ?? 0);
     });
   }
 
-  protected readonly customDate = signal(false);
-  protected readonly dateTab = computed(() => this.customDate() ? 'other' : this.date());
-  protected readonly dates = computed(() => [
-    { value: this.maxDate(), label: 'Aujourd’hui' },
-    { value: addDays(this.maxDate(), -1), label: 'Hier' },
-    { value: 'other', label: 'Autre date' },
-  ]);
   protected readonly poolOptions = computed(() => (this.pools.data() ?? []).map((p) => {
     const name = this.breedName(p.breedId) || 'Groupe';
     return { value: p.id, label: this.doneFor(p.id) ? name + ' ✓' : name };
   }));
 
-  protected chooseDate(value: string | null) {
-    if (!value) return;
-    this.customDate.set(value === 'other');
-    if (value !== 'other') this.changeDate(value);
-  }
-
-  setDate(event: Event) {
-    const target = event.target;
-    if (target instanceof HTMLInputElement && target.value && target.value <= this.maxDate()) this.changeDate(target.value);
-  }
-
-  private changeDate(date: LocalDate) {
-    if (date === this.date()) return;
+  protected changeDate(date: LocalDate | null) {
+    if (!date || date === this.date()) return;
     this.date.set(date);
     this.collected.set(0);
     this.damaged.set(0);
     this.notes.set('');
+  }
+
+  private asked(): number {
+    const n = Math.trunc(Number(this.oeufs() ?? 0));
+    return n > 0 && n <= 10_000 ? n : 0;
   }
 
   doneFor(poolId: string) {
@@ -194,7 +176,7 @@ export class LayingPage {
     if (!id) return;
     this.poolId.set(id);
     const existing = this.doneFor(id);
-    this.collected.set(existing?.collected ?? 0);
+    this.collected.set(existing?.collected ?? this.asked());
     this.damaged.set(existing?.damaged ?? 0);
     this.notes.set('');
   }

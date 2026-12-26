@@ -1,98 +1,77 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import type { CashContributionInput, CashSummary, Member } from '@guettgui/contracts';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { PageHeader, StateView } from '../../../shared/ui';
+import { Art, DateField, Icon, MoneyField, PageHeader, SelectField, Sheet, StateView, TextField } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-cash',
-  imports: [Pager, FormsModule, PageHeader, StateView],
+  imports: [RouterLink, Art, DateField, Icon, MoneyField, PageHeader, Pager, SelectField, Sheet, StateView, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Caisse" backTo="/argent" />
     <div class="page">
       @if (q.data(); as cash) {
         @if (cash.opening; as opening) {
-          <section class="hero" [class.hero-neutral]="(cash.balanceMinor ?? 0) < 0">
+          <section class="hero">
+            @if ((cash.balanceMinor ?? 0) < 0) { <span class="hero-tag hero-tag-late">Solde négatif, à vérifier</span> }
+            <gg-art name="safe" [size]="74" class="hero-art" />
             <p class="hero-label">Espèces en caisse</p>
-            <p class="hero-value mt-1">{{ fmt.money(cash.balanceMinor) }}</p>
-            <p class="hint">Solde d’ouverture {{ fmt.money(opening.amountMinor) }} · {{ fmt.day(opening.date, { relative: false }) }}</p>
+            <p class="hero-value !text-[34px]">{{ fmt.money(cash.balanceMinor) }}</p>
+            <p class="hero-sub">{{ fmt.money(opening.amountMinor) }} comptés<br />le {{ fmt.day(opening.date, { relative: false }) }}</p>
           </section>
-          <section class="card mt-3">
-            <h2 class="font-semibold">Investissements des associés</h2>
-            <p class="hint mt-1">Apports en espèces depuis l’ouverture</p>
-            <p class="tnum mt-1">{{ fmt.money(cash.contributedMinor) }}</p>
-            @if (session.canWrite()) {
-              @if (showContribution()) {
-                <form class="mt-3" (ngSubmit)="saveContribution()">
-                  <label for="contribution-member" class="label">Associé</label>
-                  <select id="contribution-member" class="field" name="member" [(ngModel)]="memberId" required>
-                    <option value="" disabled>Choisir un associé</option>
-                    @for (member of members.data(); track member.userId) {
-                      @if (member.status === 'ACTIVE') {
-                        <option [value]="member.userId">{{ member.fullName }}</option>
-                      }
-                    }
-                  </select>
-                  @if (members.isError()) {
-                    <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer de charger les associés</button>
-                  }
-                  <label for="contribution-date" class="label mt-3">Date du versement</label>
-                  <input id="contribution-date" class="field min-w-0 max-w-full" type="date" name="date"
-                    [(ngModel)]="contributionDate" [max]="fmt.today()" required />
-                  @if (contributionDate() && contributionDate() < opening.date) {
-                    <p class="hint mt-1">Cet apport précède l’ouverture. Le solde de caisse restera identique.</p>
-                  }
-                  <label for="contribution-amount" class="label mt-3">Montant ({{ fmt.currency().displaySymbol }})</label>
-                  <input id="contribution-amount" class="field" name="amount" [(ngModel)]="contributionAmount"
-                    [attr.inputmode]="fmt.currency().minorUnits ? 'decimal' : 'numeric'" required />
-                  <label for="contribution-note" class="label mt-3">Note (facultative)</label>
-                  <input id="contribution-note" class="field" name="note" [(ngModel)]="contributionNote" maxlength="1000" />
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary" [disabled]="!memberId() || !contributionDate() || contributionDate() > fmt.today() || !contributionMinor() || contribution.isPending()">Enregistrer</button>
-                    <button type="button" class="btn btn-outline" [disabled]="contribution.isPending()" (click)="showContribution.set(false)">Annuler</button>
-                  </div>
-                </form>
-              } @else {
-                <button type="button" class="btn btn-outline mt-3" (click)="startContribution()">Ajouter un apport</button>
-              }
-            }
-          </section>
-          <h2 class="section-title">Mouvements de caisse</h2>
+          @if (session.canWrite()) {
+            <div class="actions">
+              <button type="button" class="action" (click)="startContribution()"><span class="tile"><gg-icon name="plus" [size]="21" /></span>Apport</button>
+              <a routerLink="/argent/depense" class="action"><span class="tile"><gg-icon name="minus" [size]="21" /></span>Dépense</a>
+            </div>
+          }
+          <dl class="facts">
+            <div><dt>Apports des associés</dt><dd>{{ fmt.money(cash.contributedMinor) }}</dd></div>
+            <div><dt>Payé de leur poche</dt><dd>{{ fmt.money(cash.personalSpentMinor) }}</dd></div>
+          </dl>
+          <h2 class="section-title">Mouvements</h2>
           <div class="card-flush">
             @for (entry of cash.movements; track entry.id) {
               <div class="row">
-                <span class="row-main"><span class="row-title block">{{ entry.label }}</span><span class="row-sub">{{ fmt.day(entry.date, { relative: false }) }}</span></span>
-                <span class="text-right tnum"><b class="block">{{ entry.amountMinor > 0 ? '+' : '' }}{{ fmt.money(entry.amountMinor) }}</b><span class="row-sub">Solde {{ fmt.money(entry.balanceMinor) }}</span></span>
+                <span class="tile"><gg-icon [name]="entry.amountMinor > 0 ? 'cash' : 'box'" [size]="21" /></span>
+                <span class="row-main"><span class="row-title block">{{ entry.label }}</span><span class="row-sub block">{{ fmt.day(entry.date, { relative: false }) }}</span></span>
+                <span class="shrink-0 text-right tnum"><b class="block" [class.text-good]="entry.amountMinor > 0">{{ entry.amountMinor > 0 ? '+' : '' }}{{ fmt.amount(entry.amountMinor) }}</b><span class="row-sub">reste {{ fmt.amount(entry.balanceMinor) }}</span></span>
               </div>
             } @empty { <p class="p-4 text-detail">Aucun mouvement depuis le comptage.</p> }
           </div>
           <gg-pager [page]="movementPage" [hasNext]="cash.hasNext" [busy]="q.isPending()" />
         } @else {
-          <section class="card">
-            <h2 class="font-semibold">Compter les espèces en caisse</h2>
-            <p class="hint mt-1">Compte les espèces disponibles maintenant. Les opérations déjà saisies sont comprises dans ce montant.</p>
-            @if (session.canWrite()) {
-              <label for="cash-opening" class="label mt-4">Montant compté ({{ fmt.currency().displaySymbol }})</label>
-              <input id="cash-opening" class="field" [attr.inputmode]="fmt.currency().minorUnits ? 'decimal' : 'numeric'"
-                [ngModel]="amount()" (ngModelChange)="amount.set($event)" />
-              <button type="button" class="btn btn-primary mt-3 w-full" [disabled]="amountMinor() === null || opening.isPending()"
-                (click)="saveOpening()">Enregistrer le solde d’ouverture</button>
-            }
+          <section class="hero !min-h-0 !flex-row !items-center !justify-start gap-3.5">
+            <span class="tile"><gg-icon name="scale" [size]="22" /></span>
+            <span><b class="block text-[17px]">Compter la caisse</b><span class="block text-[14px] text-mint">Comptez les espèces que vous avez maintenant.</span></span>
           </section>
+          @if (session.canWrite()) {
+            <gg-money-field class="mt-4" label="Montant compté" fieldId="cash-opening" [(value)]="amount" hint="Les opérations déjà saisies sont comprises dans ce montant." />
+            <button type="button" class="btn btn-primary mt-4 w-full" [disabled]="amountMinor() === null || opening.isPending()" (click)="saveOpening()">Enregistrer {{ amountMinor() === null ? 'le montant' : fmt.money(amountMinor()) }}</button>
+          }
+          <dl class="facts"><div><dt>Payé de la poche des associés</dt><dd>{{ fmt.money(cash.personalSpentMinor) }}</dd></div></dl>
         }
-        <section class="card mt-3">
-          <p class="font-semibold">Dépenses payées sur fonds personnels</p>
-          <p class="tnum mt-1">{{ fmt.money(cash.personalSpentMinor) }}</p>
-          <p class="hint mt-1">Ces dépenses figurent dans les finances et ne diminuent pas les espèces en caisse.</p>
-        </section>
       } @else if (q.isError()) {
         <gg-state kind="error" message="Impossible de charger la caisse."><button retry type="button" class="btn btn-outline" (click)="q.refetch()">Réessayer</button></gg-state>
       } @else { <gg-state kind="loading" /> }
     </div>
+
+    <gg-sheet [(open)]="showContribution" title="Ajouter un apport">
+      <p class="hint mb-3">Un associé met des espèces dans la caisse.</p>
+      <gg-money-field label="Montant versé" fieldId="contribution-amount" [(value)]="contributionAmount" />
+      <gg-select-field class="mt-3" label="Associé" icon="users" fieldId="contribution-member" placeholder="Choisir un associé" [options]="memberOptions()" [(value)]="memberId" />
+      @if (members.isError()) { <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer de charger les associés</button> }
+      <gg-date-field class="mt-3" label="Versé le" [(value)]="contributionDate" [max]="fmt.today()" />
+      @if (q.data()?.opening; as opening) {
+        @if (contributionDate() && contributionDate() < opening.date) { <p class="hint mt-1.5 px-1">Cet apport précède le comptage : le solde de la caisse ne change pas.</p> }
+      }
+      <gg-text-field class="mt-3" label="Note, facultatif" icon="edit" [(value)]="contributionNote" [maxlength]="1000" />
+      <button type="button" class="btn btn-primary mt-5" [disabled]="!memberId() || !contributionDate() || !contributionMinor() || contribution.isPending()" (click)="saveContribution()">Ajouter {{ fmt.money(contributionMinor() ?? 0) }}</button>
+    </gg-sheet>
   `,
 })
 export class CashPage {
@@ -101,25 +80,18 @@ export class CashPage {
   protected readonly movementPage = signal(1);
   protected readonly q = query<CashSummary & { hasNext: boolean }>(() => ['cash'], () => '/money/cash', () => ({ page: this.movementPage() }));
   protected readonly amount = signal('');
-  protected readonly amountMinor = computed(() => this.parseAmount(this.amount()));
+  protected readonly amountMinor = computed(() => this.fmt.parseMoney(this.amount()));
   protected readonly showContribution = signal(false);
   protected readonly memberId = signal('');
   protected readonly contributionAmount = signal('');
   protected readonly contributionDate = signal('');
   protected readonly contributionNote = signal('');
-  protected readonly contributionMinor = computed(() => this.parseAmount(this.contributionAmount()));
+  protected readonly contributionMinor = computed(() => this.fmt.parseMoney(this.contributionAmount()));
   protected readonly members = query<Member[]>(() => ['members'], () => this.showContribution() ? '/members' : null);
+  protected readonly memberOptions = computed(() => (this.members.data() ?? []).filter((m) => m.status === 'ACTIVE').map((m) => ({ value: m.userId, label: m.fullName })));
   protected readonly contribution = command((api, input: CashContributionInput) => api.post('/money/cash/contributions', input), {
     success: () => 'Apport ajouté à la caisse',
   });
-
-  private parseAmount(value: string) {
-    const match = /^(\d+)(?:[,.](\d+))?$/.exec(value.trim());
-    const digits = this.fmt.currency().minorUnits;
-    if (!match || (match[2]?.length ?? 0) > digits) return null;
-    const minor = Number(match[1] + (match[2] ?? '').padEnd(digits, '0'));
-    return Number.isSafeInteger(minor) && minor <= 2147483647 ? minor : null;
-  }
 
   protected readonly opening = command((api, amountMinor: number) => api.post('/money/cash/opening', { amountMinor }), {
     success: () => 'Solde d’ouverture enregistré',

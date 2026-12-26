@@ -4,21 +4,28 @@ import type { Breed, HistoricalHatch, Housing, RearingLot } from '@guettgui/cont
 import { pagedQuery, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { Icon, PageHeader, ProductionNav, Segmented, StateView, type Option } from '../../../shared/ui';
+import { Art, Icon, PageHeader, Segmented, StateView, type Option } from '../../../shared/ui';
 import { Pager } from '../../../shared/ui/pager';
 
 @Component({
   selector: 'gg-lots',
-  imports: [Pager, RouterLink, Icon, PageHeader, ProductionNav, Segmented, StateView],
+  imports: [Art, Icon, PageHeader, Pager, RouterLink, Segmented, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Lots" backTo="/elevage" />
     <div class="page">
-      <gg-production-nav />
-      <div class="grid grid-cols-2 gap-3">
-        <div class="kpi"><span class="kpi-value">{{ fmt.number(summary.data()?.current ?? 0) }}</span><span class="kpi-label">Sujets présents</span></div>
-        <div class="kpi"><span class="kpi-value">{{ fmt.number(summary.data()?.reserved ?? 0) }}</span><span class="kpi-label">Réservés</span></div>
-      </div>
+      <section class="hero">
+        <gg-art name="chicks" [size]="72" class="hero-art" />
+        <p class="hero-value">{{ fmt.number(summary.data()?.current ?? 0) }} <small>sujets</small></p>
+        <p class="hero-sub">{{ summary.data()?.reserved ? fmt.number(summary.data()!.reserved) + ' déjà réservés' : 'Aucun réservé' }}</p>
+      </section>
+      @if (session.canWrite()) {
+        <div class="actions">
+          <a routerLink="/lots/deces" class="action"><span class="tile"><gg-icon name="minus" [size]="21" /></span>Noter un décès</a>
+          <a routerLink="/sante" class="action"><span class="tile"><gg-icon name="heart" [size]="21" /></span>Santé</a>
+          <a routerLink="/ventes/commandes/nouvelle" class="action"><span class="tile"><gg-icon name="calendar" [size]="21" /></span>Commande</a>
+        </div>
+      }
       <div class="mt-4"><gg-segmented [options]="filters()" [(value)]="breed" label="Race des lots" [scrollable]="true" /></div>
 
       @if (q.isPending()) { <div class="mt-3"><gg-state kind="loading" /></div> }
@@ -27,13 +34,12 @@ import { Pager } from '../../../shared/ui/pager';
         <div class="card-flush mt-3">
           @for (l of q.data(); track l.id) {
             <a [routerLink]="['/lots', l.id]" class="row">
-              <span class="row-icon"><gg-icon [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [badge]="l.healthAlert ? 'bad' : null" /></span>
+              <span class="tile"><gg-art [name]="l.housingKind === 'BROODER' || !l.housingKind ? 'chick' : 'hen'" [size]="30" /></span>
               <span class="row-main">
                 <span class="row-title block">{{ l.code }}</span>
-                @if (l.bracketLabel) { <span class="row-sub block">Tranche de prix · {{ l.bracketLabel }}</span> }
-                <span class="row-sub block">{{ ageLabel(l.ageDays) }} · {{ l.housingName ?? 'sans bâtiment' }}{{ l.sex !== 'MIXED' ? ' · ' + (l.sex === 'MALE' ? 'coqs' : 'poules') : '' }}</span>
+                <span class="row-sub block">{{ ageLabel(l.ageDays) }}, {{ l.housingName ?? 'sans bâtiment' }}{{ l.sex !== 'MIXED' ? ', ' + (l.sex === 'MALE' ? 'coqs' : 'poules') : '' }}</span>
               </span>
-              <span class="text-right"><b class="tnum block text-[18px]">{{ l.current }}</b>@if (l.reserved) { <span class="text-[13px] text-soon">{{ l.reserved }} réservés</span> }</span>
+              <span class="text-right"><b class="tnum block text-[18px]">{{ l.current }}</b>@if (l.reserved) { <span class="text-[13px] text-soon">{{ l.reserved }} réservés</span> } @else if (l.healthAlert) { <span class="text-[13px] text-bad">À surveiller</span> }</span>
               <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
             </a>
           }
@@ -48,7 +54,7 @@ import { Pager } from '../../../shared/ui/pager';
           @if (historical.data()) { <span class="ml-1 tnum text-text">· {{ fmt.number(summary.data()?.historical ?? 0) }} éclos</span> }
         </summary>
         <p class="hint mb-3">Les éclosions retracent la production passée. Les sujets présents sont comptés séparément.</p>
-        <a routerLink="/bilans" class="btn btn-outline mb-3">Voir les ventes dans les bilans</a>
+        <a routerLink="/bilans" class="btn btn-soft mb-3">Voir les ventes dans les bilans</a>
         @if (historical.isPending()) {
           <gg-state kind="loading" />
         } @else if (historical.isError()) {
@@ -80,11 +86,10 @@ import { Pager } from '../../../shared/ui/pager';
           <div class="row">
             <span class="row-main"><span class="row-title block">{{ h.name }}</span>
               <span class="gauge mt-2 block max-w-[220px]"><span class="block h-full" [style.width.%]="(h.occupied / h.capacity) * 100"></span></span></span>
-            <span class="tnum text-[15px]"><b>{{ h.free }}</b> <span class="text-text">&ngsp;libres / {{ h.capacity }}</span></span>
+            <span class="tnum text-[15px]"><b>{{ h.free }}</b><span class="ml-1 text-text">libres / {{ h.capacity }}</span></span>
           </div>
         }
       </div>
-      @if (session.canWrite()) { <a routerLink="/lots/deces" class="btn btn-outline mt-4 w-full"><gg-icon name="chick" badge="minus" [size]="22" />Noter des décès</a> }
     </div>
   `,
 })

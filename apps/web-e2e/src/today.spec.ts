@@ -12,13 +12,31 @@ test.describe('UC-01 Connexion et Aujourd’hui', () => {
 
   test('« Noter » ouvre les saisies, l’onglet Élevage mène aux couveuses', async ({ page }) => {
     await loginAs(page, 'Moussa · admin');
-    await page.getByRole('button', { name: 'Noter' }).click();
-    await page.getByRole('dialog').getByRole('link', { name: /Des œufs ramassés/ }).click();
+    await page.getByRole('navigation', { name: 'Noter' }).getByRole('link', { name: 'Ponte' }).click();
     await expect(page).toHaveURL(/\/oeufs\/ponte$/);
     await page.goto('/elevage');
-    await page.getByRole('main').getByRole('link', { name: /Couveuses/ }).click();
-    await expect(page).toHaveURL(/\/couveuses$/);
+    await page.getByRole('button', { name: /En couveuse/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /Couveuse/ }).first().click();
+    await expect(page).toHaveURL(/\/couveuses/);
     await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Élevage' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('première visite → accueil de bienvenue, puis la connexion les fois suivantes', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/bienvenue$/);
+    await page.getByRole('button', { name: 'Passer' }).click();
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/connexion/);
+  });
+
+  test('l’assistant demande confirmation avant d’enregistrer la ponte', async ({ page }) => {
+    await loginAs(page, 'Awa · gérante');
+    await page.goto('/assistant');
+    await page.getByRole('textbox').fill('note 12 oeufs Goliath');
+    await page.getByRole('textbox').press('Enter');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('gg.demo.db') ?? '{}') as { collections?: Array<{ collected: number }> }).collections?.some((c) => c.collected === 12));
+    await expect.poll(saved).toBe(true);
   });
 
   test('route inconnue → page introuvable', async ({ page }) => {

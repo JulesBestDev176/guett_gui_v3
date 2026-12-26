@@ -10,16 +10,19 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 
 ```
 ┌──────────────────────────────────────────┐
-│ 5 choses à faire          synchro 🔔 (M) │  en-tête vert : titre, envoi des saisies, alertes, menu
+│ Ventes                          🔔 (M)   │  titre, alertes, menu (envoi des saisies s'il en reste)
+│        décor animé, l'éleveur marche     │
+│   (2)┈┈┈┈(87)┈┈┈┈(13)┈┈┈┈(15)            │  quatre étapes en œuf : le panneau change
 ├──────────────────────────────────────────┤
 │                 contenu                  │
 ├──────────────────────────────────────────┤
-│ Aujourd'hui  Élevage (＋) Ventes  Argent │  barre basse ; l'œuf central ouvre « Noter »
+│ Accueil  Élevage  (Assistant) Ventes Argent │  barre basse ; l'œuf central ouvre l'assistant
 └──────────────────────────────────────────┘
 ```
 
-- **Élevage** regroupe reproducteurs, œufs, couveuses, lots, santé et stocks ; **Argent** regroupe caisse, dépenses et bilans.
-- **Noter** (masqué en lecture seule) : œufs ramassés, commande, dépense, décès, problème de santé.
+- **Accueil** : la tâche la plus urgente dans une carte à encoche qui défile (30 s, pause possible), « Noter » (ponte, commande, dépense, décès, problème), la suite, l'état de l'élevage, l'équipe.
+- **Élevage** : cheptel, œufs, couveuses, poussins, puis lots, santé et stocks. **Ventes** : commandes, œufs, poussins, poulets. **Argent** : le mois, les dépenses, qui doit, la caisse.
+- **Assistant** (`/assistant`) : écoute ou lit une phrase, répond, et n'enregistre qu'après confirmation.
 - **Menu** (avatar) : associés, qui a fait quoi, races, réglages, envoi des saisies, déconnexion.
 
 ## Écrans
@@ -27,6 +30,8 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 | Route | Écran | Contenu principal | UC | Lot |
 | ----- | ----- | ----------------- | -- | --- |
 | `/connexion`, `/inscription`, `/invitation/:token`, `/mot-de-passe` | Accès | formulaires courts, logo | UC-01, UC-02 | S0 |
+| `/bienvenue` | Bienvenue | quatre étapes, l'éleveur marche de l'une à l'autre ; seulement à la première visite | UC-01 | S0 |
+| `/assistant` | Assistant | globe de points, voix ou texte, réponse courte, confirmation avant d'enregistrer | — | S2 |
 | `/demarrage` | Situation initiale | assistant 5 étapes (races, reproducteurs, groupes, couveuses, lots) | UC-03, UC-26 | S1 |
 | `/` | **Aujourd'hui** | nombre de choses à faire et progression ; la tâche la plus urgente en jaune avec son action ; les suivantes ; chiffres clés (œufs en stock, places libres, poussins, à encaisser) ; saisies de l'équipe | UC-14, UC-27 | S2 |
 | `/elevage` | **Élevage** | le parcours du vivant : reproducteurs, œufs, couveuses, lots, puis santé et stocks | — | S2 |
@@ -46,7 +51,7 @@ Chaque écran prévoit ses états : **chargement**, **vide** (avec l'action pour
 | `/reproducteurs` | Cheptel | filtres sexe/statut/groupe/génération ; fiche animal (pères probables, généalogie) | UC-04 | S1 |
 | `/groupes/:id` | Groupe | composition, ratio, historique d'affectations, ponte du groupe, fécondité ; Affecter (avec contrôle consanguinité) | UC-04 | S1/S5 |
 | `/ventes` | Ventes | onglets : Commandes (par statut), Disponibilités, Clients, Prix | — | S3 |
-| `/ventes/disponibilites` | Disponibilités | sélecteur date/semaine × tranche d'âge ; certain vs prévu (`forecast-value`), réservé, disponible, prix | UC-15 | S3 |
+| `/ventes/disponibilites` | Disponibilités | une date → tous les articles de toutes les races ; toucher un article montre certain, prévu, réservé (et par qui), disponible | UC-15 | S3 |
 | `/ventes/commandes/nouvelle` | Nouvelle commande | client (recherche par numéro), lignes, source de réservation, acompte | UC-16 | S3 |
 | `/ventes/commandes/:id` | Commande | lignes, réservations, livraisons, paiements, solde ; Livrer, Encaisser, Partager WhatsApp | UC-17 | S3 |
 | `/ventes/rapide` | Vente rapide | sujets (lot) **ou œufs** (à couver / consommation, race), quantité, prix auto, paiement ; « vendu et encaissé par » | UC-18, UC-18b | S3 |

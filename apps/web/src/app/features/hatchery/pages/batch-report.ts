@@ -1,36 +1,40 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Format } from '../../../core/format/format';
 import { LabelPipe } from '../../../core/i18n/i18n';
-import { AuditMeta, PageHeader, RateView, StateView } from '../../../shared/ui';
+import { Art, AuditMeta, Icon, PageHeader, RateView, StateView } from '../../../shared/ui';
 import { batchQuery, breedsQuery } from '../data-access/hatchery';
 
 /** Maquette « Bilan » : barres Chargés / Fécondés / Éclos, taux, et détail des non éclos. */
 @Component({
   selector: 'gg-batch-report',
-  imports: [PageHeader, StateView, AuditMeta, RateView, LabelPipe],
+  imports: [Art, AuditMeta, Icon, LabelPipe, PageHeader, RateView, StateView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header [title]="'Bilan · n° ' + (q.data()?.number ?? '')" />
     <div class="page">
       @if (q.data(); as b) {
-        <p class="mb-3 text-[15px] text-text">{{ b.incubatorName }} · {{ breed(b.breedId) }} · {{ fmt.day(b.calendar.loadedOn, { relative: false }) }} → {{ b.closedOn ? fmt.day(b.closedOn, { relative: false }) : 'en cours' }}</p>
-        <div class="card">
-          @for (bar of bars(); track bar.label) {
-            <div class="mb-3 last:mb-0">
-              <div class="mb-1 flex justify-between text-[15px]"><span>{{ bar.label }}</span><b class="tnum">{{ bar.value }}</b></div>
-              <div class="h-3 overflow-hidden rounded-full bg-tile"><div class="h-full rounded-full" [style.width.%]="b.loaded ? (bar.value / b.loaded) * 100 : 0" [style.background]="bar.color"></div></div>
+        <section class="hero">
+          <gg-art name="chicks" [size]="72" class="hero-art" />
+          <p class="hero-value">{{ alive() }} <small>poussin{{ alive() > 1 ? 's' : '' }}</small></p>
+          <p class="hero-sub">{{ breed(b.breedId) }}, {{ b.loaded }} œufs chargés le {{ fmt.day(b.calendar.loadedOn, { relative: false }) }}</p>
+        </section>
+        <div class="card mt-3 flex flex-col gap-4">
+          @for (r of rates(); track r.label) {
+            <div>
+              <div class="flex items-baseline justify-between"><span>{{ r.label }}</span><b class="text-[18px]"><gg-rate [rate]="r.rate" /></b></div>
+              @if (r.rate.value !== null) {
+                <div class="gauge mt-1.5"><span [style.width.%]="r.rate.value * 100"></span></div>
+                <p class="mt-1 text-[13.5px] text-text">{{ r.rate.numerator }} sur {{ r.rate.denominator }}</p>
+              }
             </div>
           }
         </div>
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <div class="kpi"><span class="kpi-label">Fécondité</span><span class="kpi-value"><gg-rate [rate]="b.fertility" /></span>@if (b.fertility.value !== null) { <span class="text-[13px] text-detail">{{ b.fertility.numerator }} sur {{ b.fertility.denominator }}</span> }</div>
-          <div class="kpi"><span class="kpi-label">Éclosion</span><span class="kpi-value"><gg-rate [rate]="b.hatchRate" /></span>@if (b.hatchRate.value !== null) { <span class="text-[13px] text-detail">{{ b.hatchRate.numerator }} sur {{ b.hatchRate.denominator }} fécondés</span> }</div>
-        </div>
-        <h2 class="section-title">Non éclos</h2>
-        <div class="card-flush">
-          @for (r of nonHatched(); track r.reason) { <div class="row !min-h-12 text-[15px]"><span class="row-main">{{ 'removal' | label: r.reason }}</span><b class="tnum">{{ r.quantity }}</b></div> }
-          @empty { <p class="p-4 text-detail">Aucun</p> }
-        </div>
+        <h2 class="section-title">Œufs non éclos</h2>
+        @if (nonHatched().length) {
+          <div class="card-flush">
+            @for (r of nonHatched(); track r.reason) { <div class="row"><span class="tile"><gg-icon name="eggDead" [size]="21" /></span><span class="row-main row-title">{{ 'removal' | label: r.reason }}</span><b class="tnum">{{ r.quantity }}</b></div> }
+          </div>
+        } @else { <p class="px-1 text-text">Aucun</p> }
         <gg-audit-meta [meta]="b.meta" verb="Chargé" />
       } @else { <gg-state kind="loading" /> }
     </div>
@@ -41,15 +45,10 @@ export class BatchReportPage {
   readonly id = input.required<string>();
   protected readonly q = batchQuery(() => this.id());
   private readonly breeds = breedsQuery();
-  protected readonly bars = computed(() => {
+  protected readonly alive = computed(() => (this.q.data()?.hatches ?? []).reduce((a, h) => a + h.alive + h.weak, 0));
+  protected readonly rates = computed(() => {
     const b = this.q.data();
-    if (!b) return [];
-    const fertile = b.candlings.reduce((a, c) => a + c.fertile, 0);
-    return [
-      { label: 'Chargés', value: b.loaded, color: 'var(--color-line-strong)' },
-      { label: 'Fécondés', value: fertile, color: 'var(--color-text)' },
-      { label: 'Éclos', value: b.hatched, color: 'var(--color-action)' },
-    ];
+    return b ? [{ label: 'Œufs fécondés', rate: b.fertility }, { label: 'Éclosion', rate: b.status !== 'CLOSED' && !b.hatched ? { ...b.hatchRate, value: null } : b.hatchRate }] : [];
   });
   protected readonly nonHatched = computed(() => {
     const b = this.q.data();

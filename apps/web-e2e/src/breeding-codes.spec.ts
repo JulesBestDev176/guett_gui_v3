@@ -35,7 +35,7 @@ test.describe('Races et groupe de reproducteurs', () => {
     });
     await page.reload();
     await page.goto('/reproducteurs');
-    await expect(page.getByText('Aucun pool de reproducteurs. Ajoutez des animaux pour commencer.')).toBeVisible();
+    await expect(page.getByText('Ajoutez vos coqs et vos poules pour commencer.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Ajouter des reproducteurs' }).click();
     const sheet = page.getByRole('dialog', { name: 'Ajouter des reproducteurs' });

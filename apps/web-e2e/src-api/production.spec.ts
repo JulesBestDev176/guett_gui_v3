@@ -6,24 +6,24 @@ test.describe.serial('Intégration : élevage neuf sur l’API', () => {
 
   test('UC-01 inscription → paramètres → accueil', async ({ page }) => {
     await page.goto('/inscription');
-    await page.getByLabel("Nom de l'élevage").fill('Ferme E2E');
+    await page.getByLabel('Nom de l’élevage').fill('Ferme E2E');
     await page.getByLabel('Votre nom').fill('Awa Test');
     await page.getByLabel('Pays').selectOption('SN');
     await page.getByLabel('Téléphone ou e-mail').fill(email);
     await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse1');
     await page.getByLabel('Confirmer le mot de passe', { exact: true }).fill('motdepasse1');
-    await page.locator('input[name="terms"]').check();
+    await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Créer mon élevage' }).click();
     // Un élevage neuf s'ouvre sur ses paramètres (races, couveuses à déclarer).
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Paramètres');
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/choses? à faire|Tout est fait/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
   });
 
   test('la session survit au rechargement (refresh en cookie httpOnly)', async ({ page }) => {
     await login(page, email);
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/choses? à faire|Tout est fait/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
   });
 
   test('race → reproducteurs → ponte', async ({ page }) => {
@@ -57,5 +57,5 @@ async function login(page: import('@playwright/test').Page, email: string) {
   await page.getByLabel('Téléphone ou e-mail').fill(email);
   await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse1');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/choses? à faire|Tout est fait/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
 }

@@ -1,97 +1,60 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CONTINUOUS_UNITS, EXPENSE_CATEGORIES, EXPENSE_STOCK_KINDS, expenseInput, stockQuantity, type ContinuousUnit, type ExpenseCategory, type ExpenseFunding, type Member, type StockItem } from '@guettgui/contracts';
 import { Outbox } from '../../../core/offline/outbox';
 import { command, query } from '../../../core/api/queries';
 import { Session } from '../../../core/auth/session';
 import { Format } from '../../../core/format/format';
-import { LabelPipe } from '../../../core/i18n/i18n';
-import { PageHeader } from '../../../shared/ui';
+import { LabelPipe, injectOptions } from '../../../core/i18n/i18n';
+import { Chips, DateField, MoneyField, PageHeader, SelectField, TextField, type Option } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-expense',
-  imports: [FormsModule, PageHeader, LabelPipe],
+  imports: [Chips, DateField, LabelPipe, MoneyField, PageHeader, SelectField, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Noter une dépense" />
-    <form class="page !pb-40" (ngSubmit)="submit()">
-      <label class="label" for="category">Pour quoi ?</label>
-      <select id="category" class="field" [ngModel]="category()" (ngModelChange)="changeCategory($event)" name="category" required>
-        <option value="" disabled>Choisir un motif</option>
-        @for (c of categories; track c) { <option [value]="c">{{ 'expense' | label: c }}</option> }
-      </select>
+    <form class="page !pb-40" (submit)="$event.preventDefault(); submit()">
+      <gg-money-field label="Montant" fieldId="amt" [(value)]="amount" />
+
+      <h2 class="label mt-5">Pour quoi</h2>
+      <gg-chips [options]="categoryOptions" [value]="category()" (valueChange)="changeCategory($event ?? '')" label="Pour quoi" />
 
       @if (category() && !requiredKind()) {
-        <label class="card mt-3 flex min-h-14 items-center gap-3">
-          <input type="checkbox" [ngModel]="trackStock()" (ngModelChange)="trackStock.set($event)" name="trackStock" />
+        <label class="card mt-4 flex min-h-14 items-center gap-3 !py-3">
+          <input type="checkbox" class="size-5 accent-action" [checked]="trackStock()" (change)="trackStock.set(!trackStock())" />
           Ajouter cet achat au stock
         </label>
       }
       @if (usesStock()) {
-        <section class="card mt-3" aria-labelledby="stock-heading">
-          <h2 id="stock-heading" class="font-semibold">Entrée en stock</h2>
-          <label class="label mt-3" for="item">Article</label>
-          <select id="item" class="field" [ngModel]="itemId()" (ngModelChange)="itemId.set($event)" name="item" required>
-            <option value="" disabled>Choisir un article</option>
-            @for (item of articles(); track item.id) {
-              <option [value]="item.id">{{ item.name }} · {{ 'unit' | label: item.unit }}</option>
-            }
-            <option value="new">Créer un article</option>
-          </select>
+        <section class="mt-5" aria-labelledby="stock-heading">
+          <h2 id="stock-heading" class="label">Entrée en stock</h2>
+          <gg-select-field label="Article" icon="box" fieldId="item" placeholder="Choisir un article" [options]="articleOptions()" [(value)]="itemId" />
           @if (stock.isError()) {
             <p class="hint mt-2" role="alert">Impossible de charger les articles.</p>
             <button type="button" class="btn btn-outline mt-2" (click)="stock.refetch()">Réessayer</button>
           }
           @if (itemId() === 'new') {
-            <label class="label mt-3" for="item-name">Nom de l’article</label>
-            <input id="item-name" class="field" [ngModel]="itemName()" (ngModelChange)="itemName.set($event)" name="itemName" maxlength="120" required />
-            @if (!requiredKind()) {
-              <label class="label mt-3" for="kind">Catégorie de stock</label>
-              <select id="kind" class="field" [ngModel]="kind()" (ngModelChange)="kind.set($event)" name="kind">
-                @for (k of kinds; track k) { <option [value]="k">{{ 'stockKind' | label: k }}</option> }
-              </select>
-            }
-            <label class="label mt-3" for="unit">Unité</label>
-            <select id="unit" class="field" [ngModel]="unit()" (ngModelChange)="unit.set($event)" name="unit">
-              @for (u of units; track u) { <option [value]="u">{{ 'unit' | label: u }}</option> }
-            </select>
+            <gg-text-field class="mt-3" label="Nom de l’article" icon="edit" fieldId="item-name" [(value)]="itemName" [maxlength]="120" />
+            @if (!requiredKind()) { <gg-select-field class="mt-3" label="Sorte de produit" icon="tag" fieldId="kind" [options]="kindOptions" [(value)]="kind" /> }
+            <gg-select-field class="mt-3" label="Compté en" icon="scale" fieldId="unit" [options]="unitOptions" [(value)]="unit" />
           }
           @if (stockUnit(); as selectedUnit) {
-            <label class="label mt-3" for="quantity">Quantité · {{ 'unit' | label: selectedUnit }}</label>
-            <input id="quantity" class="field tnum" [attr.inputmode]="continuous() ? 'decimal' : 'numeric'" [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" name="quantity" required />
-            @if (quantity() && quantityValue() === null) {
-              <p class="hint mt-1" role="alert">{{ continuous() ? 'Saisissez une quantité positive avec trois décimales au maximum.' : 'Saisissez un nombre entier de 1 à 10 000.' }}</p>
-            }
+            <gg-text-field class="mt-3" label="Quantité" icon="plus" fieldId="quantity" [unit]="'unit' | label: selectedUnit" [inputmode]="continuous() ? 'decimal' : 'numeric'" [(value)]="quantity"
+              [error]="quantity() && quantityValue() === null ? (continuous() ? 'Saisissez une quantité positive avec trois décimales au maximum.' : 'Saisissez un nombre entier de 1 à 10 000.') : null" />
           }
         </section>
       }
 
-      <label class="label mt-4" for="amt">Montant total ({{ fmt.currency().displaySymbol }})</label>
-      <input id="amt" class="field tnum" [attr.inputmode]="fmt.currency().minorUnits > 0 ? 'decimal' : 'numeric'" [ngModel]="amount()" (ngModelChange)="amount.set($event)" name="amount" required />
-      @if (amount() && amountMinor() === null) {
-        <p class="hint mt-1" role="alert">Saisissez un montant positif au format de la devise de l’élevage.</p>
-      }
-
-      <label class="label mt-4" for="expense-funding">Origine des fonds</label>
-      <select id="expense-funding" class="field" [ngModel]="funding()" (ngModelChange)="funding.set($event)" name="funding" required>
-        <option value="" disabled>Choisir l’origine des fonds</option>
-        <option value="CASH">Caisse de l’élevage</option>
-        <option value="PERSONAL">Fonds personnels d’un associé</option>
-      </select>
-      <label class="label mt-4" for="payer">{{ funding() === 'PERSONAL' ? 'Associé qui a payé' : 'Payé par' }}</label>
-      <select id="payer" class="field" [ngModel]="selectedPayer()" (ngModelChange)="selectPayer($event)" name="paidBy" required>
-        <option value="" disabled>{{ funding() === 'PERSONAL' ? 'Choisir un associé' : 'Choisir le payeur' }}</option>
-        @for (member of payers(); track member.id) { <option [value]="member.id">{{ member.name }}</option> }
-      </select>
+      <h2 class="label mt-5">L’argent vient</h2>
+      <gg-chips [options]="fundingOptions" [(value)]="funding" label="L’argent vient" />
+      <gg-select-field class="mt-3" [label]="funding() === 'PERSONAL' ? 'Associé qui a payé' : 'Payé par'" icon="users" fieldId="payer" [placeholder]="funding() === 'PERSONAL' ? 'Choisir un associé' : 'Choisir le payeur'" [options]="payerOptions()" [value]="selectedPayer()" (valueChange)="selectPayer($event)" />
       @if (members.isError()) {
         <p class="hint mt-2" role="alert">Impossible de charger la liste des membres.</p>
         <button type="button" class="btn btn-outline mt-2" (click)="members.refetch()">Réessayer</button>
       }
-      <label class="label mt-4" for="date">Date</label>
-      <input id="date" type="date" class="field" [max]="fmt.today()" [ngModel]="date()" (ngModelChange)="date.set($event)" name="date" required />
-      <label class="label mt-4" for="desc">Détail (facultatif)</label>
-      <input id="desc" class="field" [(ngModel)]="description" name="description" />
+      <gg-date-field class="mt-3" label="Payé le" [(value)]="date" [max]="fmt.today()" />
+      <gg-text-field class="mt-3" label="Détail, facultatif" icon="edit" fieldId="desc" [(value)]="description" [maxlength]="1000" />
 
       <div class="bottom-bar">
         <button type="submit" class="btn btn-primary" [disabled]="!draft() || save.isPending() || save.isSuccess()">
@@ -106,23 +69,25 @@ export class ExpensePage {
   private readonly router = inject(Router);
   private readonly outbox = inject(Outbox);
   private readonly session = inject(Session);
-  protected readonly categories = EXPENSE_CATEGORIES;
-  protected readonly kinds = ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER'] as const;
-  protected readonly units = ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE'] as const;
+  private readonly options = injectOptions();
+  protected readonly categoryOptions = this.options('expense', EXPENSE_CATEGORIES);
+  protected readonly kindOptions = this.options('stockKind', ['FEED', 'VITAMIN', 'MEDICINE', 'VACCINE', 'LITTER', 'OTHER']);
+  protected readonly unitOptions = this.options('unit', ['BAG', 'KG', 'G', 'L', 'ML', 'UNIT', 'DOSE']);
+  protected readonly fundingOptions: Option<ExpenseFunding>[] = [{ value: 'CASH', label: 'De la caisse' }, { value: 'PERSONAL', label: 'D’un associé' }];
   protected readonly category = signal<ExpenseCategory | ''>('');
   protected readonly amount = signal('');
-  protected readonly funding = signal<ExpenseFunding | ''>('');
+  protected readonly funding = signal<ExpenseFunding | null>('CASH');
   private readonly paidBy = signal(this.session.me()?.user.id ?? '');
   private readonly personalPayer = signal('');
   protected readonly selectedPayer = computed(() => this.funding() === 'PERSONAL' ? this.personalPayer() : this.paidBy());
-  protected readonly date = signal(this.fmt.today());
+  protected readonly date = signal<string>(this.fmt.today());
   protected readonly trackStock = signal(false);
   protected readonly itemId = signal('');
   protected readonly itemName = signal('');
-  protected readonly kind = signal<StockItem['kind']>('OTHER');
-  protected readonly unit = signal<StockItem['unit']>('BAG');
+  protected readonly kind = signal<string>('OTHER');
+  protected readonly unit = signal<string>('BAG');
   protected readonly quantity = signal('');
-  protected description = '';
+  protected readonly description = signal('');
   protected readonly members = query<Member[]>(() => ['members'], () => '/members');
   protected readonly stock = query<StockItem[]>(() => ['stock-items'], () => '/stock-items');
   protected readonly payers = computed(() => {
@@ -132,20 +97,16 @@ export class ExpensePage {
     if (this.funding() !== 'PERSONAL' && user && !active.some((member) => member.id === user.id)) active.unshift({ id: user.id, name: user.fullName });
     return active;
   });
+  protected readonly payerOptions = computed(() => this.payers().map((p) => ({ value: p.id, label: p.name })));
   protected readonly requiredKind = computed(() => EXPENSE_STOCK_KINDS[this.category() as keyof typeof EXPENSE_STOCK_KINDS]);
   protected readonly usesStock = computed(() => !!this.category() && (!!this.requiredKind() || this.trackStock()));
   protected readonly articles = computed(() => (this.stock.data() ?? []).filter((item) => !this.requiredKind() || item.kind === this.requiredKind()));
+  protected readonly articleOptions = computed(() => [...this.articles().map((item) => ({ value: item.id, label: item.name })), { value: 'new', label: 'Créer un article' }]);
   private readonly item = computed(() => this.articles().find((item) => item.id === this.itemId()));
   protected readonly stockUnit = computed(() => this.itemId() === 'new' ? this.unit() : this.item()?.unit);
   protected readonly continuous = computed(() => CONTINUOUS_UNITS.includes(this.stockUnit() as ContinuousUnit));
 
-  protected readonly amountMinor = computed(() => {
-    const digits = this.fmt.currency().minorUnits;
-    const match = /^(\d+)(?:[,.](\d+))?$/.exec(this.amount().trim());
-    if (!match || (match[2]?.length ?? 0) > digits) return null;
-    const minor = Number(match[1] + (match[2] ?? '').padEnd(digits, '0'));
-    return Number.isSafeInteger(minor) && minor > 0 && minor <= 2147483647 ? minor : null;
-  });
+  protected readonly amountMinor = computed(() => this.fmt.parseMoney(this.amount()) || null);
 
   protected readonly quantityValue = computed(() => {
     const text = this.quantity().trim();
@@ -188,6 +149,6 @@ export class ExpensePage {
   submit() {
     const draft = this.draft();
     if (!draft || this.save.isPending() || this.save.isSuccess()) return;
-    this.save.mutate({ ...draft, description: this.description.trim() || undefined }, { onSuccess: () => void this.router.navigateByUrl('/argent') });
+    this.save.mutate({ ...draft, description: this.description().trim() || undefined }, { onSuccess: () => void this.router.navigateByUrl('/argent') });
   }
 }

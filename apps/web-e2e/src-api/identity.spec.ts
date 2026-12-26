@@ -16,10 +16,10 @@ test('l’inscription confirme le mot de passe, garde le champ indépendant et s
   await expect(country.locator('option')).toHaveCount(countries.length);
 
   const phone = page.getByLabel('Téléphone ou e-mail', { exact: true });
-  await expect(phone).toHaveAttribute('placeholder', /^\+\d+/);
+  await expect(page.getByText(/^Par exemple \+\d+/)).toBeVisible();
   await phone.fill('07 12 34 56 78');
   await country.selectOption('FR');
-  await expect(phone).toHaveAttribute('placeholder', /^\+33/);
+  await expect(page.getByText(/^Par exemple \+33/)).toBeVisible();
   await expect(phone).toHaveValue('07 12 34 56 78');
 
   const password = page.getByLabel('Mot de passe', { exact: true });
@@ -30,7 +30,7 @@ test('l’inscription confirme le mot de passe, garde le champ indépendant et s
   await confirmation.fill('MotDePasseDifferent');
   await confirmation.blur();
   await expect(page.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
-  await page.locator('input[name="terms"]').check();
+  await page.getByRole('checkbox').check();
   await expect(submit).toBeDisabled();
   expect(registerBodies).toHaveLength(0);
 

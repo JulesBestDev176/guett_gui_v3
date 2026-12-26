@@ -7,17 +7,17 @@ import { Icon } from './icon';
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    dialog { margin: auto auto 0; padding: 0; border: 0; width: 100%; max-width: 560px; max-height: 88dvh; background: transparent; }
-    dialog::backdrop { background: rgb(28 25 23 / 0.45); animation: var(--animate-fade-in); }
+    dialog { margin: auto auto 0; padding: 0; border: 0; width: 100%; max-width: 560px; max-height: 94dvh; overflow-y: auto; scrollbar-width: none; background: transparent; }
+    dialog::backdrop { background: rgb(11 60 38 / 0.6); animation: var(--animate-fade-in); }
     @media (min-width: 768px) { dialog { margin: auto; } }
   `,
   template: `
     <dialog #dlg (close)="open.set(false)" (click)="backdrop($event)" [attr.aria-label]="title()">
-      <div class="animate-sheet-up rounded-t-sheet bg-white px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2 md:rounded-sheet">
-        <div class="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong md:hidden"></div>
-        <div class="mb-3 flex items-center justify-between">
-          <h2 class="text-[20px] font-semibold">{{ title() }}</h2>
-          <button type="button" class="flex size-11 items-center justify-center rounded-full hover:bg-tile" aria-label="Fermer" (click)="open.set(false)"><gg-icon name="close" /></button>
+      <div class="animate-sheet-up rounded-t-sheet bg-white px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-2.5 md:rounded-sheet">
+        <div class="mx-auto mb-2 h-[5px] w-11 rounded-full bg-line-strong md:hidden"></div>
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 class="text-[21px] font-bold">{{ title() }}</h2>
+          <button type="button" class="flex size-[46px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong bg-white text-brand-text hover:bg-brand-tint" aria-label="Fermer" (click)="open.set(false)"><gg-icon name="close" [size]="21" [stroke]="2.1" /></button>
         </div>
         <ng-content />
       </div>

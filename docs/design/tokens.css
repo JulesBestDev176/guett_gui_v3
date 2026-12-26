@@ -1,67 +1,70 @@
 /* Copie des jetons de apps/web/src/styles.css, qui fait foi. Une couleur se change là-bas, jamais en dur dans un composant. */
-/* Jetons de la refonte mobile (maquette Claude Design, déc. 2026) : vert du logo pour agir, jaune d’œuf pour
-   ce qui se fait maintenant, fond crème, vert d’eau pour le prévu. Changer la marque = changer ces jetons seulement. */
+/* Jetons du design « ferme illustrée » (maquette Claude Design, déc. 2026) : vert sombre pour agir, vert pâle pour
+   le fond, corail pour ce qui presse. Changer la marque = changer ces jetons seulement. */
 @theme {
-  --font-sans: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
-  --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
 
-  --color-action: #0a7a3a;
-  --color-brand: #0a7a3a;
-  --color-brand-text: #075c2b;
-  --color-brand-tint: #e2f2e6;
-  --color-brand-tint-2: #cfe8d5;
-  --color-brand-line: #b7d9c0;
-  --color-action-hover: #086631;
-  --color-ink: #0e1b13;
-  --color-ink-2: #24322a;
-  --color-text: #435047;
-  --color-detail: #55635a;
-  --color-dash: #7c8a7e;
-  --color-line: #dae2d7;
-  --color-line-strong: #b9c5b6;
-  --color-deep: #0b3b22;
-  --color-now: #ffc629;
-  --color-hatchery: #cfe8d5;
-  --color-shell: #fbecc4;
-  --color-canvas: #f4f6ee;
-  --color-tile: #e8ede5;
-  --color-tile-2: #f4f6ee;
-  --color-good: #0a7a3a;
-  --color-good-tint: #e2f2e6;
-  --color-soon: #664600;
-  --color-soon-tint: #fff1c7;
-  --color-bad: #b0361b;
-  --color-bad-tint: #fbe7dd;
-  --color-forecast: #26675a;
-  --color-forecast-tint: #dfefea;
-  --color-expense: #e0a100;
-  --color-income: #0a7a3a;
+  --color-action: #0b5c3a;
+  --color-brand: #0b5c3a;
+  --color-brand-text: #0b5c3a;
+  --color-brand-tint: #e6f5ec;
+  --color-brand-tint-2: #cdefd8;
+  --color-brand-line: #8fcba6;
+  --color-action-hover: #084529;
+  --color-ink: #14172b;
+  --color-ink-2: #14172b;
+  --color-text: #565c66;
+  --color-detail: #565c66;
+  --color-dash: #7c8a82;
+  --color-line: #e6eee9;
+  --color-line-strong: #cbd8d0;
+  --color-deep: #0b5c3a;
+  --color-deep-2: #136b45;
+  --color-mint: #cdefd8;
+  --color-now: #ff8a68;
+  --color-now-ink: #3a0e03;
+  --color-hatchery: #e6f5ec;
+  --color-shell: #fff1c7;
+  --color-canvas: #eef9f2;
+  --color-tile: #e1efe7;
+  --color-tile-2: #f1faf4;
+  --color-good: #0b7a4b;
+  --color-good-tint: #e0f3e7;
+  --color-soon: #7a2410;
+  --color-soon-tint: #ffdccf;
+  --color-bad: #a5371b;
+  --color-bad-tint: #ffdccf;
+  --color-forecast: #0b5c3a;
+  --color-forecast-tint: #ffffff;
+  --color-expense: #ff8a68;
+  --color-income: #4fb877;
 
-  --radius-card: 24px;
+  --radius-card: 22px;
   --radius-hero: 28px;
-  --radius-tile: 16px;
+  --radius-tile: 18px;
   --radius-sheet: 32px;
 
-  --shadow-fab: 0 8px 16px rgb(11 59 34 / 0.3);
+  --shadow-fab: 0 12px 20px -4px rgb(11 92 58 / 0.5);
   --shadow-card: none;
-  --shadow-card-hover: 0 6px 18px -8px rgb(11 59 34 / 0.22);
-  --shadow-bar: 0 -4px 18px rgb(11 59 34 / 0.08);
-  --shadow-seg: 0 1px 2px rgb(28 25 23 / 0.12);
+  --shadow-card-hover: 0 6px 18px -8px rgb(11 60 38 / 0.22);
+  --shadow-bar: 0 -6px 24px rgb(11 60 38 / 0.12);
+  --shadow-seg: 0 1px 2px rgb(11 60 38 / 0.12);
 
-  --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-up: sheet-up 380ms cubic-bezier(0.22, 0.8, 0.24, 1);
   --animate-fade-in: fade-in 180ms ease-out;
-  --animate-page: page-in 200ms ease-out;
+  --animate-page: page-in 360ms ease-out;
 
   @keyframes sheet-up {
-    from { transform: translateY(24px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
+    from { transform: translateY(100%); }
+    to { transform: none; }
   }
   @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
   @keyframes page-in {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: none; }
   }
 }

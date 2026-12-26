@@ -12,13 +12,17 @@ import { Avatar, Icon, PageHeader } from '../../../shared/ui';
     <gg-page-header title="Mon compte" />
     <div class="page">
       @if (session.me(); as me) {
-        <div class="card flex items-center gap-4">
+        <section class="hero !min-h-0 !flex-row !items-center !justify-start gap-3.5">
           <gg-avatar [name]="me.user.fullName" [size]="56" />
-          <div><p class="text-[18px] font-semibold">{{ me.user.fullName }}</p><p class="text-text">{{ 'role' | label: me.role }} · {{ me.farm.name }}</p></div>
+          <span class="min-w-0"><b class="block truncate text-[19px]">{{ me.user.fullName }}</b><span class="block text-[14px] text-mint">{{ 'role' | label: me.role }}, {{ me.farm.name }}</span></span>
+        </section>
+        <div class="card-flush mt-3.5">
+          <div class="row"><span class="tile"><gg-icon name="phone" [size]="21" /></span><span class="row-main"><span class="row-sub block">Téléphone</span><span class="row-title block">{{ me.user.phone ?? 'Non renseigné' }}</span></span></div>
+          <div class="row"><span class="tile"><gg-icon name="send" [size]="21" /></span><span class="row-main"><span class="row-sub block">E-mail</span><span class="row-title block break-all">{{ me.user.email ?? 'Non renseigné' }}</span></span></div>
+          <div class="row"><span class="tile"><gg-icon name="speak" [size]="21" /></span><span class="row-main"><span class="row-sub block">Langue</span><span class="row-title block">Français</span></span></div>
         </div>
-        <div class="card mt-3"><dl class="dl"><dt>Téléphone</dt><dd>{{ me.user.phone ?? '—' }}</dd><dt>E-mail</dt><dd>{{ me.user.email ?? '—' }}</dd><dt>Langue</dt><dd>Français</dd></dl></div>
       }
-      <button class="btn btn-outline mt-6 w-full" (click)="outbox.allowLogout() && session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
+      <button class="btn btn-danger mt-5 w-full" (click)="outbox.allowLogout() && session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
     </div>
   `,
 })

@@ -4,6 +4,7 @@ import { adminGuard, authGuard, guestGuard, writeGuard } from './core/auth/guard
 const form = { chrome: false };
 
 export const appRoutes: Route[] = [
+  { path: 'bienvenue', canActivate: [guestGuard], title: 'Bienvenue · Guett Gui', loadComponent: () => import('./features/auth/pages/welcome').then((m) => m.WelcomePage) },
   { path: 'connexion', canActivate: [guestGuard], title: 'Connexion · Guett Gui', loadComponent: () => import('./features/auth/pages/login').then((m) => m.LoginPage) },
   { path: 'inscription', canActivate: [guestGuard], title: 'Créer mon élevage · Guett Gui', loadComponent: () => import('./features/auth/pages/register').then((m) => m.RegisterPage) },
   { path: 'mot-de-passe-oublie', title: 'Mot de passe oublié · Guett Gui', loadComponent: () => import('./features/auth/pages/forgot').then((m) => m.ForgotPage) },
@@ -14,12 +15,15 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
     children: [
-      { path: '', title: 'Aujourd’hui · Guett Gui', loadComponent: () => import('./features/today/pages/today').then((m) => m.TodayPage) },
+      { path: '', title: 'Accueil · Guett Gui', loadComponent: () => import('./features/today/pages/today').then((m) => m.TodayPage) },
       { path: 'alertes', title: 'Alertes', loadComponent: () => import('./features/today/pages/alerts').then((m) => m.AlertsPage) },
       { path: 'activite', title: 'Activité', loadComponent: () => import('./features/today/pages/activity').then((m) => m.ActivityPage) },
       { path: 'synchronisation', title: 'Envoi des saisies', loadComponent: () => import('./features/today/pages/sync').then((m) => m.SyncPage) },
       { path: 'plus', title: 'Menu', loadComponent: () => import('./features/today/pages/more').then((m) => m.MorePage) },
       { path: 'compte', title: 'Mon compte', loadComponent: () => import('./features/settings/pages/account').then((m) => m.AccountPage) },
+
+
+      { path: 'assistant', title: 'Assistant', data: form, loadComponent: () => import('./features/assistant/pages/assistant').then((m) => m.AssistantPage) },
 
       { path: 'elevage', title: 'Élevage', loadComponent: () => import('./features/today/pages/production').then((m) => m.ProductionPage) },
       { path: 'oeufs', title: 'Œufs', loadComponent: () => import('./features/eggs/pages/eggs').then((m) => m.EggsPage) },

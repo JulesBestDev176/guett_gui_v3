@@ -1,42 +1,39 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Session } from '../core/auth/session';
 import { PwaInstall } from '../core/pwa/install';
-import { Avatar, Icon, Sheet, type IconName } from '../shared/ui';
+import { Avatar, Icon, type IconName } from '../shared/ui';
 
 /** Un onglet couvre plusieurs rubriques : « Élevage » reste allumé sur les œufs, couveuses, lots, santé et stocks. */
 interface Tab { path: string; label: string; icon: IconName; prefixes: string[] }
 
 const TABS: Tab[] = [
-  { path: '/', label: 'Aujourd’hui', icon: 'home', prefixes: [] },
+  { path: '/', label: 'Accueil', icon: 'home', prefixes: [] },
   { path: '/elevage', label: 'Élevage', icon: 'hen', prefixes: ['/elevage', '/oeufs', '/couveuses', '/chargements', '/sorties', '/lots', '/reproducteurs', '/groupes', '/animaux', '/sante', '/stocks'] },
   { path: '/ventes', label: 'Ventes', icon: 'tag', prefixes: ['/ventes', '/clients'] },
   { path: '/argent', label: 'Argent', icon: 'wallet', prefixes: ['/argent', '/bilans'] },
 ];
 
-/** Feuille « Noter » : une ligne par chose qui arrive dans la journée, la plus fréquente d'abord. */
-const QUICK: Array<{ path: string; label: string; hint: string; icon: IconName }> = [
-  { path: '/oeufs/ponte', label: 'Des œufs ramassés', hint: 'La ponte du jour', icon: 'egg' },
-  { path: '/ventes/commandes/nouvelle', label: 'Une commande', hint: 'À livrer maintenant ou plus tard', icon: 'calendar' },
-  { path: '/argent/depense', label: 'Une dépense', hint: 'Aliment, vaccin, électricité…', icon: 'wallet' },
-  { path: '/lots/deces', label: 'Un décès', hint: 'Dans un lot', icon: 'minus' },
-  { path: '/sante/episodes/nouveau', label: 'Un problème de santé', hint: 'Symptômes, traitement, suivi', icon: 'heart' },
-];
-
-/** Cadre de l'application : barre d'onglets avec « Noter » au centre (mobile) ou colonne (grand écran), et installation PWA. */
+/** Cadre de l'application : barre d'onglets avec l'assistant au centre (mobile) ou colonne (grand écran), et installation PWA. */
 @Component({
   selector: 'gg-shell',
-  imports: [RouterOutlet, RouterLink, Icon, Sheet, Avatar],
+  imports: [RouterOutlet, RouterLink, Icon, Avatar],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .assistant-egg { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 62px; height: 76px; margin-bottom: 1px; padding-top: 7px; background: var(--color-deep); color: #fff; box-shadow: 0 0 0 6px #fff, var(--shadow-fab); }
+    a:hover > .assistant-egg { background: var(--color-action-hover); }
+    .assistant-egg::after { content: ''; position: absolute; inset: 0; border: 2px solid #13a06f; border-radius: inherit; animation: call 3s ease-out infinite; }
+    @keyframes call { 0%, 55% { transform: scale(1); opacity: 0; } 60% { opacity: 0.8; } 100% { transform: scale(1.42); opacity: 0; } }
+  `,
   template: `
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
     <div class="lg:flex">
       <!-- Grand écran : colonne de navigation -->
       <nav class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 border-r border-line bg-white p-3 lg:flex" aria-label="Navigation principale">
         <div class="mb-4 flex items-center gap-3 px-2 pt-2">
-          <img src="brand/mark.png" width="219" height="240" alt="" class="h-10 w-auto shrink-0" />
+          <img src="brand/mark-deep.png" width="219" height="240" alt="" class="h-10 w-auto shrink-0" />
           <div class="min-w-0"><p class="truncate font-display text-[16px] font-bold">{{ session.farm()?.name }}</p><p class="text-[13px] text-detail">Guett Gui</p></div>
         </div>
         @for (t of tabs; track t.path) {
@@ -46,9 +43,7 @@ const QUICK: Array<{ path: string; label: string; hint: string; icon: IconName }
             <gg-icon [name]="t.icon" [size]="22" />{{ t.label }}
           </a>
         }
-        @if (session.canWrite()) {
-          <button type="button" class="btn btn-primary mt-4 !min-h-12 !text-[15px]" (click)="addOpen.set(true)"><gg-icon name="plus" [size]="20" [stroke]="2.25" />Noter</button>
-        }
+        <a routerLink="/assistant" class="btn btn-primary mt-4 !min-h-12 !text-[15px]"><gg-icon name="speak" [size]="22" />Assistant</a>
         @if (pwa.canInstall()) {
           <button type="button" class="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-brand-text hover:bg-brand-tint" (click)="pwa.prompt()">
             <gg-icon name="download" [size]="22" />Installer l’application
@@ -60,7 +55,7 @@ const QUICK: Array<{ path: string; label: string; hint: string; icon: IconName }
         </a>
       </nav>
 
-      <main id="main" class="min-h-dvh flex-1" [class.pb-[110px]]="chrome()" [class.no-chrome]="!chrome()" tabindex="-1">
+      <main id="main" class="min-h-dvh flex-1" [class.pb-[128px]]="chrome()" [class.no-chrome]="!chrome()" tabindex="-1">
         <router-outlet />
       </main>
     </div>
@@ -68,7 +63,7 @@ const QUICK: Array<{ path: string; label: string; hint: string; icon: IconName }
     @if (chrome()) {
       @if (pwa.showBanner()) {
         <div class="fixed inset-x-3 z-20 mx-auto flex max-w-[536px] items-center gap-3 rounded-[22px] border border-line bg-white/95 p-3 pr-2 shadow-[0_8px_24px_rgb(31_32_36/0.08)] backdrop-blur lg:hidden"
-          style="bottom: calc(118px + env(safe-area-inset-bottom))" role="region" aria-label="Installer l’application">
+          style="bottom: calc(136px + env(safe-area-inset-bottom))" role="region" aria-label="Installer l’application">
           <img src="icons/icon-192.png" width="44" height="44" alt="" class="size-11 shrink-0 rounded-xl" />
           <div class="min-w-0 flex-1">
             <p class="text-[14px] font-semibold">Installer Guett Gui</p>
@@ -79,39 +74,26 @@ const QUICK: Array<{ path: string; label: string; hint: string; icon: IconName }
         </div>
       }
       <nav class="fixed inset-x-0 bottom-0 z-30 rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-bar)] lg:hidden" aria-label="Navigation principale">
-        <ul class="mx-auto grid h-[72px] max-w-[560px] px-1.5" [class.grid-cols-5]="session.canWrite()" [class.grid-cols-4]="!session.canWrite()">
+        <ul class="mx-auto grid h-[84px] max-w-[560px] grid-cols-5 px-2">
           @for (t of tabs; track t.path; let i = $index) {
-            @if (i === 2 && session.canWrite()) {
+            @if (i === 2) {
               <li>
-                <button type="button" class="mx-auto -mt-[26px] flex h-[98px] flex-col items-center justify-end gap-0.5 pb-2.5 text-[13px] leading-4 font-bold text-ink" (click)="addOpen.set(true)">
-                  <span class="egg-shape flex h-[66px] w-[56px] shrink-0 items-center justify-center bg-action pt-1.5 text-white shadow-[0_0_0_5px_#fff,var(--shadow-fab)] active:scale-95"><gg-icon name="plus" [size]="30" [stroke]="2.6" /></span>Noter
-                </button>
+                <a routerLink="/assistant" class="flex h-[84px] flex-col items-center justify-end gap-1 pb-[17px] text-[12px] font-bold leading-4 text-brand-text no-underline">
+                  <span class="assistant-egg egg-shape"><gg-icon name="speak" [size]="32" [stroke]="1.9" /></span>Assistant
+                </a>
               </li>
             }
             <li>
               <a [routerLink]="t.path" [attr.aria-current]="active() === t.path ? 'page' : null"
-                class="flex h-[72px] flex-col items-center justify-end gap-1 pb-2.5 text-[13px] leading-4 no-underline"
-                [class.text-action]="active() === t.path" [class.font-bold]="active() === t.path" [class.text-text]="active() !== t.path" [class.font-medium]="active() !== t.path">
-                <gg-icon [name]="t.icon" [size]="26" [stroke]="active() === t.path ? 2.4 : 1.9" />{{ t.label }}
+                class="flex h-[84px] flex-col items-center justify-end gap-1 pb-[17px] text-[12px] leading-4 no-underline"
+                [class.text-action]="active() === t.path" [class.font-bold]="active() === t.path" [class.text-text]="active() !== t.path" [class.font-semibold]="active() !== t.path">
+                <gg-icon [name]="t.icon" [size]="24" [stroke]="active() === t.path ? 2.3 : 1.9" />{{ t.label }}
               </a>
             </li>
           }
         </ul>
       </nav>
     }
-
-    <gg-sheet [(open)]="addOpen" title="Que s’est-il passé ?">
-      <div class="-mx-2 pb-1">
-        @for (q of quick; track q.path) {
-          <a [routerLink]="q.path" (click)="addOpen.set(false)" class="row rounded-card !px-2.5">
-            <span class="tile"><gg-icon [name]="q.icon" [size]="23" [stroke]="2.1" /></span>
-            <span class="row-main"><span class="row-title block">{{ q.label }}</span><span class="row-sub block">{{ q.hint }}</span></span>
-            <gg-icon name="chevron" [size]="18" color="var(--color-dash)" />
-          </a>
-        }
-      </div>
-    </gg-sheet>
-
   `,
 })
 export class Shell {
@@ -120,8 +102,6 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly tabs = TABS;
-  protected readonly quick = QUICK;
-  protected readonly addOpen = signal(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -131,7 +111,7 @@ export class Shell {
     { initialValue: this.router.url },
   );
 
-  /** Onglet allumé : celui dont une rubrique préfixe l'adresse courante, sinon Aujourd’hui. */
+  /** Onglet allumé : celui dont une rubrique préfixe l'adresse courante, sinon Accueil. */
   protected readonly active = computed(() => {
     const path = this.url().split(/[?#]/)[0] ?? '/';
     const tab = TABS.find((t) => t.prefixes.some((p) => path === p || path.startsWith(p + '/')));

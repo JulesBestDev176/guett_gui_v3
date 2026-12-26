@@ -27,6 +27,20 @@ export class Format {
     return new Intl.NumberFormat(this.locale(), { minimumFractionDigits: c.minorUnits, maximumFractionDigits: c.minorUnits }).format(amountMinor / 10 ** c.minorUnits);
   }
 
+  /** Jour local de l'élevage d'un instant ISO. */
+  dateOf(iso: string): LocalDate {
+    return localDateOf(new Date(iso), this.timezone());
+  }
+
+  /** Texte saisi → plus petite unité de la devise ; `null` si ce n'est pas un montant valide. */
+  parseMoney(text: string): number | null {
+    const digits = this.currency().minorUnits;
+    const match = /^(\d+)(?:[,.](\d+))?$/.exec(text.replace(/\s/g, ''));
+    if (!match || (match[2]?.length ?? 0) > digits) return null;
+    const minor = Number(match[1] + (match[2] ?? '').padEnd(digits, '0'));
+    return Number.isSafeInteger(minor) && minor <= 2147483647 ? minor : null;
+  }
+
   /** Nombre dans la langue de l'élevage ; `decimals` fixe le nombre maximal de décimales affichées. */
   number(n: number, decimals?: number): string {
     return new Intl.NumberFormat(this.locale(), decimals === undefined ? undefined : { maximumFractionDigits: decimals }).format(n);

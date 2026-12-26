@@ -6,9 +6,8 @@ import { Icon } from './icon';
 /** Marque « Prévu » : toute prévision est visible comme telle (C-D-6). */
 @Component({
   selector: 'gg-forecast',
-  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="badge badge-forecast" title="Estimation, pas encore réel"><gg-icon name="clock" [size]="14" />Prévu</span>`,
+  template: `<span class="badge badge-forecast" title="Estimation, pas encore réel">Prévu</span>`,
 })
 export class ForecastChip {}
 
@@ -50,6 +49,12 @@ export class AuditMeta {
   protected readonly edited = computed(() => this.meta().version > 1 && this.meta().updatedAt !== this.meta().createdAt);
 }
 
+/** Deux initiales (« Awa Ndiaye » → « AN »), une seule si un seul mot. */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.charAt(0) ?? '?') + (parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? '') : '')).toUpperCase();
+}
+
 /** Pastille ronde avec l'initiale d'un associé. */
 @Component({
   selector: 'gg-avatar',
@@ -60,19 +65,13 @@ export class AuditMeta {
 export class Avatar {
   readonly name = input.required<string>();
   readonly size = input(32);
-  /** Deux initiales (« Awa Ndiaye » → « AN »), une seule si un seul mot. */
-  protected readonly initial = computed(() => {
-    const parts = this.name().trim().split(/\s+/).filter(Boolean);
-    return ((parts[0]?.charAt(0) ?? '?') + (parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? '') : '')).toUpperCase();
-  });
+  protected readonly initial = computed(() => initials(this.name()));
   /** Pastille douce : fond de la palette, initiales dans la teinte foncée. */
   protected readonly tone = computed((): [string, string] => {
     const palette: Array<[string, string]> = [
-      ['#d8eadc', '#0b3b22'],
-      ['#ffe7a6', '#664600'],
-      ['#cfe8d5', '#0b3b22'],
-      ['#fbecc4', '#664600'],
-      ['#e8ede5', '#0e1b13'],
+      ['#cdefd8', '#0b5c3a'],
+      ['#fff1c7', '#0b5c3a'],
+      ['#dff3e6', '#0b5c3a'],
     ];
     let h = 0;
     for (const ch of this.name()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -101,9 +100,9 @@ export class Avatar {
         </div>
       }
       @default {
-        <div class="card flex flex-col items-center gap-2 py-8 text-center">
-          <gg-icon [name]="icon()" [size]="32" color="var(--color-dash)" />
-          <p class="font-medium">{{ title() }}</p>
+        <div class="flex flex-col items-center gap-2 py-8 text-center">
+          <span class="egg-shape mb-2 flex h-[106px] w-[88px] items-center justify-center bg-[#ddf3e5] pt-2 text-brand-text"><gg-icon [name]="icon()" [size]="36" [stroke]="1.7" /></span>
+          <p class="text-[17px] font-bold">{{ title() }}</p>
           @if (message()) { <p class="hint max-w-[300px]">{{ message() }}</p> }
           <ng-content />
         </div>

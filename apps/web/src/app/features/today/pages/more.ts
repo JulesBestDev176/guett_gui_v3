@@ -3,23 +3,23 @@ import { RouterLink } from '@angular/router';
 import { Outbox } from '../../../core/offline/outbox';
 import { Session } from '../../../core/auth/session';
 import { PwaInstall } from '../../../core/pwa/install';
-import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
+import { Icon, PageHeader, initials, type IconName } from '../../../shared/ui';
 
 @Component({
   selector: 'gg-more',
-  imports: [RouterLink, Avatar, Icon, PageHeader],
+  imports: [RouterLink, Icon, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <gg-page-header title="Menu" />
     <div class="page">
-      <a routerLink="/compte" class="card flex items-center gap-4 no-underline !py-5">
-        <gg-avatar [name]="session.me()?.user?.fullName ?? '?'" [size]="56" />
+      <a routerLink="/compte" class="flex items-center gap-[15px] rounded-[26px] bg-deep p-[18px] text-white no-underline hover:bg-action-hover">
+        <span class="flex size-[58px] shrink-0 items-center justify-center rounded-full bg-white text-[19px] font-bold text-deep" aria-hidden="true">{{ initials(session.me()?.user?.fullName ?? '?') }}</span>
         <span class="min-w-0 flex-1">
-          <b class="block truncate font-display text-[18px]">{{ session.me()?.user?.fullName }}</b>
-          <span class="mt-0.5 block text-[14px] text-detail">{{ session.farm()?.name }}</span>
-          <span class="badge badge-brand mt-2 !text-[11px]">{{ session.me()?.role === 'ADMIN' ? 'Administrateur' : session.me()?.role === 'MANAGER' ? 'Gérant' : 'Lecture seule' }}</span>
+          <b class="block truncate text-[19px]">{{ session.me()?.user?.fullName }}</b>
+          <span class="block truncate text-[14px] text-mint">{{ session.farm()?.name }}</span>
+          <span class="mt-2 inline-block rounded-xl bg-mint px-[11px] py-[3px] text-[12.5px] font-bold text-deep">{{ session.me()?.role === 'ADMIN' ? 'Administrateur' : session.me()?.role === 'MANAGER' ? 'Gérant' : 'Lecture seule' }}</span>
         </span>
-        <gg-icon name="chevron" [size]="20" color="var(--color-dash)" />
+        <gg-icon name="chevron" [size]="20" />
       </a>
       @if (pwa.canInstall()) {
         <button type="button" class="card mt-3 flex w-full items-center gap-3 !border-brand-line !bg-brand-tint text-left" (click)="pwa.prompt()">
@@ -40,11 +40,12 @@ import { Avatar, Icon, PageHeader, type IconName } from '../../../shared/ui';
           }
         </div>
       }
-      <button class="btn btn-outline mt-8 w-full" (click)="outbox.allowLogout() && session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
+      <button class="btn btn-outline mt-6 !min-h-14 w-full !rounded-[18px] !text-[16px]" (click)="outbox.allowLogout() && session.logout()"><gg-icon name="logout" [size]="20" />Se déconnecter</button>
     </div>
   `,
 })
 export class MorePage {
+  protected readonly initials = initials;
   protected readonly session = inject(Session);
   protected readonly outbox = inject(Outbox);
   protected readonly pwa = inject(PwaInstall);

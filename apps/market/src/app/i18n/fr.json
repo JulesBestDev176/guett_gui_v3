@@ -355,12 +355,16 @@
   "pay": {
     "amount": "À payer",
     "message": "Bonjour, j’ai payé {{amount}} pour l’annonce {{number}}, « {{title}} ».",
+    "online": "Payer en ligne",
+    "qr": "Code QR du paiement",
     "reference": "Donnez la référence {{number}} avec votre paiement.",
+    "scan": "Ou scannez ce code avec votre téléphone.",
     "soon": "Nous vous contactons sur WhatsApp pour le paiement.",
     "tell": "J’ai payé, je préviens",
     "thenMore": "Les jours s’ajoutent dès que nous l’avons reçu.",
     "thenOnline": "Votre annonce est en ligne dès que nous l’avons reçu.",
-    "to": "Au numéro"
+    "to": "Au numéro",
+    "wave": "Payer avec Wave"
   },
   "payments": {
     "all": "Toutes les décisions",
@@ -456,6 +460,8 @@
     "payment": "Paiement",
     "paymentInfo": "Consignes de paiement",
     "paymentInfoHint": "Wave ou Orange Money, au nom de…",
+    "paymentLink": "Lien de paiement Wave",
+    "paymentLinkHelp": "Le lien de votre code QR marchand. Le vendeur paie en un clic, avec le bon montant.",
     "paymentPhone": "Numéro qui reçoit l’argent",
     "photosMax": "Photos par annonce",
     "price": "Prix et durées",

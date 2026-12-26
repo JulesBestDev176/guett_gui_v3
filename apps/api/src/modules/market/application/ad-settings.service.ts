@@ -59,7 +59,7 @@ export class AdSettingsService {
   }
 
   guide(s: AdSettings): AdPaymentGuide {
-    return { phone: s.paymentPhone, info: s.paymentInfo, contactPhone: s.contactPhone };
+    return { phone: s.paymentPhone, link: s.paymentLink, info: s.paymentInfo, contactPhone: s.contactPhone };
   }
 
   async view(): Promise<AdSettingsView> {
@@ -67,7 +67,7 @@ export class AdSettingsService {
     const names = await this.identity.userNames([s.createdBy, s.updatedBy].filter((x): x is string => !!x));
     const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? 'Compte inconnu' } : { id: 'system', name: 'Système' });
     return {
-      monthlyMinor: s.monthlyMinor, durations: durationsOf(s), paymentPhone: s.paymentPhone, paymentInfo: s.paymentInfo, contactPhone: s.contactPhone,
+      monthlyMinor: s.monthlyMinor, durations: durationsOf(s), paymentPhone: s.paymentPhone, paymentInfo: s.paymentInfo, paymentLink: s.paymentLink, contactPhone: s.contactPhone,
       photosMax: s.photosMax, reminderDays: s.reminderDays, soldDays: s.soldDays, siteUrl: s.siteUrl,
       meta: { createdAt: s.createdAt.toISOString(), createdBy: actor(s.createdBy), updatedAt: s.updatedAt.toISOString(), updatedBy: actor(s.updatedBy), version: s.version },
     };

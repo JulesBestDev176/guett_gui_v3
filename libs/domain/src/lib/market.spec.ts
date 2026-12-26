@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, searchable, statsWindow } from './market';
+import { adPeriod, adPrice, adState, categoryCode, minutesUntilDay, paymentLink, searchable, statsWindow } from './market';
 
 describe('Site d’annonces', () => {
   it('R-PA-2 le montant suit le prix du mois, la durée et la remise', () => {
@@ -37,6 +37,12 @@ describe('Site d’annonces', () => {
     const year = statsWindow('2027-03-31', 'year');
     expect(year).toMatchObject({ from: '2026-04-01', before: { from: '2025-04-01', to: '2026-03-31' } });
     expect([year.points[0], year.points.at(-1), year.points.length]).toEqual(['2026-04', '2027-03', 12]);
+  });
+  it('R-PA-2 le lien de paiement porte le montant exact', () => {
+    expect(paymentLink('https://pay.wave.com/m/M_x/c/sn', 3000)).toEqual({ url: 'https://pay.wave.com/m/M_x/c/sn?amount=3000', wave: true });
+    expect(paymentLink('https://exemple.test/payer', 3000)).toEqual({ url: 'https://exemple.test/payer', wave: false });
+    expect(paymentLink('', 3000)).toBeNull();
+    expect(paymentLink('javascript:alert(1)', 3000)).toBeNull();
   });
   it('cherche sans accents et fabrique un code de catégorie', () => {
     expect(searchable('Œufs à couver', null, 'Thiès')).toBe('oeufs a couver thies');

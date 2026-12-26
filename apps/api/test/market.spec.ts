@@ -357,9 +357,11 @@ describe('Site d’annonces', () => {
   });
 
   it('règle le paiement et les catégories depuis l’administration', async () => {
-    const saved = await settings({ paymentPhone: '77 123 45 67', paymentInfo: 'Wave ou Orange Money' });
+    const saved = await settings({ paymentPhone: '77 123 45 67', paymentInfo: 'Wave ou Orange Money', paymentLink: 'https://pay.wave.com/m/M_test/c/sn' });
     expect(saved).toMatchObject({ paymentPhone: '+221771234567', meta: { updatedBy: { name: 'Équipe Test' } } });
-    expect((await (await new Advertiser().enter()).list()).guide).toMatchObject({ phone: '+221771234567', info: 'Wave ou Orange Money' });
+    expect((await (await new Advertiser().enter()).list()).guide).toMatchObject({ phone: '+221771234567', info: 'Wave ou Orange Money', link: 'https://pay.wave.com/m/M_test/c/sn' });
+    const { meta, ...current } = saved;
+    expect((await boss.patch('/market/admin/settings', { ...current, contactPhone: '', paymentLink: 'javascript:alert(1)' }, { 'if-match': `"${meta.version}"` })).status).toBe(422);
     expect((await boss.patch('/market/admin/settings', { monthlyMinor: -1 })).status).toBe(422);
     const label = `Dindes ${n++}`;
     const added = (await boss.ok<AdminCategory[]>('POST', '/market/admin/categories', { label, color: 'sun', art: 'incubator', active: true })).find((c) => c.label === label)!;

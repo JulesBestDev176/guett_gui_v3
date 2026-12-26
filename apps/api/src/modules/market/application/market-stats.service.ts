@@ -75,7 +75,7 @@ export class MarketStatsService {
       states: states.map((s) => (s.state === 'ENDED' ? { ...s, count: s.count - refused } : s)).filter((s) => s.count > 0),
       top,
       activity: events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? 'Compte inconnu') : 'Annonceur', detail: e.detail, number: e.ad.number, title: e.ad.title })),
-      paymentReady: settings.monthlyMinor === 0 || !!settings.paymentPhone || !!settings.paymentInfo,
+      paymentReady: settings.monthlyMinor === 0 || !!settings.paymentPhone || !!settings.paymentInfo || !!settings.paymentLink,
     };
   }
 

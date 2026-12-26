@@ -45,6 +45,18 @@ export function minutesUntilDay(now: string, from = '09:00', to = '20:00'): numb
   return (minutes(from) - minutes(now) + 1440) % 1440;
 }
 
+const WAVE_HOST = 'pay.wave.com';
+
+/** Lien de paiement prêt à ouvrir ; Wave y lit le montant à payer. `amount` est en unité courante. */
+export function paymentLink(link: string, amount: number): { url: string; wave: boolean } | null {
+  if (!URL.canParse(link)) return null;
+  const url = new URL(link);
+  if (url.protocol !== 'https:') return null;
+  const wave = url.hostname === WAVE_HOST;
+  if (wave) url.searchParams.set('amount', String(amount));
+  return { url: url.href, wave };
+}
+
 export const STATS_PERIODS = ['week', 'month', 'year'] as const;
 export type StatsPeriod = (typeof STATS_PERIODS)[number];
 export interface StatsWindow {

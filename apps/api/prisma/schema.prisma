@@ -1917,6 +1917,8 @@ model AdSettings {
   durations    Json
   paymentPhone String?  @map("payment_phone")
   paymentInfo  String   @default("") @map("payment_info")
+  /// Lien de paiement marchand, montré aussi en code QR.
+  paymentLink  String   @default("") @map("payment_link")
   contactPhone String?  @map("contact_phone")
   photosMax    Int      @map("photos_max")
   reminderDays Int      @map("reminder_days")

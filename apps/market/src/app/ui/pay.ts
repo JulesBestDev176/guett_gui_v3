@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import type { AdPaymentGuide, MyAd } from '@guettgui/contracts';
+import { paymentLink } from '@guettgui/domain';
 import { whatsapp } from '../core/market';
 import { Page } from '../core/page';
 import { Icon } from './icon';
@@ -10,13 +11,24 @@ import { Icon } from './icon';
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (item().pending; as p) { <div class="stack" style="--gap:18px"><div class="row" style="--gap:12px 40px"><div><span class="small strong">{{ t('pay.amount') }}</span><br /><strong class="num" style="font-size:clamp(34px,4vw,48px)">{{ market.money(p.amountMinor) }}</strong></div>@if (guide().phone; as n) { <div><span class="small strong">{{ t('pay.to') }}</span><br /><strong class="num" style="font-size:clamp(34px,4vw,48px)">{{ market.phone(n) }}</strong></div> }</div>
-      @if (guide().info) { <p style="white-space:pre-line">{{ guide().info }}</p> } @else if (!guide().phone) { <p>{{ t('pay.soon') }}</p> }
+      @if (guide().info) { <p style="white-space:pre-line">{{ guide().info }}</p> } @else if (!guide().phone && !guide().link) { <p>{{ t('pay.soon') }}</p> }
       <p>{{ t('pay.reference', { number: item().number }) }} {{ item().state === 'ONLINE' ? t('pay.thenMore') : t('pay.thenOnline') }}</p>
+      @if (online(); as o) { <div class="row" style="--gap:20px;align-items:center"><a class="btn bright" [href]="o.url" target="_blank" rel="noopener">{{ o.wave ? t('pay.wave') : t('pay.online') }}<gm-icon name="arrow" /></a>@if (code(); as c) { <figure class="qr"><img [src]="c" width="132" height="132" [alt]="t('pay.qr')" /><figcaption class="small">{{ t('pay.scan') }}</figcaption></figure> }</div> }
       @if (link(); as href) { <a class="btn" style="align-self:flex-start" [href]="href" target="_blank" rel="noopener"><gm-icon name="message" />{{ t('pay.tell') }}</a> }</div> }`,
 })
 export class PayGuide extends Page {
   readonly item = input.required<MyAd>();
   readonly guide = input.required<AdPaymentGuide>();
+  protected readonly online = computed(() => {
+    const { pending } = this.item();
+    return pending ? paymentLink(this.guide().link, Number(this.market.toMajor(pending.amountMinor))) : null;
+  });
+  /** Sur un ordinateur, le code QR passe le paiement au téléphone. */
+  protected readonly code = signal('');
+  private readonly draw = effect(() => {
+    const url = this.online()?.url;
+    if (url) void import('uqr').then(({ renderSVG }) => this.code.set(`data:image/svg+xml,${encodeURIComponent(renderSVG(url, { border: 2 }))}`));
+  });
   protected readonly link = computed(() => {
     const { pending, number, title } = this.item();
     const to = this.guide().contactPhone ?? this.guide().phone;

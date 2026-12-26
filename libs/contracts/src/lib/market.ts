@@ -164,6 +164,8 @@ export interface MyAd extends AdCard, WithMeta {
 /** Où et comment payer, tel que réglé par l'administration. */
 export interface AdPaymentGuide {
   phone: string | null;
+  /** Lien de paiement marchand ; vide s'il n'y en a pas. */
+  link: string;
   info: string;
   contactPhone: string | null;
 }
@@ -314,6 +316,7 @@ export const adSettingsInput = z.object({
   /** Vide : aucun numéro. */
   paymentPhone: z.string().trim().max(30),
   paymentInfo: z.string().trim().max(600),
+  paymentLink: z.union([z.literal(''), z.string().trim().max(300).regex(/^https:\/\/[^\s]+$/, 'Lien de paiement')]),
   contactPhone: z.string().trim().max(30),
   photosMax: z.number().int().min(1).max(10),
   reminderDays: z.number().int().min(1).max(15),

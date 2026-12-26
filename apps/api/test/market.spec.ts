@@ -161,7 +161,7 @@ describe('Site d’annonces', () => {
     const a = await new Advertiser().enter();
     const { ad } = await a.publish();
     await boss.ok('POST', `/market/admin/payments/${(await paymentOf(ad.id)).id}/refuse`, { reason: 'Aucun paiement reçu' });
-    expect((await a.list()).ads[0]).toMatchObject({ state: 'REFUSED', reason: 'Aucun paiement reçu', meta: { updatedBy: { name: 'Ngunu gui' } } });
+    expect((await a.list()).ads[0]).toMatchObject({ state: 'REFUSED', reason: 'Aucun paiement reçu', meta: { updatedBy: { name: 'Daaral bi' } } });
     expect((await a.send('POST', `/${ad.id}/extend`, { months: 1, expectedAmountMinor: 1000 })).body.ad.state).toBe('WAITING');
     await confirm(ad.id);
     expect((await a.list()).ads[0]).toMatchObject({ state: 'ONLINE', reason: null });

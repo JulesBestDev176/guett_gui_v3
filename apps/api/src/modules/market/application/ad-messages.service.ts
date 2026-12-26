@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { addDays, minutesUntilDay, type LocalDate } from '@guettgui/domain';
+import { MARKET_NAME, addDays, minutesUntilDay, type LocalDate } from '@guettgui/domain';
 import { loadConfig } from '../../../config';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { type Db, PrismaService } from '../../../core/prisma.service';
@@ -35,11 +35,11 @@ export class AdMessagesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async published(db: Db, at: AdMoment, ad: AdRef, paymentId: string, endsOn: LocalDate, extended: boolean): Promise<void> {
-    await this.add(db, at, ad.id, `online:${paymentId}`, `Ngunu gui : votre annonce « ${ad.title} » est ${extended ? 'prolongée' : 'en ligne'} jusqu’au ${this.day(at, endsOn)}.${this.link(at, `annonces/${ad.id}`)}`);
+    await this.add(db, at, ad.id, `online:${paymentId}`, `${MARKET_NAME} : votre annonce « ${ad.title} » est ${extended ? 'prolongée' : 'en ligne'} jusqu’au ${this.day(at, endsOn)}.${this.link(at, `annonces/${ad.id}`)}`);
   }
 
   async refused(db: Db, at: AdMoment, ad: AdRef, paymentId: string, reason: string): Promise<void> {
-    await this.add(db, at, ad.id, `refused:${paymentId}`, `Ngunu gui : nous n’avons pas pu valider le paiement de votre annonce « ${ad.title} ». Motif : ${reason}.${this.link(at, 'mes-annonces')}`);
+    await this.add(db, at, ad.id, `refused:${paymentId}`, `${MARKET_NAME} : nous n’avons pas pu valider le paiement de votre annonce « ${ad.title} ». Motif : ${reason}.${this.link(at, 'mes-annonces')}`);
   }
 
   private async add(db: Db, { now }: AdMoment, adId: string, dedupeKey: string, text: string): Promise<void> {
@@ -81,7 +81,7 @@ export class AdMessagesService implements OnModuleInit, OnModuleDestroy {
       const endsOn = toLocal(ad.endsOn)!;
       const dedupeKey = `${REMINDER}:${ad.id}:${endsOn}`;
       if (ad.messages.some((m) => m.dedupeKey === dedupeKey)) continue;
-      const text = `Ngunu gui : votre annonce « ${ad.title} » se termine le ${this.day(at, endsOn)}. Vous pouvez la prolonger.${this.link(at, 'mes-annonces')}`;
+      const text = `${MARKET_NAME} : votre annonce « ${ad.title} » se termine le ${this.day(at, endsOn)}. Vous pouvez la prolonger.${this.link(at, 'mes-annonces')}`;
       await this.prisma.adMessage.createMany({ data: { adId: ad.id, dedupeKey, text, nextAttemptAt }, skipDuplicates: true });
     }
   }

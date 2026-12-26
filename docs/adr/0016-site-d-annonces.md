@@ -15,6 +15,8 @@ Ouvrir une boutique, tenir un stock et suivre des commandes demandait trop aux v
 7. **Chemins sans « ads ».** L'API dit `listings`, car les bloqueurs de publicité coupent les adresses qui contiennent « ads ».
 8. **Les tables de la boutique restent en base, sans être lues.** Rien n'est effacé ; une migration pourra les retirer quand l'historique n'aura plus d'intérêt.
 
+9. **Le site a son nom et son logo : « Daaral bi »**, « le lieu où l'on vend les bêtes » en wolof. L'application de gestion reste « Ngunu gui ». Le nom est dans `MARKET_NAME` (messages) et `site.name` (textes du site) ; le logo, un bélier derrière son enclos, dans `apps/market/public/logo.svg`.
+
 ## Conséquences
 - Quelqu'un doit regarder les paiements chaque jour : une annonce attend tant que personne ne confirme.
 - Si WhatsApp est en panne, on publie encore, mais « Mes annonces » est fermé et le numéro se vérifie par téléphone.

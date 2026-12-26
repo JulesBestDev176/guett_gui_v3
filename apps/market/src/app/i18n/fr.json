@@ -1,8 +1,8 @@
 {
   "about": {
-    "p1": "Ngunu gui réunit en un seul endroit ce que les éleveurs ont à vendre : volaille, moutons, chèvres, vaches, lapins, œufs et aliments.",
+    "p1": "Daaral bi, « le lieu où l’on vend les bêtes » en wolof, réunit en un seul endroit ce que les éleveurs ont à vendre : volaille, moutons, chèvres, vaches, lapins, œufs et aliments.",
     "p2": "L’acheteur appelle ou écrit au vendeur, et ils s’arrangent entre eux. Le site ne vend rien et ne prend rien sur la vente.",
-    "p3": "L’application Ngunu gui aide l’éleveur à suivre ses lots, ses naissances et ses dépenses. Elle n’est pas nécessaire pour publier une annonce.",
+    "p3": "Daaral bi vient de la même équipe que Ngunu gui, l’application qui aide l’éleveur à suivre ses lots, ses naissances et ses dépenses. L’application n’est pas nécessaire pour publier une annonce.",
     "t1": "Les annonces des éleveurs",
     "t2": "Personne entre vous et le vendeur",
     "t3": "Et l’application ?"
@@ -167,7 +167,7 @@
     "a1": "Touchez « Publier », ajoutez vos photos, votre prix et votre numéro WhatsApp. Vous recevez un code, puis vous réglez la durée choisie. Pas de compte à créer.",
     "a2": "Dès que nous avons reçu votre paiement. La durée commence ce jour-là, vous ne perdez aucun jour.",
     "a3": "Ouvrez « Mes annonces » avec le même numéro WhatsApp. Une prolongation s’ajoute aux jours qui restent.",
-    "a4": "Appelez le vendeur ou écrivez-lui sur WhatsApp depuis son annonce. Vous fixez ensemble le prix et le rendez-vous. Ngunu gui n’encaisse rien sur la vente.",
+    "a4": "Appelez le vendeur ou écrivez-lui sur WhatsApp depuis son annonce. Vous fixez ensemble le prix et le rendez-vous. Daaral bi n’encaisse rien sur la vente.",
     "a5": "Ne payez rien d’avance et touchez « Signaler l’annonce ». Notre équipe la contrôle et peut la retirer.",
     "message": "Message",
     "q1": "Comment publier une annonce ?",
@@ -237,7 +237,7 @@
     "forgot": "Mot de passe oublié ?",
     "identifier": "Téléphone ou e-mail",
     "phrase": "Le marché vous attend.",
-    "same": "Réservé à l’équipe du site, avec son compte de l’application. Pour publier une annonce, votre numéro WhatsApp suffit.",
+    "same": "Réservé à l’équipe du site, avec son compte de l’application Ngunu gui. Pour publier une annonce, votre numéro WhatsApp suffit.",
     "title": "Administration"
   },
   "lost": {
@@ -396,6 +396,9 @@
     "siteUrl": "Adresse du site dans les messages",
     "soldDays": "Jours visibles après la vente"
   },
+  "site": {
+    "name": "Daaral bi"
+  },
   "sort": {
     "popular": "Les plus vues",
     "priceAsc": "Prix croissant",
@@ -423,7 +426,7 @@
     "WITHDRAWN": "Retirée"
   },
   "terms": {
-    "p1": "Chaque personne publie et vend en son nom. Ngunu gui affiche les annonces, n’est pas propriétaire des animaux et n’est pas partie à la vente.",
+    "p1": "Chaque personne publie et vend en son nom. Daaral bi affiche les annonces, n’est pas propriétaire des animaux et n’est pas partie à la vente.",
     "p2": "Le prix affiché au moment de publier est celui que vous payez. L’annonce est en ligne à la réception du paiement, pour toute la durée choisie. Retirer une annonce avant la fin n’arrête pas le décompte des jours.",
     "p3": "Un animal volé ou protégé, une annonce trompeuse, une photo prise à quelqu’un d’autre, une demande d’avance. Nous retirons ces annonces et nous pouvons bloquer le numéro.",
     "p4": "Voyez l’animal, vérifiez son état et ses papiers. Nous ne contrôlons pas chaque annonce et nous ne remboursons pas une vente entre particuliers.",

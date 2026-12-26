@@ -2,6 +2,9 @@ import { roundMoney } from './money';
 import { addMonths } from './subscription';
 import { addDays, compareDates, type LocalDate } from './time';
 
+/** Nom public du site d'annonces, en tête de ses messages WhatsApp. L'application de gestion garde le sien. */
+export const MARKET_NAME = 'Daaral bi';
+
 /** Site d'annonces (ADR 0016) : règles pures, sans base ni horloge. */
 export type AdDecision = 'OPEN' | 'SOLD' | 'WITHDRAWN' | 'BLOCKED';
 export type AdPaymentState = 'PENDING' | 'CONFIRMED' | 'REFUSED' | 'CANCELLED';

@@ -13,21 +13,21 @@ import { Icon, type IconName } from './icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip" href="#content" (click)="skip($event)">{{ t('nav.skip') }}</a>
-    <header class="top" [class.stuck]="stuck()"><div class="wrap"><a class="brand" routerLink="/"><img src="logo.png" alt="" width="28" height="31" />Ngunu gui</a>
+    <header class="top" [class.stuck]="stuck()"><div class="wrap"><a class="brand" routerLink="/"><img src="logo.svg" alt="" width="34" height="34" />{{ t('site.name') }}</a>
       <nav class="menu" [attr.aria-label]="t('nav.main')">@for (l of links; track l.path) { <a class="link" [routerLink]="l.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ t(l.label) }}</a> }</nav>
       <a class="btn mini" routerLink="/publier"><gm-icon name="plus" />{{ t('nav.publish') }}</a>
       <button #burger type="button" class="round burger" style="background:#fff" [attr.aria-expanded]="open()" [attr.aria-label]="t('nav.open')" (click)="toggle(true)"><gm-icon name="menu" [size]="24" /></button></div></header>
     @if (open()) {
-      <div class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="t('nav.menu')" data-lenis-prevent><div class="row between" style="margin-bottom:18px"><span class="brand"><img src="logo.png" alt="" width="28" height="31" />Ngunu gui</span><button #closer type="button" class="round dark" [attr.aria-label]="t('nav.close')" (click)="toggle(false)"><gm-icon name="close" [size]="24" /></button></div>
+      <div class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="t('nav.menu')" data-lenis-prevent><div class="row between" style="margin-bottom:18px"><span class="brand"><img src="logo.svg" alt="" width="34" height="34" />{{ t('site.name') }}</span><button #closer type="button" class="round dark" [attr.aria-label]="t('nav.close')" (click)="toggle(false)"><gm-icon name="close" [size]="24" /></button></div>
         <a routerLink="/">{{ t('nav.home') }}</a>@for (l of links; track l.path) { <a [routerLink]="l.path">{{ t(l.label) }}</a> }
         <a class="btn" style="margin-top:20px" routerLink="/publier">{{ t('publish.cta') }}</a></div>
     }
     <main id="content" tabindex="-1" #content><router-outlet /></main>
     <footer class="footer"><div class="wrap section stack" style="--gap:36px"><div class="cols">
-      <div class="stack" style="--gap:12px"><a class="brand" routerLink="/">Ngunu gui</a><p style="max-width:36ch;color:#dfe8e1">{{ t('footer.tagline') }}</p></div>
+      <div class="stack" style="--gap:12px"><a class="brand" routerLink="/"><img src="logo.svg" alt="" width="34" height="34" />{{ t('site.name') }}</a><p style="max-width:36ch;color:#dfe8e1">{{ t('footer.tagline') }}</p></div>
       <nav aria-labelledby="f-buy"><h3 id="f-buy">{{ t('footer.buy') }}</h3><a routerLink="/annonces">{{ t('footer.all') }}</a><a routerLink="/aide">{{ t('footer.help') }}</a></nav>
       <nav aria-labelledby="f-sell"><h3 id="f-sell">{{ t('footer.sell') }}</h3><a routerLink="/publier">{{ t('publish.cta') }}</a><a routerLink="/mes-annonces">{{ t('nav.mine') }}</a></nav>
-      <nav aria-labelledby="f-site"><h3 id="f-site">Ngunu gui</h3><a routerLink="/a-propos">{{ t('footer.about') }}</a><a routerLink="/conditions">{{ t('footer.terms') }}</a><a routerLink="/vie-privee">{{ t('footer.privacy') }}</a><a routerLink="/admin">{{ t('footer.admin') }}</a></nav></div></div></footer>`,
+      <nav aria-labelledby="f-site"><h3 id="f-site">{{ t('site.name') }}</h3><a routerLink="/a-propos">{{ t('footer.about') }}</a><a routerLink="/conditions">{{ t('footer.terms') }}</a><a routerLink="/vie-privee">{{ t('footer.privacy') }}</a><a routerLink="/admin">{{ t('footer.admin') }}</a></nav></div></div></footer>`,
 })
 export class SiteLayout extends Page {
   private readonly scroll = inject(Scroll);
@@ -78,8 +78,8 @@ const NAV: Array<{ path: string; label: string; icon: IconName }> = [
   imports: [RouterLink, RouterLinkActive, RouterOutlet, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="space">
-    <div class="mobile-bar"><a class="brand" routerLink="/"><img src="logo.png" alt="" class="logo" />Ngunu gui</a><button type="button" class="round" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div>
-    <aside #side class="side"><a class="brand" routerLink="/"><img src="logo.png" alt="" class="logo" />Ngunu gui</a>
+    <div class="mobile-bar"><a class="brand" routerLink="/"><img src="logo.svg" alt="" width="34" height="34" />{{ t('site.name') }}</a><button type="button" class="round" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div>
+    <aside #side class="side"><a class="brand" routerLink="/"><img src="logo.svg" alt="" width="34" height="34" />{{ t('site.name') }}</a>
       <nav [attr.aria-label]="t('space.admin')">@for (l of links; track l.path) { <a [routerLink]="l.path" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: l === links[0] }"><gm-icon [name]="l.icon" />{{ t(l.label) }}</a> }
         <a routerLink="/"><gm-icon name="eye" />{{ t('space.site') }}</a></nav>
       <div class="me"><span class="avatar">{{ letters() }}</span><div style="flex:1"><strong>{{ name() }}</strong></div><button type="button" class="round" style="background:rgba(255,255,255,.14);color:#fff" [attr.aria-label]="t('space.logout')" (click)="session.logout()"><gm-icon name="exit" /></button></div></aside>

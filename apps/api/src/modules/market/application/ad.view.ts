@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ActorRef, AdCard, AdminAd, MarketArt, MarketColor, MyAd } from '@guettgui/contracts';
-import { addDays, adState, diffDays, type AdState, type LocalDate } from '@guettgui/domain';
+import { MARKET_NAME, addDays, adState, diffDays, type AdState, type LocalDate } from '@guettgui/domain';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { PrismaService } from '../../../core/prisma.service';
 import type { Prisma } from '../../../generated/prisma/client';
@@ -40,7 +40,7 @@ export class AdView {
     const state = stateOf(a, today);
     const endsOn = toLocal(a.endsOn);
     // Sans compte, l'auteur est « l'annonceur » ; un nom signale une action de l'administration (ADR 0011).
-    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? 'Ngunu gui' } : { id: 'advertiser', name: 'Annonceur' });
+    const actor = (id: string | null): ActorRef => (id ? { id, name: names.get(id) ?? MARKET_NAME } : { id: 'advertiser', name: 'Annonceur' });
     return {
       ...this.card(a), number: a.number, about: a.about, state, endsOn, daysLeft: state === 'ONLINE' && endsOn ? diffDays(endsOn, today) : null, views: a.views, contacts: a.contacts,
       pending: last?.status === 'PENDING' ? { months: last.months, amountMinor: last.amountMinor } : null,

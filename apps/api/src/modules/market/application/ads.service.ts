@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AdDecisionInput, AdInput, ExtendAdInput, MyAdResult, MyAdsPage, PhotoInput, UpdateAdInput } from '@guettgui/contracts';
-import { adPeriod, searchable } from '@guettgui/domain';
+import { MARKET_NAME, adPeriod, searchable } from '@guettgui/domain';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { conflict, DomainError, notFound, unprocessable } from '../../../core/errors';
 import { checkVersion } from '../../../core/meta.service';
@@ -148,7 +148,7 @@ export class AdsService {
   private async own(db: Db, id: string, phone: string): Promise<AdRow> {
     const ad = await lockAd(db, id);
     if (ad.phone !== phone) notFound('Annonce');
-    if (ad.decision === 'BLOCKED') conflict('INVALID_STATE', 'Cette annonce a été retirée par Ngunu gui : écrivez-nous');
+    if (ad.decision === 'BLOCKED') conflict('INVALID_STATE', `Cette annonce a été retirée par ${MARKET_NAME} : écrivez-nous`);
     return ad;
   }
 

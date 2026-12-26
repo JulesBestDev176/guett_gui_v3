@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PhoneCodeSent } from '@guettgui/contracts';
+import { MARKET_NAME } from '@guettgui/domain';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { loadConfig } from '../../../config';
 import { Clock } from '../../../core/clock';
@@ -39,7 +40,7 @@ export class PhoneCodeService {
       if (recent[0] && now.getTime() - recent[0].createdAt.getTime() < RESEND_SECONDS * 1000) throw new DomainError(429, 'RATE_LIMITED', 'Un code vient de partir : attendez une minute avant d’en demander un autre');
       return db.phoneCode.create({ data: { phone, purpose, codeHash: this.hash(phone, purpose, code), createdAt: now, expiresAt: new Date(now.getTime() + TTL_MINUTES * 60_000) } });
     });
-    const text = `Ngunu gui : votre code est ${code}. Il reste valable ${TTL_MINUTES} minutes. Ne le donnez à personne.`;
+    const text = `${MARKET_NAME} : votre code est ${code}. Il reste valable ${TTL_MINUTES} minutes. Ne le donnez à personne.`;
     if (purpose === 'RESET') {
       // Même réponse, au même rythme, que le compte existe ou non (SEC-4).
       const known = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });

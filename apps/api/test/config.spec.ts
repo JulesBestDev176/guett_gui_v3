@@ -50,4 +50,10 @@ describe('email configuration', () => {
     resetConfigForTests();
     expect(() => loadConfig({ ...validEnv(), VOICE_URL: 'voice' })).toThrow('VOICE_URL');
   });
+
+  it('keeps the assistant off unless ASSISTANT_ENABLED is true', () => {
+    expect(loadConfig(validEnv()).ASSISTANT_ENABLED).toBe(false);
+    resetConfigForTests();
+    expect(loadConfig({ ...validEnv(), ASSISTANT_ENABLED: 'true' }).ASSISTANT_ENABLED).toBe(true);
+  });
 });

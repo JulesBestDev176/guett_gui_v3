@@ -38,7 +38,7 @@ export async function setup(project: TestProject) {
   voice = await fakeVoice(voicePort);
   api = spawn(process.execPath, [MAIN], {
     cwd: API_DIR,
-    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', VOICE_URL: `http://127.0.0.1:${voicePort}` },
+    env: { ...env, PORT: String(port), JWT_SECRET: 'test-secret-de-test-tres-long-0123456789', LOG_LEVEL: 'warn', AUTH_THROTTLE_FACTOR: '100', ASSISTANT_ENABLED: 'true', VOICE_URL: `http://127.0.0.1:${voicePort}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let logs = '';

@@ -7,6 +7,11 @@ import { sharedFarm } from './support-business';
 const audio = Buffer.alloc(200, 1).toString('base64');
 
 describe('Assistant : écoute et voix', () => {
+  it('se déclare allumé dans le profil quand le serveur l’active', async () => {
+    const { c } = await sharedFarm();
+    expect((await c.get('/me')).body.assistant).toBe(true);
+  });
+
   it('annonce les langues du service vocal, sans détail interne', async () => {
     const { c } = await sharedFarm();
     expect((await c.get('/assistant/voice')).body).toEqual({ listens: ['fr', 'wo'], speaks: ['wo'] });

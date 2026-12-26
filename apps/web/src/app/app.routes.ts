@@ -1,5 +1,5 @@
 import type { Route } from '@angular/router';
-import { adminGuard, authGuard, guestGuard, writeGuard } from './core/auth/guards';
+import { adminGuard, assistantGuard, authGuard, guestGuard, writeGuard } from './core/auth/guards';
 
 const form = { chrome: false };
 
@@ -23,7 +23,7 @@ export const appRoutes: Route[] = [
       { path: 'compte', title: 'Mon compte', loadComponent: () => import('./features/settings/pages/account').then((m) => m.AccountPage) },
 
 
-      { path: 'assistant', title: 'Assistant', data: form, loadComponent: () => import('./features/assistant/pages/assistant').then((m) => m.AssistantPage) },
+      { path: 'assistant', title: 'Assistant', data: form, canActivate: [assistantGuard], loadComponent: () => import('./features/assistant/pages/assistant').then((m) => m.AssistantPage) },
 
       { path: 'elevage', title: 'Élevage', loadComponent: () => import('./features/today/pages/production').then((m) => m.ProductionPage) },
       { path: 'oeufs', title: 'Œufs', loadComponent: () => import('./features/eggs/pages/eggs').then((m) => m.EggsPage) },

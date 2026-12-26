@@ -71,6 +71,8 @@ export interface Me {
   farm: Farm;
   role: Role;
   today: string;
+  /** Assistant allumé sur ce serveur (`ASSISTANT_ENABLED`) : sinon, ni bouton, ni page, ni voix. */
+  assistant: boolean;
 }
 
 export interface Member extends WithMeta {

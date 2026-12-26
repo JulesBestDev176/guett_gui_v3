@@ -41,7 +41,7 @@ Chaque alerte a une `dedupe_key` unique (`BATCH_CANDLING:<batchId>`, `EGG_EXPIRI
 
 - `@nestjs/schedule` : `@Cron('0 * * * *')` toutes les heures ; le job ne traite que les élevages dont il est **05:00 locale** (fuseaux multiples supportés).
 - Verrou `pg_try_advisory_lock(hash('daily-alerts', farmId))` : pas de double exécution si plusieurs instances.
-- Jobs : `DailyAlertsJob`, `RecurringExpensesJob` (crée les dépenses « à confirmer »), `IntegrityCheckJob` (recalcule les compteurs dénormalisés et journalise tout écart), `PurgeJob` (idempotence > 30 j, outbox serveur), `DigestPushJob` (à l'heure choisie par chaque membre).
+- Jobs : `DailyAlertsJob`, `RecurringExpensesJob` (crée les dépenses « à confirmer »), `IntegrityCheckJob` (recalcule les compteurs dénormalisés et journalise tout écart), `CleanupService` (au démarrage puis toutes les 6 h : idempotence > 30 j ; codes, liens et sessions finis depuis 7 j), `DigestPushJob` (à l'heure choisie par chaque membre).
 - Chaque job écrit une ligne `job_runs` (début, fin, résultat) consultable par l'ADMIN.
 
 ## 4. Notifications push

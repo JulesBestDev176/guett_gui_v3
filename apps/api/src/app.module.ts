@@ -1,16 +1,18 @@
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
-import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import type { IncomingMessage } from 'node:http';
 import { loadConfig } from './config';
 import { AuthGuard } from './core/auth.guard';
+import { ClientThrottlerGuard } from './core/client-throttler.guard';
 import { Context } from './core/context';
 import { CoreModule } from './core/core.module';
 import { IdempotencyInterceptor } from './core/idempotency.interceptor';
 import { PoliciesGuard } from './core/policies';
 import { ProblemFilter } from './core/problem.filter';
+import { requestId as identify, requestLog, responseLog } from './core/request-log';
 import { marketLanguage } from '@guettgui/domain';
 import { HealthController } from './health.controller';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -20,7 +22,7 @@ import { FEATURE_MODULES } from './modules';
 
 /** Contexte de requête (requestId, If-Match) ouvert avant les gardes. */
 function contextMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const requestId = (req.header('x-request-id') ?? randomUUID()).slice(0, 64);
+  const requestId = identify(req);
   res.setHeader('X-Request-Id', requestId);
   const ifMatch = req.header('if-match');
   const version = ifMatch ? Number(ifMatch.replace(/"/g, '')) : NaN;
@@ -33,9 +35,9 @@ function contextMiddleware(req: Request, res: Response, next: NextFunction): voi
       pinoHttp: {
         level: loadConfig().NODE_ENV === 'production' ? 'info' : 'debug',
         transport: loadConfig().NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
-        genReqId: (req) => (req.headers['x-request-id'] as string | undefined) ?? randomUUID(),
+        genReqId: (req: IncomingMessage) => identify(req),
         // Aucune donnée personnelle ni secret dans les journaux (C-A-12).
-        redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]', 'req.body'],
+        serializers: { req: requestLog, res: responseLog },
         autoLogging: { ignore: (req) => req.url === '/api/v1/health' },
       },
     }),
@@ -51,7 +53,7 @@ function contextMiddleware(req: Request, res: Response, next: NextFunction): voi
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: ClientThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PoliciesGuard },
     { provide: APP_GUARD, useClass: SubscriptionGuard },

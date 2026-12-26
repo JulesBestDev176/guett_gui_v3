@@ -48,8 +48,8 @@ export class MarketPublicController {
 
   @SkipThrottle({ default: true, auth: true })
   @Get('photos/:id')
-  async photo(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const { mime, data } = await this.photos.read(id);
+  async photo(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response, @Query('size') size?: string) {
+    const { mime, data } = await (size === 'small' ? this.photos.readSmall(id) : this.photos.read(id));
     // Une photo ne change jamais : une nouvelle version a un nouvel identifiant.
     res.set({ 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' }).send(Buffer.from(data));
   }

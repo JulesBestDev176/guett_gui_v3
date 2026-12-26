@@ -45,6 +45,14 @@
             }
           ],
           "outputHashing": "all",
+          "optimization": {
+            "scripts": true,
+            "styles": {
+              "minify": true,
+              "inlineCritical": false
+            },
+            "fonts": true
+          },
           "fileReplacements": [
             {
               "replace": "apps/web/src/environments/environment.ts",
@@ -71,6 +79,14 @@
             }
           ],
           "outputHashing": "all",
+          "optimization": {
+            "scripts": true,
+            "styles": {
+              "minify": true,
+              "inlineCritical": false
+            },
+            "fonts": true
+          },
           "fileReplacements": [
             {
               "replace": "apps/web/src/environments/environment.ts",

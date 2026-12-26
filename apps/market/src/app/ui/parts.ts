@@ -14,7 +14,7 @@ const OnPush = ChangeDetectionStrategy.OnPush;
   imports: [ArtImage],
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `@if (photo(); as id) { <img [class]="kind() + ' cover'" [src]="url(id)" [alt]="alt()" [attr.loading]="eager() ? null : 'lazy'" decoding="async" /> } @else { <gm-art [name]="art()" [kind]="kind()" /> }`,
+  template: `@if (photo(); as id) { <img [class]="kind() + ' cover'" [src]="url(id, small())" [alt]="alt()" [attr.loading]="eager() ? null : 'lazy'" decoding="async" /> } @else { <gm-art [name]="art()" [kind]="kind()" /> }`,
 })
 export class Photo {
   readonly photo = input.required<string | null | undefined>();
@@ -22,6 +22,7 @@ export class Photo {
   readonly kind = input('photo');
   readonly alt = input('');
   readonly eager = input(false);
+  readonly small = input(false);
   protected readonly url = photoUrl;
 }
 
@@ -30,7 +31,7 @@ export class Photo {
   imports: [Photo],
   changeDetection: OnPush,
   host: { style: 'display:contents' },
-  template: `<span class="thumb" [style.--c]="color()"><gm-photo [photo]="photo()" [art]="art()" kind="" /></span>`,
+  template: `<span class="thumb" [style.--c]="color()"><gm-photo [photo]="photo()" [art]="art()" kind="" [small]="true" /></span>`,
 })
 export class Thumb {
   readonly photo = input.required<string | null | undefined>();
@@ -73,7 +74,7 @@ export class Wait extends Page {
   changeDetection: OnPush,
   host: { style: 'display:contents' },
   template: `<article class="tile" [class.gone]="item().sold" [style.--c]="colors[item().color]">
-    <gm-photo [photo]="item().photos[0]" [art]="item().art" />
+    <gm-photo [photo]="item().photos[0]" [art]="item().art" [small]="true" />
     <div class="head"><h3><bdi>{{ item().title }}</bdi></h3><span>{{ place() }}</span></div>@if (item().sold) { <span class="badge sold">{{ t('state.SOLD') }}</span> }
     <a class="overlay" [routerLink]="['/annonces', item().id]" [attr.aria-label]="item().title + ', ' + place()"></a>
     <div class="foot"><strong class="num">{{ market.money(item().priceMinor) }}</strong>@if (!item().sold) { <button type="button" class="round chat" [disabled]="busy()" [attr.aria-label]="t('listing.write', { title: item().title })" (click)="write()"><gm-icon name="whatsapp" [size]="24" /></button> }</div>

@@ -3,7 +3,8 @@ import type { Problem } from '@guettgui/contracts';
 import { Language } from './i18n';
 
 const BASE = '/api/v1';
-export const photoUrl = (id: string) => `${BASE}/market/photos/${id}`;
+/** `small` : version légère, pour les listes et les vignettes. */
+export const photoUrl = (id: string, small = false) => `${BASE}/market/photos/${id}${small ? '?size=small' : ''}`;
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly problem: Problem | null) {

@@ -11,6 +11,7 @@ L'éleveur a les mains prises et parle français ou wolof. L'assistant doit fair
 3. **Écouter et parler = service Python `apps/voice`** avec des modèles ouverts Hugging Face, hébergé avec l'application. L'API le relaie (`/assistant/voice`, `/assistant/transcriptions`, `/assistant/speech`) : le téléphone ne le joint jamais directement.
 4. **Service facultatif.** Sans lui, le français passe par la dictée et la voix du navigateur (sur Android, le son part alors chez Google), et le wolof s’écrit.
 5. **Ni son ni texte conservés** : pas de fichier, pas de journal, et ces POST échappent à la mémoire des réponses (`@Stateless`).
+6. **Éteint par défaut.** `ASSISTANT_ENABLED` (API) commande tout l'assistant ; l'application le lit dans `GET /me`.
 
 ## Choix des modèles
 Essais du 26/12/2026 sur 4 cœurs sans carte graphique :

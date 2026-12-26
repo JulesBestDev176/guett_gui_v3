@@ -29,6 +29,7 @@ services:
       PUBLIC_APP_URL: https://${DOMAIN}
       TRUST_PROXY: '1'
       EXPOSE_OPENAPI: 'false'
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
       VOICE_URL: ${VOICE_URL:-}
       VOICE_TOKEN: ${VOICE_TOKEN:-}
   web:

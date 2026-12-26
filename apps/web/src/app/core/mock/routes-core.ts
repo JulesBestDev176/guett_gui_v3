@@ -21,7 +21,7 @@ export function normalizePhone(raw: string, country: string): string | null {
 
 export function me(ctx: Ctx): Me {
   const u = ctx.db.users.find((x) => x.id === ctx.userId)!;
-  return { user: { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, language: u.language }, farm: ctx.v.farm(), role: ctx.role, today: ctx.today };
+  return { user: { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, language: u.language }, farm: ctx.v.farm(), role: ctx.role, today: ctx.today, assistant: localStorage.getItem('gg.demo.assistant') !== 'off' };
 }
 
 export function registerCore(s: MockServer): void {

@@ -12,7 +12,7 @@ const NO_VOICE: VoiceStatus = { listens: [], speaks: [] };
 export class VoiceService {
   private readonly log = new Logger('Voice');
   private readonly token = loadConfig().VOICE_TOKEN;
-  private readonly url = loadConfig().VOICE_URL?.replace(/\/+$/, '');
+  private readonly url = loadConfig().ASSISTANT_ENABLED ? loadConfig().VOICE_URL?.replace(/\/+$/, '') : undefined;
 
   /** Service absent ou en cours de démarrage : listes vides, l'application se passe de lui. */
   async status(): Promise<VoiceStatus> {

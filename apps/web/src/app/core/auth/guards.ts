@@ -36,3 +36,11 @@ export const adminGuard: CanActivateFn = async () => {
   await session.restore();
   return session.isAdmin() ? true : router.createUrlTree(['/interdit']);
 };
+
+/** Assistant éteint sur le serveur : retour à l'accueil. */
+export const assistantGuard: CanActivateFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  await session.restore();
+  return session.hasAssistant() ? true : router.createUrlTree(['/']);
+};

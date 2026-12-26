@@ -24,6 +24,7 @@ services:
       # Traefik (Coolify) puis Caddy (web) : 2 relais de confiance avant l'IP réelle du client.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       EXPOSE_OPENAPI: ${EXPOSE_OPENAPI:-false}
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
       VOICE_URL: ${VOICE_URL:-}
       VOICE_TOKEN: ${VOICE_TOKEN:-}
     healthcheck:

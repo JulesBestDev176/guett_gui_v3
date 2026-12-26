@@ -43,7 +43,7 @@ const TABS: Tab[] = [
             <gg-icon [name]="t.icon" [size]="22" />{{ t.label }}
           </a>
         }
-        <a routerLink="/assistant" class="btn btn-primary mt-4 !min-h-12 !text-[15px]"><gg-icon name="speak" [size]="22" />Assistant</a>
+        @if (session.hasAssistant()) { <a routerLink="/assistant" class="btn btn-primary mt-4 !min-h-12 !text-[15px]"><gg-icon name="speak" [size]="22" />Assistant</a> }
         @if (pwa.canInstall()) {
           <button type="button" class="flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-brand-text hover:bg-brand-tint" (click)="pwa.prompt()">
             <gg-icon name="download" [size]="22" />Installer l’application
@@ -74,9 +74,9 @@ const TABS: Tab[] = [
         </div>
       }
       <nav class="fixed inset-x-0 bottom-0 z-30 rounded-t-[28px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-bar)] lg:hidden" aria-label="Navigation principale">
-        <ul class="mx-auto grid h-[84px] max-w-[560px] grid-cols-5 px-2">
+        <ul class="mx-auto grid h-[84px] max-w-[560px] px-2" [class.grid-cols-5]="session.hasAssistant()" [class.grid-cols-4]="!session.hasAssistant()">
           @for (t of tabs; track t.path; let i = $index) {
-            @if (i === 2) {
+            @if (i === 2 && session.hasAssistant()) {
               <li>
                 <a routerLink="/assistant" class="flex h-[84px] flex-col items-center justify-end gap-1 pb-[17px] text-[12px] font-bold leading-4 text-brand-text no-underline">
                   <span class="assistant-egg egg-shape"><gg-icon name="speak" [size]="32" [stroke]="1.9" /></span>Assistant

@@ -42,7 +42,7 @@ export class FarmService {
       this.prisma.user.findUniqueOrThrow({ where: { id: userId! } }),
       this.prisma.farm.findUniqueOrThrow({ where: { id: farmId! } }),
     ]);
-    return { user: { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, language: user.language }, farm: await this.view.farm(farm), role: role!, today: await this.time.today() };
+    return { user: { id: user.id, fullName: user.fullName, email: user.email, phone: user.phone, language: user.language }, farm: await this.view.farm(farm), role: role!, today: await this.time.today(), assistant: loadConfig().ASSISTANT_ENABLED };
   }
 
   async get(): Promise<Farm> {

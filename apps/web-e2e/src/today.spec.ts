@@ -58,6 +58,17 @@ test.describe('UC-01 Connexion et Aujourd’hui', () => {
     await expect.poll(saved).toBe(true);
   });
 
+  test('assistant éteint : ni bouton ni page', async ({ page }) => {
+    await loginAs(page, 'Awa · gérante');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await expect(nav.getByRole('link', { name: 'Assistant' })).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('gg.demo.assistant', 'off'));
+    await page.goto('/assistant');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
+    await expect(nav.getByRole('link', { name: 'Ventes' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Assistant' })).toHaveCount(0);
+  });
+
   test('route inconnue → page introuvable', async ({ page }) => {
     await loginAs(page, 'Moussa · admin');
     await page.goto('/nexiste-pas');

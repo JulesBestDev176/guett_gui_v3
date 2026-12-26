@@ -35,6 +35,8 @@ export class Session {
   readonly farm = computed(() => this.me()?.farm ?? null);
   readonly firstName = computed(() => this.me()?.user.fullName.split(' ')[0] ?? '');
   readonly canWrite = computed(() => this.role() === 'ADMIN' || this.role() === 'MANAGER');
+  /** Réglage du serveur : l'assistant n'apparaît nulle part s'il est éteint. */
+  readonly hasAssistant = computed(() => this.me()?.assistant === true);
   readonly isAdmin = computed(() => this.role() === 'ADMIN');
 
   can(action: Action, subject: Subject): boolean {

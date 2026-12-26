@@ -3,8 +3,10 @@ import type { AdAccess, AdContact, AdminAd, AdminAdPayment, AdminCategory, Admin
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { problemText } from '../src/core/problem-texts';
 import { addDays, Client, newFarm, uniqueEmail } from './client';
+import { EICAR, SCAN_FAILS } from './fakes/clamav';
 import { connectTestDatabase } from './support-database';
 
 const PASSWORD = 'motdepasse1';
@@ -384,7 +386,7 @@ describe('Site d’annonces', () => {
     await confirm(ad.id);
     expect((await seen(ad.id)).body.photos).toEqual([p2, p1]);
     const img = await fetch(`${inject('apiBase')}/market/photos/${p1}`);
-    expect([img.status, img.headers.get('content-type')]).toEqual([200, 'image/png']);
+    expect([img.status, img.headers.get('content-type')]).toEqual([200, 'image/webp']);
     const find = async (query: string) => (await guest.ok<AdPage>('GET', `/market/listings?${query}`)).items.map((i) => i.id);
     expect(await find(`q=${encodeURIComponent(`oeufs ${city}`)}`)).toEqual([ad.id]);
     expect(await find(`q=${city}&max=200`)).toEqual([]);
@@ -447,21 +449,48 @@ describe('Site d’annonces', () => {
     const stored = await send();
     expect(await row(stored)).toEqual({ data: null, storageKey: `ad-photos/${stored}` });
     expect(await (await fetch(`${s3}/keys`)).json()).toContain(`/photos/ad-photos/${stored}`);
-    expect(await shown(stored)).toEqual({ status: 200, type: 'image/png', data: PNG });
+    const kept = await shown(stored);
+    expect(kept).toMatchObject({ status: 200, type: 'image/webp' });
 
     await fetch(`${s3}/down`, { method: 'POST' });
     let late: string;
     try {
       late = await send();
       expect((await row(late)).storageKey).toBeNull();
-      expect(await shown(late)).toMatchObject({ status: 200, data: PNG });
+      expect(await shown(late)).toMatchObject({ status: 200, data: kept.data });
       expect((await shown(stored)).status).toBe(503);
     } finally {
       await fetch(`${s3}/up`, { method: 'POST' });
     }
     // Au retour, elle part d'elle-même, comme une photo d'avant le stockage.
     await expect.poll(async () => (await row(late)).storageKey, { timeout: 10_000 }).toBe(`ad-photos/${late}`);
-    expect(await shown(late)).toMatchObject({ status: 200, data: PNG });
+    expect(await shown(late)).toMatchObject({ status: 200, data: kept.data });
+  });
+
+  it('R-PA-16 une photo est réduite, sans ses données cachées, et refusée si elle porte un virus', async () => {
+    const seller = await new Advertiser().enter();
+    const send = (data: Buffer, mime = 'image/jpeg') => seller.send('POST', '/photos', { mime, data: data.toString('base64') });
+    // Photo de téléphone tenue debout : couchée dans le fichier, avec un sens de lecture et un lieu.
+    const noise = Buffer.from(Array.from({ length: 40 * 30 * 3 }, (_, i) => (i * 7919) % 256));
+    const taken = await sharp(noise, { raw: { width: 40, height: 30, channels: 3 } }).resize(2000, 1500).withExif({ IFD0: { Copyright: 'secret-exif' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '14/1 41/1 0/1' } }).withMetadata({ orientation: 6 }).jpeg({ quality: 90 }).toBuffer();
+    expect((await sharp(taken).metadata()).exif).toBeDefined();
+    const { status, body } = await send(Buffer.concat([taken, Buffer.from('<script>caché</script>')]));
+    expect(status).toBe(201);
+    const kept = Buffer.from(await (await fetch(`${guest.base}/market/photos/${body.id}`)).arrayBuffer());
+    const seen = await sharp(kept).metadata();
+    expect([seen.format, seen.width, seen.height, seen.exif, seen.orientation]).toEqual(['webp', 960, 1280, undefined, undefined]);
+    expect(kept.length).toBeLessThan(taken.length);
+    expect(kept.includes('caché')).toBe(false);
+
+    const count = () => database.prisma.adPhoto.count({ where: { phone: seller.phone } });
+    const before = await count();
+    const infected = await send(Buffer.concat([taken, Buffer.from(EICAR)]));
+    expect([infected.status, infected.body.detail]).toEqual([422, 'Cette photo contient un virus : nous ne l’avons pas gardée']);
+    expect((await send(Buffer.concat([taken, Buffer.from(SCAN_FAILS)]))).status, 'sans analyse, rien n’est gardé').toBe(503);
+    expect((await send(taken.subarray(0, 3000))).status, 'image coupée').toBe(422);
+    const huge = await sharp({ create: { width: 6000, height: 6000, channels: 3, background: '#fff' } }).png().toBuffer();
+    expect((await send(huge, 'image/png')).status, 'image géante').toBe(422);
+    expect(await count()).toBe(before);
   });
 
   it('R-PA-13 en arabe : catégories, erreurs et messages WhatsApp', async () => {

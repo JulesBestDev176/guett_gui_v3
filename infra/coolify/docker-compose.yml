@@ -30,6 +30,8 @@ services:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       # Traefik (Coolify) puis Caddy (web) : 2 relais de confiance avant l'IP réelle du client.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       EXPOSE_OPENAPI: ${EXPOSE_OPENAPI:-false}
@@ -78,5 +80,21 @@ services:
     volumes:
       - voice_models:/models
 
+  # Antivirus des photos d'annonces (R-PA-16) : démarre seulement avec COMPOSE_PROFILES=antivirus et CLAMAV_HOST=clamav.
+  clamav:
+    profiles: [antivirus]
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      # Recharger les signatures sans garder deux copies en mémoire.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+    # Aucun port publié : clamd n'a pas de mot de passe, seule l'API lui parle.
+    expose:
+      - '3310'
+    volumes:
+      - clamav_db:/var/lib/clamav
+
 volumes:
   voice_models:
+  clamav_db:

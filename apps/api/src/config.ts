@@ -51,6 +51,9 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional().transform((v) => v || undefined),
   /** `true` : le seau est dans le chemin (MinIO) ; `false` : dans le nom d'hôte. */
   S3_FORCE_PATH_STYLE: z.string().default('true').transform((v) => v !== 'false'),
+  /** Antivirus ClamAV (clamd) sur le réseau interne. Sans adresse, les photos sont réécrites mais pas analysées. */
+  CLAMAV_HOST: z.string().optional().transform((v) => v || undefined),
+  CLAMAV_PORT: z.string().default('3310').transform((v) => Number(v || '3310')).pipe(z.number().int().min(1).max(65_535)),
   EXPOSE_OPENAPI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 

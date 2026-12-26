@@ -55,7 +55,7 @@ export class AdsService {
     const { now } = await this.settings.moment();
     const loose = await this.prisma.adPhoto.count({ where: { phone, adId: null, createdAt: { gt: new Date(now.getTime() - 86_400_000) } } });
     if (loose >= MAX_LOOSE_PHOTOS) throw new DomainError(429, 'RATE_LIMITED', 'Trop de photos envoyées aujourd’hui : réessayez demain');
-    return this.photos.add({ phone, mime: input.mime, data, createdAt: now });
+    return this.photos.add({ phone, data, createdAt: now });
   }
 
   async create(who: Advertiser, input: AdInput, requestKey: string): Promise<MyAdResult> {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { FileStorage } from '../../core/file-storage';
+import { VirusScanner } from '../../core/virus-scanner';
 import { IdentityModule } from '../identity/identity.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { AdvertiserController } from './api/advertiser.controller';
@@ -19,6 +20,6 @@ import { MarketStatsService } from './application/market-stats.service';
 @Module({
   imports: [IdentityModule, WhatsAppModule],
   controllers: [MarketPublicController, AdvertiserController, MarketSessionController, MarketAdminController],
-  providers: [AdSettingsService, AdView, AdAccessService, AdMessagesService, FileStorage, AdPhotosService, AdsService, CatalogService, MarketAdminService, MarketStatsService],
+  providers: [AdSettingsService, AdView, AdAccessService, AdMessagesService, FileStorage, VirusScanner, AdPhotosService, AdsService, CatalogService, MarketAdminService, MarketStatsService],
 })
 export class MarketModule {}

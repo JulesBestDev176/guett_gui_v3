@@ -1,21 +1,23 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { loadConfig } from '../../../config';
-import { DomainError, notFound } from '../../../core/errors';
+import { DomainError, notFound, unprocessable } from '../../../core/errors';
 import { FileStorage } from '../../../core/file-storage';
+import { PHOTO_MIME, rewritePhoto } from '../../../core/photo';
 import { PrismaService } from '../../../core/prisma.service';
+import { VirusScanner } from '../../../core/virus-scanner';
 
 const POLL_MS = 60_000;
 const BATCH = 20;
 
 interface NewPhoto {
   phone: string;
-  mime: string;
+  /** Fichier reçu, tel quel. */
   data: Buffer<ArrayBuffer>;
   createdAt: Date;
 }
 
 /**
- * Photos des annonces (R-PA-14). Une photo reçue est d'abord écrite dans la base, puis déplacée vers le stockage :
+ * Photos des annonces (R-PA-14, R-PA-16). Une photo reçue est analysée, réécrite, puis d'abord écrite dans la base, puis déplacée vers le stockage :
  * s'il ne répond pas, rien n'est perdu et le déplacement est repris. Les anciennes photos suivent le même chemin.
  */
 @Injectable()
@@ -24,7 +26,7 @@ export class AdPhotosService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
-  constructor(private readonly prisma: PrismaService, private readonly storage: FileStorage) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: FileStorage, private readonly scanner: VirusScanner) {}
 
   onModuleInit(): void {
     if (!this.storage.enabled) return;
@@ -35,10 +37,25 @@ export class AdPhotosService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
-  async add(photo: NewPhoto): Promise<{ id: string }> {
+  async add({ data: received, ...from }: NewPhoto): Promise<{ id: string }> {
+    await this.refuseVirus(received);
+    const data = await rewritePhoto(received).catch(() => unprocessable('VALIDATION_FAILED', 'Cette image ne s’ouvre pas : essayez en JPEG ou PNG'));
+    const photo = { ...from, mime: PHOTO_MIME, data };
     const { id } = await this.prisma.adPhoto.create({ data: photo, select: { id: true } });
     if (this.storage.enabled) await this.move({ id, ...photo }).catch((e: unknown) => this.warn(e));
     return { id };
+  }
+
+  /** Antivirus en panne : la photo n'est pas gardée, la personne réessaie. */
+  private async refuseVirus(data: Uint8Array): Promise<void> {
+    if (!this.scanner.enabled) return;
+    const virus = await this.scanner.scan(data).catch((e: unknown) => {
+      this.log.error(`Photo refusée, analyse impossible : ${e instanceof Error ? e.message : 'erreur'}`);
+      throw new DomainError(503, 'SERVICE_UNAVAILABLE', 'La photo n’a pas pu être vérifiée : réessayez dans un instant');
+    });
+    if (!virus) return;
+    this.log.warn(`Photo refusée, virus trouvé : ${virus}`);
+    unprocessable('VALIDATION_FAILED', 'Cette photo contient un virus : nous ne l’avons pas gardée');
   }
 
   async read(id: string): Promise<{ mime: string; data: Uint8Array }> {

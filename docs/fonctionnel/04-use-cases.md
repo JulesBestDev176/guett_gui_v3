@@ -195,3 +195,15 @@ Format : **Acteur · Préconditions · Scénario · Variantes/erreurs · Règles
 - **Scénario :** 1. Un rappel s'affiche avant la fin ; la page Abonnement montre le prix selon le nombre de collaborateurs et comment payer. 2. Le responsable paie, puis écrit sur WhatsApp. 3. L'administrateur ouvre l'élevage dans le tableau de bord, choisit la durée et les places, vérifie le montant proposé et valide. 4. L'élevage voit sa nouvelle date de fin.
 - **Variantes :** délai dépassé → consultation seulement jusqu'au renouvellement ; erreur → annulation motivée ; élevage partenaire → abonnement offert.
 - **Règles :** R-AB-1 à R-AB-8.
+
+## UC-29 — Commander dans la boutique en ligne
+- **Acteur :** acheteur, avec ou sans compte.
+- **Scénario :** 1. Il cherche un animal, l'ajoute au panier et choisit pour chaque ferme la livraison ou le retrait. 2. Il donne son nom, son téléphone et son adresse, puis envoie. 3. Il reçoit un numéro par ferme. 4. L'éleveur confirme, prépare et livre ; l'acheteur paie à la réception. 5. L'acheteur donne son avis.
+- **Variantes :** stock baissé ou prix changé → le panier est mis à jour avant l'envoi ; annulation avant la confirmation ; refus de l'éleveur avec un motif.
+- **Règles :** R-BT-1, R-BT-4 à R-BT-8.
+
+## UC-30 — Ouvrir et tenir sa boutique
+- **Acteur :** éleveur, avec ou sans l'application.
+- **Scénario :** 1. Il crée un compte avec son numéro et le code reçu sur WhatsApp, ou se connecte avec son compte de l'application. 2. Il donne le nom, la ville et l'enseigne de sa boutique. 3. Il ajoute ses annonces avec photos, prix et quantité, et ses zones de livraison. 4. Il confirme et suit ses commandes.
+- **Variantes :** l'élevage utilise l'application → un lot prêt à la vente remplit l'annonce ; un membre sans droit de gestion ne peut pas ouvrir la boutique.
+- **Règles :** R-BT-2, R-BT-3, R-BT-5, R-BT-6, R-BT-9 à R-BT-11.

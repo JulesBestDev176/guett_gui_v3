@@ -157,3 +157,19 @@ Retirées avec le passage au groupe par race : R-C-3 (pères probables d'un suje
 | R-AB-6  | Seule la dernière opération en vigueur s'annule, avec un motif ; l'état d'avant revient et la ligne reste dans l'historique. |
 | R-AB-7  | Les routes de la plateforme sont réservées aux comptes de `PLATFORM_ADMINS` ; un administrateur d'élevage n'y a pas accès. |
 | R-AB-8  | Un lien de nouveau mot de passe créé par la plateforme sert une fois, expire en 24 h et apparaît dans le journal de l'élevage. |
+
+## Boutique en ligne
+
+| ID      | Règle |
+| ------- | ----- |
+| R-BT-1  | Un compte d'acheteur est une personne sans élevage. Commander reste possible sans compte. Le même compte sert dans la boutique et dans l'application. |
+| R-BT-2  | Ouvrir une boutique crée un élevage « boutique seule » si la personne n'en a pas. Son essai de l'application commence à sa première connexion à l'application, pas à l'ouverture de la boutique. |
+| R-BT-3  | Une boutique par élevage. Elle est visible tout de suite ; le badge « Vérifié » vient après le contrôle de la plateforme. Une boutique suspendue disparaît du site avec ses annonces. |
+| R-BT-4  | Un panier de plusieurs fermes donne une commande par ferme. Prix, frais et textes sont figés à l'envoi ; un prix qui a changé fait refuser la commande. Le même envoi répété ne crée pas de deuxième commande. |
+| R-BT-5  | La quantité quitte le stock de l'annonce à la confirmation, jamais sous zéro. Une annulation après confirmation la rend. |
+| R-BT-6  | Étapes dans l'ordre : envoyée, confirmée, prête, en route, livrée. Un retrait à la ferme n'a pas d'étape « en route ». L'acheteur annule seulement avant la confirmation ; l'éleveur, jusqu'à la livraison, avec un motif. |
+| R-BT-7  | Suivre, annuler ou noter une commande sans compte demande son numéro et le téléphone donné à la commande. |
+| R-BT-8  | Un seul avis par commande, et seulement si elle est livrée. |
+| R-BT-9  | Une vente compte à la livraison. Une note ou une moyenne sans donnée s'affiche « Pas encore », jamais 0. |
+| R-BT-10 | Seule la plateforme vérifie ou suspend une boutique, retire une annonce et lit les messages reçus. |
+| R-BT-11 | Quand WhatsApp est branché, un compte ouvert avec un téléphone demande un code à six chiffres : valable 10 minutes, 5 essais, nouvel envoi après 60 secondes, 5 envois par heure. |

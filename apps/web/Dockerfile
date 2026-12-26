@@ -9,7 +9,9 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
 ENV NX_DAEMON=false NX_NO_CLOUD=true
 RUN npx nx run-many -t build --projects=web,market --configuration=production --skip-nx-cache \
-  && node tools/check-bundle.mjs dist/apps/web/browser && node tools/check-bundle.mjs dist/apps/market/browser
+  && node tools/check-bundle.mjs dist/apps/web/browser && node tools/check-bundle.mjs dist/apps/market/browser \
+  && sed 's#<base href="/marche/">#<base href="/">#' dist/apps/market/browser/index.html > dist/apps/market/browser/index.root.html \
+  && grep -q '<base href="/">' dist/apps/market/browser/index.root.html
 
 FROM caddy:2-alpine
 ARG APP_VERSION=dev

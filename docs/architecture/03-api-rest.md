@@ -170,6 +170,21 @@
 
 Une écriture d'un élevage dont l'abonnement est terminé ou suspendu répond 402.
 
+### Boutique en ligne
+
+| Méthode | Chemin | F |
+| ------- | ------ | - |
+| GET | `/market/config` · `/market/listings` · `/market/listings/{id}` · `/market/shops` · `/market/shops/{slug}` · `/market/photos/{id}` (public) | F-23-1 |
+| POST | `/market/listings/by-id` · `/market/orders` · `/market/orders/lookup` · `/cancel` · `/review` · `/market/messages` (public) | F-23-2 |
+| POST | `/auth/market/register` · `/login` · `/refresh` · `/phone-code` · `/reset-password` | F-23-3 |
+| GET/PATCH | `/market/session` · `/market/me` | F-23-3 |
+| POST | `/market/shop` (ouvrir) | F-23-4 |
+| GET/PATCH | `/market/shop` · `/market/shop/listings` · `/orders` · `/stats` · `/customers` · `/reviews` · `/suggestions` | F-23-4, F-23-5 |
+| POST | `/market/shop/zones` · `/listings` · `/listings/{id}/stock` · `/listings/{id}/status` · `/photos` · `/orders/{id}/status` | F-23-4 |
+| GET/POST | `/market/admin/…` (compte de la plateforme) | F-23-6 |
+
+Les réponses publiques n'ont pas de `meta` : les auteurs restent dans l'élevage.
+
 ## 3. Pourquoi un endpoint `/today` et pas GraphQL
 
 L'écran d'accueil agrège des données de 6 modules. Plutôt qu'un schéma GraphQL général, un endpoint **composé côté serveur** (BFF-in-API) renvoie exactement ce que l'écran affiche, en une requête, cachable par le service worker. Même logique pour `/availability/calendar` et `/planning/*`. Voir [ADR 0003](../adr/0003-rest-plutot-que-graphql.md).

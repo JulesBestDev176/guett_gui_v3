@@ -189,3 +189,14 @@ Identifiants `F-<module>-<n>` repris dans [04-use-cases.md](04-use-cases.md) et 
 | F-22-3 | Tableau de bord de la plateforme : élevages, renouvellements, places, offert, suspension, annulation, historique | A |
 | F-22-4 | Tarifs par devise, durées et remises, essai, délais, informations de paiement | A |
 | F-22-5 | Relance par WhatsApp et lien de nouveau mot de passe | A |
+
+## M23 — Boutique en ligne
+
+| ID     | Fonctionnalité | Lot |
+| ------ | -------------- | --- |
+| F-23-1 | Site public : accueil, animaux par rayon avec recherche et filtres, fiche d'une annonce, éleveurs, boutique d'un éleveur | B |
+| F-23-2 | Panier de plusieurs fermes, commande avec ou sans compte, suivi, annulation, avis | B |
+| F-23-3 | Compte d'acheteur : commandes, favoris, adresses, profil ; code de vérification par WhatsApp | B |
+| F-23-4 | Espace éleveur : ouvrir sa boutique, annonces et photos, commandes, livraison, ventes, clients, avis | B |
+| F-23-5 | Lien avec l'application : les lots prêts à la vente sont proposés en annonces | B |
+| F-23-6 | Administration : contrôler et suspendre les boutiques, retirer une annonce, commandes, acheteurs, messages | B |

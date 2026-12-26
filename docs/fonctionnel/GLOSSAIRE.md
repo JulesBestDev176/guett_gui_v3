@@ -16,6 +16,17 @@ Code en anglais, interface et documentation en français. Un terme absent est aj
 | Essai / délai                 | `trial` / `grace`       | réglages               | —                   | Jours gratuits à l'inscription / jours de saisie laissés après la fin       |
 | Plateforme                    | `Platform`              | `platform_settings`    | —                   | Ce que gère l'administrateur de Ngunu gui, au-dessus des élevages           |
 | Tarif                         | `PlatformTariff`        | `platform_tariffs`     | —                   | Prix de base et prix par collaborateur, par mois et par devise              |
+| Boutique en ligne             | `Shop`                  | `shops`                | —                   | Vitrine publique d’un élevage (ADR 0015) |
+| Place de marché               | `Market`                | module                 | —                   | Site public qui réunit les boutiques |
+| Annonce                       | `Listing`               | `listings`             | —                   | Animal ou produit en vente dans une boutique |
+| Rayon                         | `MarketCategory`        | `market_categories`    | —                   | Famille d’annonces : volaille, moutons… |
+| Zone de livraison             | `DeliveryZone`          | `delivery_zones`       | —                   | Lieux livrés par une boutique, avec frais et délai |
+| Commande en ligne             | `MarketOrder`           | `market_orders`        | —                   | Commande passée sur le site ; distincte de `Order`, tenue dans l’application |
+| Avis                          | `Review`                | `reviews`              | —                   | Note et mot laissés après une livraison |
+| Acheteur                      | `BuyerProfile`          | `buyer_profiles`       | —                   | Personne qui commande sur le site : favoris, adresses |
+| Message reçu                  | `MarketMessage`         | `market_messages`      | —                   | Message envoyé à la plateforme depuis la page d’aide |
+| Code WhatsApp                 | `PhoneCode`             | `phone_codes`          | —                   | Code haché à usage unique qui prouve un numéro |
+| Boutique seule                | `marketOnly`            | colonne                | —                   | Élevage créé par la boutique, qui n’utilise pas encore l’application |
 | Boîte d’envoi                 | `EmailOutbox`           | `email_outbox`         | —                   | Demande d’e-mail différée ; contenu sensible chiffré jusqu’à livraison      |
 | Réinitialisation du mot de passe | `PasswordReset`       | `password_resets`      | —                   | Jeton haché, à usage unique et à durée limitée pour changer le mot de passe |
 | Assistant                     | `Assistant`             | —                      | —                   | Fait à la voix ou au texte ce qui se fait à l'écran, après confirmation ; français et wolof |

@@ -215,6 +215,19 @@
 
 ---
 
+## B — Boutique en ligne
+
+- [x] **B.1** Modèle, règles et API de la place de marché. F-23-1 à F-23-6, R-BT-1 à R-BT-10, ADR 0015
+- [x] **B.2** Comptes d'acheteur et codes WhatsApp par Relayio. F-23-3, R-BT-1, R-BT-11
+- [x] **B.3** Site public, panier, commande et suivi (`apps/market`). F-23-1, F-23-2, UC-29
+- [x] **B.4** Espaces acheteur, éleveur et administration. F-23-3 à F-23-6, UC-30
+- [x] **B.5** Déploiement dans l'image web : domaine à elle (`MARKET_HOST`) ou chemin `/marche/`.
+- [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
+- [ ] **B.7** Conditions et vie privée relues par un juriste.
+- [ ] **T-B.V** Vérification du lot : une vraie boutique ouverte, une commande livrée et notée, site relu sur téléphone.
+
+---
+
 ## S6 — Plus tard
 
 - [ ] **T6.1** Détection d'anomalies (ponte, fécondité, mortalité). F-21-1

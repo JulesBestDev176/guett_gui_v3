@@ -23,7 +23,7 @@ export class WhatsAppService {
   /** `id` : rejouer le même envoi ne crée pas un second message. Ni le numéro ni le texte ne vont dans les journaux (C-A-12). */
   async sendText(id: string, to: string, text: string): Promise<void> {
     if (!this.key) throw this.unavailable();
-    let status = 0;
+    let status: number;
     try {
       const res = await fetch(`${this.url}/v1/messages/text`, {
         method: 'POST',

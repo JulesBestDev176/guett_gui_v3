@@ -39,8 +39,10 @@ services:
     restart: unless-stopped
     depends_on: [api]
     environment:
-      SITE_ADDRESS: ${DOMAIN}
+      # MARKET_HOST : domaine de la boutique en ligne, sans https:// (ADR 0015) ; vide : la boutique est sous /marche.
+      SITE_ADDRESS: "${DOMAIN}${MARKET_HOST:+, ${MARKET_HOST}}"
       API_UPSTREAM: api:3000
+      MARKET_HOST: ${MARKET_HOST:-}
     ports:
       - '80:80'
       - '443:443'

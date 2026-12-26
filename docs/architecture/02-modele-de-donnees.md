@@ -177,6 +177,15 @@ Contraintes : `unique(farm_id, recurring_expense_id, period)` (R-D-2) ; `stock_i
 - `subscription_events` : historique des opérations, montant figé, état d'avant pour l'annulation. Jamais effacé.
 - `platform_settings` (une ligne) et `platform_tariffs` (une par devise).
 
+### Boutique en ligne (ADR 0015)
+
+- `shops` : une par élevage (`farm_id` unique, `slug` unique), contrôle, suspension, moyens de paiement acceptés. `farms.market_only` marque un élevage né de la boutique.
+- `delivery_zones`, `listings` (`stock ≥ 0` garanti par la base), `listing_photos` (octets de la photo, déjà réduite).
+- `market_orders` (`code` unique, prix figés), `market_order_lines`, `market_order_events`, `reviews` (une par commande).
+- `market_categories` : rayons, en données de référence. `country_profiles.regions` : régions proposées.
+- `buyer_profiles` : favoris et adresses d'un compte. `market_messages` : messages de la page d'aide.
+- `phone_codes` : codes WhatsApp hachés, avec expiration et nombre d'essais.
+
 ## 4. Vues de lecture (SQL)
 
 Vues ou requêtes dédiées (module `planning`) pour éviter de charger des agrégats en mémoire :

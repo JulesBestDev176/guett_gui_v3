@@ -39,6 +39,7 @@ describe('Site d’annonces', () => {
   let boss: Client;
   let database: Awaited<ReturnType<typeof connectTestDatabase>>;
   let today: string;
+  let launch: MarketConfig;
   const guest = new Client();
   const payments = () => boss.ok<AdminAdPayment[]>('GET', '/market/admin/payments');
   const paymentOf = async (adId: string) => (await payments()).find((p) => p.ad.id === adId)!;
@@ -58,6 +59,9 @@ describe('Site d’annonces', () => {
     // Le droit vient de PLATFORM_ADMINS, pas d'un rôle.
     await boss.ok('POST', '/auth/register', { farmName: 'Équipe', fullName: 'Équipe Test', identifier: '77 000 00 01', password: PASSWORD, countryCode: 'SN', acceptTerms: true });
     boss.token = (await boss.ok('POST', '/auth/market/login', { identifier: '77 000 00 01', password: PASSWORD })).accessToken;
+    // Le site naît gratuit (R-PA-12) ; les autres essais portent sur les annonces payantes.
+    launch = await guest.ok<MarketConfig>('GET', '/market/config');
+    await settings({ paid: true });
   });
   afterAll(() => database.close());
 
@@ -129,6 +133,28 @@ describe('Site d’annonces', () => {
       expect((await down.publish({ expectedAmountMinor: 0 })).ad.state).toBe('WAITING');
     } finally {
       await settings({ monthlyMinor: 1000 });
+    }
+  });
+
+  it('R-PA-12 au lancement publier est gratuit, puis la plateforme allume le paiement', async () => {
+    expect(launch.offers).toEqual([{ months: 1, discountPercent: 0, amountMinor: 0 }]);
+    const a = await new Advertiser().enter();
+    try {
+      expect((await settings({ paid: false })).monthlyMinor, 'le prix est gardé').toBe(1000);
+      expect((await boss.ok<AdminMarketOverview>('GET', '/market/admin/overview')).free).toBe(true);
+      expect((await a.send('POST', '', adInput())).status, 'le prix affiché a changé').toBe(409);
+      const { ad } = await a.publish({ expectedAmountMinor: 0 });
+      expect(ad).toMatchObject({ state: 'ONLINE', pending: null });
+      expect((await seen(ad.id)).status).toBe(200);
+      const free = { months: 1, expectedAmountMinor: 0 };
+      const longer = await a.send('POST', `/${ad.id}/extend`, free);
+      expect(longer.body.ad.endsOn > ad.endsOn!).toBe(true);
+      expect((await a.send('POST', `/${ad.id}/extend`, free)).status, 'une seule durée d’avance').toBe(409);
+      await settings({ paid: true });
+      expect((await a.list()).ads[0]).toMatchObject({ state: 'ONLINE', endsOn: longer.body.ad.endsOn });
+      expect((await a.publish()).ad.state).toBe('WAITING');
+    } finally {
+      await settings({ paid: true });
     }
   });
 

@@ -29,6 +29,10 @@ export class Market {
     return c;
   }
 
+  /** Publier ne coûte rien en ce moment. */
+  get free() {
+    return this.config.offers.every((o) => !o.amountMinor);
+  }
   money(minor: number) {
     const { currency, country } = this.config;
     return formatMoney(money(minor, currency.code), country.locale, currency);

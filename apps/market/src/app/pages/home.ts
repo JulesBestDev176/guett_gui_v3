@@ -12,7 +12,7 @@ import { Tile, Wait } from '../ui/parts';
   imports: [RouterLink, ArtImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section class="sell"><div class="wrap section stack" style="--gap:32px"><h2 style="max-width:16ch">{{ t('sell.title') }}</h2><div class="ways">
-    <article class="way" [style.--c]="colors.lemon">@if (market.config.offers[0]; as o) { <h3 class="num" style="font-size:clamp(44px,5vw,64px)">{{ o.amountMinor ? market.money(o.amountMinor) : t('offer.free') }}</h3><p>{{ o.months === 1 ? t('sell.month') : t('sell.months', { count: o.months }) }}</p> }<a class="btn" routerLink="/publier">{{ t('publish.cta') }}</a><gm-art name="hen" /></article>
+    <article class="way" [style.--c]="colors.lemon">@if (market.config.offers[0]; as o) { <h3 class="num" style="font-size:clamp(44px,5vw,64px)">{{ o.amountMinor ? market.money(o.amountMinor) : t('offer.free') }}</h3><p>{{ market.free ? t('sell.free') : o.months === 1 ? t('sell.month') : t('sell.months', { count: o.months }) }}</p> }<a class="btn" routerLink="/publier">{{ t('publish.cta') }}</a><gm-art name="hen" /></article>
     <article class="way" [style.--c]="colors.sky"><h3 style="font-size:34px">{{ t('sell.noAccount') }}</h3><p>{{ t('sell.noAccountText') }}</p><a class="btn outline" routerLink="/mes-annonces">{{ t('nav.mine') }}</a><gm-art name="sheep" /></article></div></div></section>`,
 })
 export class SellBand extends Page {}

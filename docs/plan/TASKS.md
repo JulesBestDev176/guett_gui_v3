@@ -223,6 +223,7 @@
 - [x] **B.4** Administration du site. F-23-4, F-23-5
 - [x] **B.5** Déploiement dans l'image web : domaine à elle (`MARKET_HOST`) ou chemin `/marche/`.
 - [x] **B.9** Matériel avicole, tableau de bord complet, vendeurs, historique des paiements, ordre des catégories. F-23-7, R-PA-11
+- [x] **B.10** Lancement gratuit : interrupteur « Annonces payantes », éteint par défaut. R-PA-12
 - [ ] **B.6** Clé Relayio posée sur le serveur et premier code reçu sur un vrai téléphone.
 - [ ] **B.7** Conditions et vie privée relues par un juriste.
 - [ ] **B.8** Paiement automatique (Wave, Orange Money) qui confirme sans l'administration.

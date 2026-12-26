@@ -293,7 +293,9 @@ export interface AdminMarketOverview {
   /** Annonces en ligne les plus vues. */
   top: Array<{ id: string; number: number; title: string; views: number; contacts: number }>;
   activity: Array<AdHistoryEntry & { number: number; title: string }>;
-  /** L'administration n'a pas encore dit où payer. */
+  /** Publier est gratuit en ce moment. */
+  free: boolean;
+  /** L'administration a dit où payer, ou rien n'est à payer. */
   paymentReady: boolean;
 }
 
@@ -311,6 +313,8 @@ export type UnblockPhoneInput = z.infer<typeof unblockPhoneInput>;
 export const adDuration = z.object({ months, discountPercent: z.number().int().min(0).max(90) }).strict();
 export type AdDuration = z.infer<typeof adDuration>;
 export const adSettingsInput = z.object({
+  /** Éteint : publier est gratuit, pour la plus courte durée. */
+  paid: z.boolean(),
   monthlyMinor: amountMinor.max(100_000_000),
   durations: z.array(adDuration).min(1).max(8).refine((l) => new Set(l.map((d) => d.months)).size === l.length, 'Durée en double'),
   /** Vide : aucun numéro. */

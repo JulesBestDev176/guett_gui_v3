@@ -17,10 +17,10 @@ const OnPush = ChangeDetectionStrategy.OnPush;
 })
 export class HelpPage extends Page {
   protected readonly sent = signal(false);
-  protected readonly subjects = [this.t('help.s1'), this.t('help.s2'), this.t('help.s3'), this.t('help.s4')].map((s) => ({ value: s, label: s }));
+  protected readonly subjects = [this.t('help.s1'), ...(this.market.free ? [] : [this.t('help.s2')]), this.t('help.s3'), this.t('help.s4')].map((s) => ({ value: s, label: s }));
   protected readonly questions = [
-    [this.t('help.q1'), this.t('help.a1')],
-    [this.t('help.q2'), this.t('help.a2')],
+    [this.t('help.q1'), this.market.free ? this.t('help.a1free') : this.t('help.a1')],
+    [this.t('help.q2'), this.market.free ? this.t('help.a2free') : this.t('help.a2')],
     [this.t('help.q3'), this.t('help.a3')],
     [this.t('help.q4'), this.t('help.a4')],
     [this.t('help.q5'), this.t('help.a5')],
@@ -46,7 +46,7 @@ export class TextPage extends Page {
     ] },
     terms: { title: this.t('nav.terms'), parts: [
       [this.t('terms.t1'), this.t('terms.p1')],
-      [this.t('terms.t2'), this.t('terms.p2')],
+      [this.t('terms.t2'), this.market.free ? this.t('terms.p2free') : this.t('terms.p2')],
       [this.t('terms.t3'), this.t('terms.p3')],
       [this.t('terms.t4'), this.t('terms.p4')],
     ] },

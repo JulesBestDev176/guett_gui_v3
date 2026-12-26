@@ -1912,6 +1912,8 @@ model BlockedPhone {
 /// Réglages du site d'annonces : une seule ligne.
 model AdSettings {
   id           Int      @id @default(1)
+  /// Éteint : publier est gratuit, pour la plus courte durée.
+  paid         Boolean  @default(false)
   monthlyMinor Int      @map("monthly_minor")
   /// [{ months, discountPercent }]
   durations    Json

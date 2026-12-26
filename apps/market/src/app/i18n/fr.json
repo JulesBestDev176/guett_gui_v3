@@ -14,6 +14,7 @@
     "blockedPhones": "Numéros bloqués",
     "categoryCounts": "{{online}} en ligne, {{ads}} déposées, {{views}} vues, {{contacts}} contacts",
     "change": "{{sign}}{{percent}} %, avant : {{before}}",
+    "changeFree": "Changer",
     "counts": "Vue {{views}} fois, numéro demandé {{contacts}} fois, signalements en cours : {{reports}}",
     "date": "Date",
     "endingSoon": "{{count}} à finir sous 7 jours",
@@ -21,6 +22,7 @@
     "extension": "Prolongation, {{count}} mois",
     "failedMessages": "Messages WhatsApp qui ne sont pas partis cette semaine : {{count}}",
     "first": "Nouvelle annonce, {{count}} mois",
+    "free": "Publier est gratuit en ce moment.",
     "handled": "C’est traité",
     "history": "Historique",
     "manage": "Gérer",
@@ -199,7 +201,9 @@
   },
   "help": {
     "a1": "Touchez « Publier », ajoutez vos photos, votre prix et votre numéro WhatsApp. Vous recevez un code, puis vous réglez la durée choisie. Pas de compte à créer.",
+    "a1free": "Touchez « Publier », ajoutez vos photos, votre prix et votre numéro WhatsApp. Vous recevez un code, vous le tapez, c’est fini. C’est gratuit et sans compte à créer.",
     "a2": "Dès que nous avons reçu votre paiement. La durée commence ce jour-là, vous ne perdez aucun jour.",
+    "a2free": "Tout de suite, dès que votre code est validé. Avant la fin, vous pouvez la prolonger depuis « Mes annonces ».",
     "a3": "Ouvrez « Mes annonces » avec le même numéro WhatsApp. Une prolongation s’ajoute aux jours qui restent.",
     "a4": "Appelez le vendeur ou écrivez-lui sur WhatsApp depuis son annonce. Vous fixez ensemble le prix et le rendez-vous. Daaral Bi n’encaisse rien sur la vente.",
     "a5": "Ne payez rien d’avance et touchez « Signaler l’annonce ». Notre équipe la contrôle et peut la retirer.",
@@ -330,7 +334,8 @@
     "discount": "{{percent}} % de moins",
     "free": "Gratuit",
     "month": "1 mois",
-    "months": "{{count}} mois"
+    "months": "{{count}} mois",
+    "online": "En ligne pendant {{duration}}"
   },
   "pager": {
     "label": "Pages",
@@ -416,14 +421,17 @@
     "label": "Comment ça marche",
     "p1": "Une photo, un prix, un lieu. Votre annonce est prête en deux minutes, sans compte à créer.",
     "p2": "Un mois ou plus. Votre annonce est en ligne dès que le paiement est reçu.",
+    "p2free": "Un code reçu sur WhatsApp, et votre annonce est en ligne.",
     "p3": "L’acheteur vous appelle ou vous écrit sur WhatsApp, directement.",
     "p4": "Vous fixez le rendez-vous et le prix entre vous. Nous ne prenons rien sur la vente.",
     "t1": "Vous photographiez.",
     "t2": "Vous choisissez la durée.",
+    "t2free": "Vous publiez gratuitement.",
     "t3": "On vous écrit.",
     "t4": "La bête change de ferme."
   },
   "sell": {
+    "free": "Publiez votre annonce, elle est en ligne tout de suite.",
     "month": "Pour un mois en ligne. Vous pouvez choisir plus long.",
     "months": "Pour {{count}} mois en ligne. Vous pouvez choisir plus long.",
     "noAccount": "Pas de compte à créer",
@@ -457,6 +465,9 @@
     "monthly": "Prix d’un mois en {{currency}}",
     "monthlyHelp": "0 : publier devient gratuit.",
     "months": "Nombre de mois",
+    "paid": "Annonces payantes",
+    "paidOff": "Publier est gratuit. Les prix ci-dessous attendent que vous allumiez.",
+    "paidOn": "Une annonce part en ligne quand vous confirmez son paiement.",
     "payment": "Paiement",
     "paymentInfo": "Consignes de paiement",
     "paymentInfoHint": "Wave ou Orange Money, au nom de…",
@@ -499,12 +510,13 @@
     "ONLINE": "En ligne",
     "REFUSED": "Refusée",
     "SOLD": "Vendue",
-    "WAITING": "En attente de paiement",
+    "WAITING": "En attente",
     "WITHDRAWN": "Retirée"
   },
   "terms": {
     "p1": "Chaque personne publie et vend en son nom. Daaral Bi affiche les annonces, n’est pas propriétaire de ce qui est vendu et n’est pas partie à la vente.",
     "p2": "Le prix affiché au moment de publier est celui que vous payez. L’annonce est en ligne à la réception du paiement, pour toute la durée choisie. Retirer une annonce avant la fin n’arrête pas le décompte des jours.",
+    "p2free": "Publier est gratuit en ce moment. Si cela change, le prix s’affiche avant de publier, et les annonces déjà en ligne vont jusqu’à leur dernier jour sans rien payer. Retirer une annonce avant la fin n’arrête pas le décompte des jours.",
     "p3": "Un animal volé ou protégé, une annonce trompeuse, une photo prise à quelqu’un d’autre, une demande d’avance. Nous retirons ces annonces et nous pouvons bloquer le numéro.",
     "p4": "Voyez l’animal, vérifiez son état et ses papiers. Nous ne contrôlons pas chaque annonce et nous ne remboursons pas une vente entre particuliers.",
     "t1": "Qui vend ?",

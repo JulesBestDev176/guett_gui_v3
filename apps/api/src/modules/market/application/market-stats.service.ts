@@ -31,6 +31,7 @@ export class MarketStatsService {
   async overview(asked?: string): Promise<AdminMarketOverview> {
     const period = pick<StatsPeriod>(asked, STATS_PERIODS, 'month');
     const { now, today, settings, country } = await this.settings.moment();
+    const free = !settings.paid || settings.monthlyMinor === 0;
     const window = statsWindow(today, period);
     const live = online(today);
     const { adPayment, classifiedAd, adReport, marketMessage, adMessage, adEvent, marketCategory } = this.prisma;
@@ -75,7 +76,8 @@ export class MarketStatsService {
       states: states.map((s) => (s.state === 'ENDED' ? { ...s, count: s.count - refused } : s)).filter((s) => s.count > 0),
       top,
       activity: events.map((e) => ({ action: e.action, at: e.at.toISOString(), by: e.byUserId ? (names.get(e.byUserId) ?? 'Compte inconnu') : 'Annonceur', detail: e.detail, number: e.ad.number, title: e.ad.title })),
-      paymentReady: settings.monthlyMinor === 0 || !!settings.paymentPhone || !!settings.paymentInfo || !!settings.paymentLink,
+      free,
+      paymentReady: free || !!settings.paymentPhone || !!settings.paymentInfo || !!settings.paymentLink,
     };
   }
 

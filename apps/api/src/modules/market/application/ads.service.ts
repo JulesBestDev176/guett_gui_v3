@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AdDecisionInput, AdInput, ExtendAdInput, MyAdResult, MyAdsPage, PhotoInput, UpdateAdInput } from '@guettgui/contracts';
-import { MARKET_NAME, adPeriod, searchable } from '@guettgui/domain';
+import { MARKET_NAME, addMonths, adPeriod, searchable } from '@guettgui/domain';
 import { fromLocal, toLocal } from '../../../core/dates';
 import { conflict, DomainError, notFound, unprocessable } from '../../../core/errors';
 import { checkVersion } from '../../../core/meta.service';
@@ -8,10 +8,11 @@ import { type Db, PrismaService } from '../../../core/prisma.service';
 import { AdAccessService, type Advertiser } from './ad-access.service';
 import { AdMessagesService } from './ad-messages.service';
 import { type AdMoment, AdSettingsService } from './ad-settings.service';
-import { AD_INCLUDE, type AdRow, AdView, stateOf } from './ad.view';
+import { AD_INCLUDE, type AdRow, AdView, online, stateOf } from './ad.view';
 
 /** Au-delà, un numéro ne fait que remplir la liste des paiements à valider. */
 const MAX_WAITING = 10;
+const MAX_FREE = 20;
 const MAX_LOOSE_PHOTOS = 60;
 
 /** Signature des formats acceptés : l'extension annoncée ne suffit pas (SEC-9). */
@@ -67,6 +68,7 @@ export class AdsService {
       if (same) return same.id;
       const waiting = await db.classifiedAd.count({ where: { phone, decision: 'OPEN', endsOn: null, payments: { some: { status: 'PENDING' } } } });
       if (waiting >= MAX_WAITING) conflict('INVALID_STATE', `Vous avez déjà ${MAX_WAITING} annonces en attente de paiement : réglez-les ou retirez-les d’abord`);
+      if (amountMinor === 0 && (await db.classifiedAd.count({ where: { phone, ...online(at.today) } })) >= MAX_FREE) conflict('INVALID_STATE', `Vous avez déjà ${MAX_FREE} annonces gratuites en ligne : retirez-en une d’abord`);
       const category = await this.category(db, input.categoryCode);
       const { title, about, categoryCode, priceMinor, region, city } = input;
       const ad = await db.classifiedAd.create({ data: { phone, requestKey, phoneVerifiedAt: verified ? now : null, title, about, categoryCode, priceMinor, region, city, search: searchable(title, category.label, city, region), createdAt: now, updatedAt: now } });
@@ -116,6 +118,9 @@ export class AdsService {
       const ad = await this.own(db, id, phone);
       if (await db.adPayment.findUnique({ where: { adId_requestKey: { adId: id, requestKey } }, select: { id: true } })) return;
       if (ad.decision !== 'OPEN') conflict('INVALID_STATE', 'Remettez d’abord l’annonce en ligne');
+      // Gratuite, elle n'a jamais plus d'une durée d'avance (R-PA-12).
+      const endsOn = toLocal(ad.endsOn);
+      if (amountMinor === 0 && endsOn && endsOn > addMonths(at.today, input.months)) conflict('INVALID_STATE', 'Votre annonce est déjà prolongée : revenez plus tard');
       await this.request(db, at, ad, input.months, amountMinor, requestKey);
     });
     return this.result(id);

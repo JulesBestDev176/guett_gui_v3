@@ -39,7 +39,7 @@ const EMPTY = (): Draft => ({ words: {}, category: '', key: crypto.randomUUID() 
   changeDetection: OnPush,
   template: `<div class="wrap stack" style="--gap:26px;padding-block:20px 90px">
     @if (done(); as d) { <div class="detail"><div class="stack" style="--gap:26px"><h1>{{ d.ad.state === 'ONLINE' ? t('done.online') : t('done.waiting') }}</h1>
-        @if (d.ad.pending) { <div class="card"><gm-pay-guide [item]="d.ad" [guide]="d.guide" /></div> }
+        @if (d.ad.pending?.amountMinor) { <div class="card"><gm-pay-guide [item]="d.ad" [guide]="d.guide" /></div> }
         @if (advertiser.access()?.verified === false) { <p>{{ t('done.call') }}</p> }
         <div class="row">@if (d.ad.state === 'ONLINE') { <a class="btn" [routerLink]="['/annonces', d.ad.id]">{{ t('done.see') }}</a> }<a class="btn outline" routerLink="/mes-annonces">{{ t('nav.mine') }}</a><button type="button" class="btn soft" (click)="done.set(null)">{{ t('done.another') }}</button></div></div>
       <div class="showcase" [style.--c]="colors.lemon"><gm-art name="rooster" kind="photo" /></div></div> }

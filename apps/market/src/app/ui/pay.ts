@@ -41,11 +41,14 @@ export class PayGuide extends Page {
   selector: 'gm-offers',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display:contents' },
-  template: `<fieldset class="choice"><legend class="small strong" style="margin-bottom:10px">{{ legend() }}</legend>@for (o of market.config.offers; track o.months) { <label><input type="radio" name="months" [value]="o.months" [checked]="o.months === (value() ?? market.config.offers[0]?.months)" />{{ duration(o.months) }}@if (o.discountPercent) { <span class="badge" [style.background]="colors.lemon">{{ t('offer.discount', { percent: o.discountPercent }) }}</span> }<strong class="num">{{ o.amountMinor ? market.money(o.amountMinor) : t('offer.free') }}</strong></label> }</fieldset>`,
+  template: `@if (only(); as o) { <p class="row between" style="flex-wrap:nowrap"><span><strong>{{ t('offer.free') }}</strong><br />{{ t('offer.online', { duration: duration(o.months) }) }}</span><input type="hidden" name="months" [value]="o.months" /></p> }
+    @else { <fieldset class="choice"><legend class="small strong" style="margin-bottom:10px">{{ legend() }}</legend>@for (o of market.config.offers; track o.months) { <label><input type="radio" name="months" [value]="o.months" [checked]="o.months === (value() ?? market.config.offers[0]?.months)" />{{ duration(o.months) }}@if (o.discountPercent) { <span class="badge" [style.background]="colors.lemon">{{ t('offer.discount', { percent: o.discountPercent }) }}</span> }<strong class="num">{{ o.amountMinor ? market.money(o.amountMinor) : t('offer.free') }}</strong></label> }</fieldset> }`,
 })
 export class Offers extends Page {
   readonly legend = input.required<string>();
   readonly value = input<number | null>(null);
+  /** Une seule durée, gratuite : rien à choisir. */
+  protected readonly only = computed(() => (this.market.free && this.market.config.offers.length === 1 ? this.market.config.offers[0] : undefined));
   protected duration(months: number) {
     return months === 1 ? this.t('offer.month') : this.t('offer.months', { count: months });
   }

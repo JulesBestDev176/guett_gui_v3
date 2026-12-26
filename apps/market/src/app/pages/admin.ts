@@ -3,7 +3,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { AdHistoryEntry, AdminAd, AdminAdPayment, AdminMessage, AdminReport, AdSettingsInput, AdSettingsView, AdStateCode, Page as Results } from '@guettgui/contracts';
 import { initials, whatsapp } from '../core/market';
 import { Load, Page } from '../core/page';
-import { Field, Problem } from '../ui/form';
+import { Field, Problem, Switch } from '../ui/form';
 import { Icon } from '../ui/icon';
 import { Empty, Pager, StateBadge, Thumb, Wait } from '../ui/parts';
 import { AuditMeta, Head } from '../ui/space';
@@ -61,7 +61,7 @@ export class PaymentTabs extends Page {}
         @if (p.ad.about) { <p class="muted" style="white-space:pre-line;overflow-wrap:anywhere">{{ p.ad.about }}</p> }
         @if (!p.ad.phoneVerified) { <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;flex:none" [checked]="checked() === p.id" (change)="checked.set(checked() === p.id ? '' : p.id)" /><span>{{ t('admin.phoneCheck') }}</span></label> }
         @if (refusing() === p.id) { <gm-reason [hint]="t('admin.refuseHint')" [action]="t('admin.refuse')" [waiting]="busy()" [send]="refuse" [cancel]="close" /> }
-        @else { <div class="row"><button type="button" class="btn mini" [disabled]="busy() || (!p.ad.phoneVerified && checked() !== p.id)" (click)="confirm(p)">{{ t('admin.paid') }}</button><button type="button" class="btn mini soft" (click)="refusing.set(p.id)">{{ t('admin.refuse') }}</button><a class="link small" [routerLink]="['/admin/annonces']" [queryParams]="{ q: p.ad.number }">{{ t('admin.open') }}</a></div> }</article> }
+        @else { <div class="row"><button type="button" class="btn mini" [disabled]="busy() || (!p.ad.phoneVerified && checked() !== p.id)" (click)="confirm(p)">{{ p.amountMinor ? t('admin.paid') : t('nav.publish') }}</button><button type="button" class="btn mini soft" (click)="refusing.set(p.id)">{{ t('admin.refuse') }}</button><a class="link small" [routerLink]="['/admin/annonces']" [queryParams]="{ q: p.ad.number }">{{ t('admin.open') }}</a></div> }</article> }
       @empty { <div class="card"><gm-empty art="rooster" [title]="t('admin.noPending')" /></div> } }`,
 })
 export class AdminPayments extends Page {
@@ -185,12 +185,12 @@ export class AdminMessages extends Page {
 
 @Component({
   selector: 'gm-admin-settings',
-  imports: [AuditMeta, Field, Head, Icon, Problem, Wait],
+  imports: [AuditMeta, Field, Head, Icon, Problem, Switch, Wait],
   changeDetection: OnPush,
   host,
   template: `<gm-head [title]="t('space.settings')" /><gm-wait [of]="load" />
     @if (load.data(); as s) { <form class="card stack" style="--gap:26px" (submit)="save($event)">
-        <section class="stack"><h2>{{ t('settings.price') }}</h2><gm-field name="monthly" type="money" [label]="t('settings.monthly', { currency: market.config.currency.displaySymbol })" [help]="t('settings.monthlyHelp')" [required]="true" [value]="market.toMajor(s.monthlyMinor)" />
+        <section class="stack"><h2>{{ t('settings.price') }}</h2><div class="row between" style="flex-wrap:nowrap"><div><strong>{{ t('settings.paid') }}</strong><p class="small muted">{{ paid() ? t('settings.paidOn') : t('settings.paidOff') }}</p></div><gm-switch [on]="paid()" [label]="t('settings.paid')" [change]="setPaid" /></div><gm-field name="monthly" type="money" [label]="t('settings.monthly', { currency: market.config.currency.displaySymbol })" [help]="t('settings.monthlyHelp')" [required]="true" [value]="market.toMajor(s.monthlyMinor)" />
           @for (d of durations(); track d.key) { <div class="row" style="align-items:flex-end;flex-wrap:nowrap"><gm-field [name]="'months' + d.key" [label]="t('settings.months')" [numeric]="true" [required]="true" [value]="d.months" /><gm-field [name]="'discount' + d.key" [label]="t('settings.discount')" [numeric]="true" [required]="true" [value]="d.discount" /><button type="button" class="round" style="margin-bottom:4px" [disabled]="durations().length < 2" [attr.aria-label]="t('settings.removeDuration')" (click)="removeDuration(d.key)"><gm-icon name="close" [size]="16" /></button></div> }
           @if (durations().length < 8) { <button type="button" class="btn mini soft" style="align-self:flex-start" (click)="addDuration()"><gm-icon name="plus" [size]="18" />{{ t('settings.addDuration') }}</button> }</section>
         <section class="stack"><h2>{{ t('settings.payment') }}</h2><div class="two"><gm-field name="paymentPhone" type="tel" [label]="t('settings.paymentPhone')" [value]="local(s.paymentPhone)" /><gm-field name="contactPhone" type="tel" [label]="t('settings.contactPhone')" [value]="local(s.contactPhone)" /></div><gm-field name="paymentLink" [label]="t('settings.paymentLink')" [hint]="'https://pay.wave.com/m/…'" [help]="t('settings.paymentLinkHelp')" [max]="300" [value]="s.paymentLink" /><gm-field name="paymentInfo" [label]="t('settings.paymentInfo')" [hint]="t('settings.paymentInfoHint')" [long]="true" [max]="600" [value]="s.paymentInfo" /></section>
@@ -200,6 +200,8 @@ export class AdminMessages extends Page {
 export class AdminSettings extends Page {
   protected readonly here = document.baseURI.replace(/\/$/, '');
   protected readonly durations = signal<Array<{ key: number; months: string; discount: string }>>([]);
+  protected readonly paid = signal(false);
+  protected readonly setPaid = (on: boolean) => this.paid.set(on);
   private next = 0;
   protected readonly load = new Load(async () => {
     const s = await this.api.get<AdSettingsView>('/market/admin/settings');
@@ -208,6 +210,7 @@ export class AdminSettings extends Page {
   });
 
   private show(s: AdSettingsView) {
+    this.paid.set(s.paid);
     this.durations.set(s.durations.map((d) => ({ key: ++this.next, months: String(d.months), discount: String(d.discountPercent) })));
   }
   protected local(phone: string | null) {
@@ -224,7 +227,7 @@ export class AdminSettings extends Page {
     const f = this.fields(e);
     const whole = (name: string) => (/^\d+$/.test(f[name] ?? '') ? Number(f[name]) : NaN);
     const body: AdSettingsInput = {
-      monthlyMinor: this.market.toMinor(f['monthly'] ?? ''), durations: this.durations().map((d) => ({ months: whole(`months${d.key}`), discountPercent: whole(`discount${d.key}`) })),
+      paid: this.paid(), monthlyMinor: this.market.toMinor(f['monthly'] ?? ''), durations: this.durations().map((d) => ({ months: whole(`months${d.key}`), discountPercent: whole(`discount${d.key}`) })),
       paymentPhone: f['paymentPhone'] ?? '', paymentInfo: f['paymentInfo'] ?? '', paymentLink: f['paymentLink'] ?? '', contactPhone: f['contactPhone'] ?? '',
       photosMax: whole('photosMax'), reminderDays: whole('reminderDays'), soldDays: whole('soldDays'), siteUrl: f['siteUrl'] ?? '',
     };

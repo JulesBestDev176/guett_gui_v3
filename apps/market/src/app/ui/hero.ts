@@ -56,7 +56,7 @@ export class Hero extends Page {
   selector: 'gm-road',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<section #road class="road" [attr.aria-label]="t('road.label')"><div #scene class="scene"><div class="wrap words"><ol>
-    <li class="now"><h2>{{ t('road.t1') }}</h2><p>{{ t('road.p1') }}</p></li><li><h2>{{ t('road.t2') }}</h2><p>{{ t('road.p2') }}</p></li>
+    <li class="now"><h2>{{ t('road.t1') }}</h2><p>{{ t('road.p1') }}</p></li><li><h2>{{ market.free ? t('road.t2free') : t('road.t2') }}</h2><p>{{ market.free ? t('road.p2free') : t('road.p2') }}</p></li>
     <li><h2>{{ t('road.t3') }}</h2><p>{{ t('road.p3') }}</p></li><li><h2>{{ t('road.t4') }}</h2><p>{{ t('road.p4') }}</p></li></ol><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div></div></section>`,
 })
 export class Road extends Page {

@@ -5,14 +5,14 @@ const SITE = process.env['MARKET_URL'] ?? 'http://localhost:4400/marche';
 const phone = () => `77${String(Date.now()).slice(-7)}`;
 const withCodes = async (request: APIRequestContext) => ((await (await request.get(new URL('/api/v1/market/config', SITE).href)).json()) as { phoneCodes: boolean }).phoneCodes;
 
-test('UC-29 : une personne publie sans compte et voit combien payer', async ({ page, request }) => {
+test('UC-29 : une personne publie sans compte, gratuitement au lancement', async ({ page, request }) => {
   test.skip(await withCodes(request), 'Un vrai code WhatsApp est demandé');
   await page.goto(`${SITE}/publier`);
   await page.getByRole('button', { name: 'Volaille' }).click();
   await page.getByLabel('Titre').fill('Pintades de 4 mois');
   await page.getByLabel(/^Prix en/).fill('7 000');
   await page.getByLabel('Ville ou quartier').fill('Rufisque');
-  await page.getByRole('radio', { name: /^3 mois/ }).check();
+  await expect(page.getByText('En ligne pendant 1 mois')).toBeVisible();
   await page.getByLabel('Numéro WhatsApp').fill(phone());
   // Le brouillon survit à une fermeture de la page.
   await page.reload();
@@ -20,11 +20,11 @@ test('UC-29 : une personne publie sans compte et voit combien payer', async ({ p
   await page.getByRole('checkbox').check();
   await page.getByRole('main').getByRole('button', { name: 'Publier', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Encore un pas, et c’est en ligne.' })).toBeVisible();
-  await expect(page.getByText('À payer')).toBeVisible();
+  await expect(page.getByText('À payer')).toBeHidden();
   // Sans code reçu, le numéro n'est pas prouvé : la gestion reste fermée (R-PA-1).
   await page.getByRole('main').getByRole('link', { name: 'Mes annonces' }).click();
   await expect(page.getByRole('button', { name: 'Recevoir mon code' })).toBeVisible();
-  // Pas encore payée : personne ne la voit (R-PA-4).
+  // Numéro pas encore vérifié : personne ne la voit (R-PA-4).
   await page.goto(`${SITE}/annonces?q=pintades+de+4+mois`);
   await expect(page.getByRole('heading', { name: 'Rien pour le moment' })).toBeVisible();
 });
